@@ -114,6 +114,12 @@
                 return new URLSearchParams(payload);
             }
 
+            function parseQueryParams() {
+                const rawQuery = String(window.location.search || "");
+                const payload = rawQuery.startsWith("?") ? rawQuery.slice(1) : rawQuery;
+                return new URLSearchParams(payload);
+            }
+
             async function syncFlaskLogin(accessToken) {
                 const resp = await fetch("/auth/login", {
                     method: "POST",
@@ -142,38 +148,55 @@
                     return;
                 }
 
+                const queryParams = parseQueryParams();
                 const hashParams = parseHashParams();
+                const queryError = String(queryParams.get("error") || "").trim();
+                const queryErrorDescription = String(queryParams.get("error_description") || "").trim();
                 const hashError = String(hashParams.get("error") || "").trim();
                 const hashErrorDescription = String(hashParams.get("error_description") || "").trim();
-                const accessToken = String(hashParams.get("access_token") || "").trim();
-                const refreshToken = String(hashParams.get("refresh_token") || "").trim();
+                const authCode = String(queryParams.get("code") || "").trim();
+                const hashAccessToken = String(hashParams.get("access_token") || "").trim();
+                const hashRefreshToken = String(hashParams.get("refresh_token") || "").trim();
 
-                if (hashError) {
-                    showError(GENERIC_ERROR, hashErrorDescription || hashError);
-                    return;
-                }
-
-                if (!accessToken || !refreshToken) {
-                    showError(TOKEN_MISSING_ERROR, {
-                        hasAccessToken: !!accessToken,
-                        hasRefreshToken: !!refreshToken,
-                    });
+                if (queryError || hashError) {
+                    showError(GENERIC_ERROR, queryErrorDescription || hashErrorDescription || queryError || hashError);
                     return;
                 }
 
                 try {
-                    setStatus("인증 정보를 확인하고 있습니다...");
                     const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
-                    const { error: setSessionError } = await supabaseClient.auth.setSession({
-                        access_token: accessToken,
-                        refresh_token: refreshToken,
-                    });
-                    if (setSessionError) throw setSessionError;
+                    let accessToken = "";
+
+                    if (authCode) {
+                        setStatus("인증 코드를 확인하고 있습니다...");
+                        const { data, error: exchangeError } = await supabaseClient.auth.exchangeCodeForSession(authCode);
+                        if (exchangeError) throw exchangeError;
+                        accessToken = String(data?.session?.access_token || "").trim();
+                    } else if (hashAccessToken && hashRefreshToken) {
+                        setStatus("인증 정보를 확인하고 있습니다...");
+                        const { error: setSessionError } = await supabaseClient.auth.setSession({
+                            access_token: hashAccessToken,
+                            refresh_token: hashRefreshToken,
+                        });
+                        if (setSessionError) throw setSessionError;
+                        accessToken = hashAccessToken;
+                    } else {
+                        showError(TOKEN_MISSING_ERROR, {
+                            hasAccessToken: !!hashAccessToken,
+                            hasRefreshToken: !!hashRefreshToken,
+                            hasCode: !!authCode,
+                        });
+                        return;
+                    }
+
+                    if (!accessToken) {
+                        throw new Error("access_token_missing_after_callback");
+                    }
 
                     setStatus("로그인 정보를 동기화하고 있습니다...");
                     await syncFlaskLogin(accessToken);
 
-                    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+                    window.history.replaceState({}, document.title, window.location.pathname);
                     setStatus("인증이 완료되었습니다. 잠시 후 이동합니다.");
                     window.location.replace(redirectPath);
                 } catch (err) {

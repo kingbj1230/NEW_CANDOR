@@ -331,7 +331,7 @@ async function handleGoogleOAuth() {
   const client = getSupabaseClient();
   if (!client) return { data: null, error: new Error("Supabase client not initialized") };
 
-  const redirectTo = `${window.location.origin}${OAUTH_LOGIN_PATH}`;
+  const redirectTo = `${window.location.origin}${OAUTH_EMAIL_CALLBACK_PATH}`;
   const { data, error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: {
