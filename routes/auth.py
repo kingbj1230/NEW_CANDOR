@@ -2,6 +2,17 @@ from routes_bootstrap import bind_core, runtime_error_response
 
 bind_core(globals())
 
+@app.route("/auth/callback", methods=["GET"])
+def auth_callback_page():
+    return render_template(
+        "auth_callback.html",
+        supabase_url=SUPABASE_URL,
+        supabase_anon_key=SUPABASE_ANON_KEY,
+        redirect_path="/",
+        debug_mode=DEBUG_MODE,
+    )
+
+
 @app.route("/auth/login", methods=["POST"])
 def auth_login():
     if _is_rate_limited("auth_login", AUTH_LOGIN_RATE_LIMIT_PER_MINUTE, window_seconds=60):
@@ -90,4 +101,3 @@ def auth_session():
             "is_admin": is_admin,
         }
     ), 200
-

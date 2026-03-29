@@ -119,6 +119,14 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
         self.assertIn("script-src", resp.headers.get("Content-Security-Policy", ""))
 
+    def test_auth_callback_page_renders_callback_script(self):
+        resp = self.client.get("/auth/callback")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('id="authCallbackStatus"', html)
+        self.assertIn("supabase-js", html)
+        self.assertIn("/auth/login", html)
+
     def test_upload_rejects_signature_mismatch(self):
         png_header = b"\x89PNG\r\n\x1a\n" + b"x" * 20
         with self.client.session_transaction() as sess:

@@ -5,10 +5,14 @@ let supabaseClient = null;
 const AUTO_LOGOUT_IDLE_MS = 3 * 60 * 60 * 1000;
 const ACTIVITY_SYNC_MIN_INTERVAL_MS = 2 * 60 * 1000;
 const OAUTH_LOGIN_PATH = "/login";
+const OAUTH_EMAIL_CALLBACK_PATH = "/auth/callback";
 const OAUTH_POST_LOGIN_REDIRECT_PATH = "/";
 const AUTH_PASSWORD_MIN_LENGTH = 6;
 const FORGOT_PASSWORD_SENDING_LABEL = "메일을 보내는 중입니다.";
 const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
+const AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE = "알 수 없는 오류가 발생했습니다! 계속 문제가 발생할 경우 관리자에게 문의해주세요!";
+const AUTH_PUBLIC_INVALID_LOGIN_MESSAGE = "gmail 또는 password가 틀렸습니다.";
+const AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE = "gmail 확인이 필요합니다.";
 const REMEMBER_LOGIN_ENABLED_KEY = "candor:remember_login_enabled";
 const REMEMBER_LOGIN_EMAIL_KEY = "candor:remember_login_email";
 const REMEMBER_LOGIN_PASSWORD_KEY = "candor:remember_login_password";
@@ -19,6 +23,55 @@ let lastActivitySyncAt = 0;
 let fetchActivityTrackingBound = false;
 let forgotPasswordInFlight = false;
 let forgotPasswordLastSentAt = 0;
+
+function toErrorText(error) {
+  if (!error) return "";
+  if (typeof error === "string") return error;
+  if (typeof error.message === "string") return error.message;
+  try {
+    return JSON.stringify(error);
+  } catch (_err) {
+    return String(error);
+  }
+}
+
+function containsAny(text, keywords) {
+  return keywords.some((keyword) => text.includes(keyword));
+}
+
+function isEmailConfirmationError(error) {
+  const text = toErrorText(error).toLowerCase();
+  return containsAny(text, [
+    "email not confirmed",
+    "email_not_confirmed",
+    "confirm your email",
+    "verify your email",
+    "email verification",
+    "signup requires email verification",
+  ]);
+}
+
+function isInvalidLoginError(error) {
+  const text = toErrorText(error).toLowerCase();
+  return containsAny(text, [
+    "invalid login credentials",
+    "invalid credentials",
+    "invalid email or password",
+    "email or password",
+    "invalid grant",
+    "wrong password",
+  ]);
+}
+
+function toPublicAuthErrorMessage(error, context = "default") {
+  if (isEmailConfirmationError(error)) {
+    return AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE;
+  }
+  if (context === "signin" && isInvalidLoginError(error)) {
+    return AUTH_PUBLIC_INVALID_LOGIN_MESSAGE;
+  }
+  return AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE;
+}
 
 //supabase 클라이언트를 가져오는 함수
 function getSupabaseClient() {
@@ -163,7 +216,7 @@ function isPasswordRecoveryFlow() {
 //supabase 로그인상태를 Flask 세션과 동기화하는 함수
 async function syncFlaskLogin(accessToken, user = null) {
   if (!accessToken) {
-    throw new Error("Supabase access token not found.");
+    throw new Error("flask_login_access_token_missing");
   }
   const resp = await fetch("/auth/login", {
     method: "POST",
@@ -176,8 +229,7 @@ async function syncFlaskLogin(accessToken, user = null) {
   });
 
   if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`Flask 세션 동기화 실패: ${text}`);
+    throw new Error("flask_login_sync_failed");
   }
 }
 
@@ -189,8 +241,7 @@ async function syncFlaskLogout(options = {}) {
     keepalive: useKeepAlive,
   });
   if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`Flask 로그아웃 동기화 실패: ${text}`);
+    throw new Error("flask_logout_sync_failed");
   }
 }
 
@@ -219,6 +270,7 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
     email,
     password,
     options: {
+      emailRedirectTo: `${window.location.origin}${OAUTH_EMAIL_CALLBACK_PATH}`,
       data: {
         name: name || "",
       },
@@ -226,16 +278,12 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
   });
 
   if (error) {
-    if ((error.message || "").toLowerCase().includes("already")) {
-      alert("이미 가입된 이메일입니다. 로그인해 주세요.");
-    } else {
-      alert("회원가입 실패: " + error.message);
-    }
+    alert(toPublicAuthErrorMessage(error, "signup"));
     return { data, error };
   }
 
   if (data?.user && !data?.session) {
-    alert("인증 메일이 발송되었습니다. 메일함을 확인해 주세요.");
+    alert(AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE);
   } else {
     alert("회원가입이 완료되었습니다.");
   }
@@ -263,11 +311,16 @@ async function handleSignIn(emailArg, passwordArg) {
   });
 
   if (error) {
-    alert("로그인 실패: " + error.message);
+    alert(toPublicAuthErrorMessage(error, "signin"));
     return { data, error };
   }
 
-  await syncFlaskLogin(data?.session?.access_token, data?.user || null);
+  try {
+    await syncFlaskLogin(data?.session?.access_token, data?.user || null);
+  } catch (syncError) {
+    alert(toPublicAuthErrorMessage(syncError, "signin"));
+    return { data: null, error: syncError };
+  }
   await maybeStoreBrowserCredential(email, password);
   alert(`${data.user.email}님, 환영합니다!`);
   return { data, error: null };
@@ -287,7 +340,7 @@ async function handleGoogleOAuth() {
   });
 
   if (error) {
-    alert("Google 로그인 실패: " + error.message);
+    alert(toPublicAuthErrorMessage(error, "google_oauth"));
     return { data, error };
   }
 
@@ -308,7 +361,7 @@ async function handleForgotPassword(emailArg) {
   const redirectTo = `${window.location.origin}${OAUTH_LOGIN_PATH}`;
   const { data, error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) {
-    alert("비밀번호 재설정 메일 전송 실패: " + error.message);
+    alert(toPublicAuthErrorMessage(error, "forgot_password"));
     return { data, error };
   }
 
@@ -346,7 +399,7 @@ async function maybeHandlePasswordRecoveryFlow() {
 
   const { error } = await client.auth.updateUser({ password: trimmedPassword });
   if (error) {
-    alert("비밀번호 변경 실패: " + error.message);
+    alert(toPublicAuthErrorMessage(error, "password_update"));
     return true;
   }
 
@@ -375,7 +428,7 @@ async function handleSignOut() {
 
   const { error } = await client.auth.signOut();
   if (error) {
-    alert("로그아웃 실패: " + error.message);
+    alert(toPublicAuthErrorMessage(error, "signout"));
     return { error };
   }
 
@@ -419,7 +472,7 @@ function bindAuthForms() {
           }
         }
       } catch (err) {
-        alert(err?.message || "회원가입 처리 중 오류가 발생했습니다.");
+        alert(toPublicAuthErrorMessage(err, "signup"));
       }
     });
   }
@@ -437,7 +490,7 @@ function bindAuthForms() {
           window.location.href = "/";
         }
       } catch (err) {
-        alert(err?.message || "로그인 처리 중 오류가 발생했습니다.");
+        alert(toPublicAuthErrorMessage(err, "signin"));
       }
     });
   }
@@ -459,7 +512,7 @@ function bindGoogleOAuthButtons() {
         }
       } catch (err) {
         button.disabled = false;
-        alert(err?.message || "Google 로그인 처리 중 오류가 발생했습니다.");
+        alert(toPublicAuthErrorMessage(err, "google_oauth"));
       }
     });
   });
@@ -495,7 +548,7 @@ function bindForgotPasswordLink() {
         forgotPasswordLastSentAt = Date.now();
       }
     } catch (err) {
-      alert(err?.message || "비밀번호 재설정 요청 중 오류가 발생했습니다.");
+      alert(toPublicAuthErrorMessage(err, "forgot_password"));
     } finally {
       setSendingState(false);
     }
@@ -536,7 +589,7 @@ function bindLogoutLink() {
           window.location.href = "/login";
         }
       } catch (err) {
-        alert(err?.message || "로그아웃 처리 중 오류가 발생했습니다.");
+        alert(toPublicAuthErrorMessage(err, "signout"));
       }
     });
   });

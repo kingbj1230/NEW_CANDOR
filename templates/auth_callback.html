@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>이메일 인증 처리 중</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f4f6fb;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --error-bg: #fee2e2;
+            --error-text: #991b1b;
+            --primary: #111827;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at top, #e8edff, var(--bg) 55%);
+            font-family: "Noto Sans KR", system-ui, -apple-system, Segoe UI, sans-serif;
+            color: var(--text);
+            padding: 16px;
+        }
+        .callback-card {
+            width: min(520px, 100%);
+            background: var(--card);
+            border-radius: 14px;
+            box-shadow: 0 20px 48px rgba(15, 23, 42, 0.15);
+            padding: 28px 24px;
+        }
+        .title {
+            margin: 0 0 10px;
+            font-size: 1.2rem;
+            font-weight: 800;
+        }
+        .status {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.55;
+        }
+        .error {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: var(--error-bg);
+            color: var(--error-text);
+            font-size: 0.95rem;
+            line-height: 1.45;
+        }
+        .actions {
+            margin-top: 18px;
+        }
+        .link-btn {
+            display: inline-block;
+            text-decoration: none;
+            color: #fff;
+            background: var(--primary);
+            border-radius: 999px;
+            padding: 10px 16px;
+            font-size: 0.92rem;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <main class="callback-card" aria-live="polite">
+        <h1 class="title">이메일 인증 처리 중입니다</h1>
+        <p id="authCallbackStatus" class="status">잠시만 기다려 주세요. 로그인 정보를 확인하고 있습니다.</p>
+        <p id="authCallbackError" class="error" hidden></p>
+        <div class="actions">
+            <a class="link-btn" href="/login">로그인 페이지로 이동</a>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script nonce="{{ csp_nonce }}">
+        (function () {
+            const GENERIC_ERROR = "로그인 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+            const TOKEN_MISSING_ERROR = "인증 토큰을 확인할 수 없습니다. 이메일 링크를 다시 시도해 주세요.";
+            const statusEl = document.getElementById("authCallbackStatus");
+            const errorEl = document.getElementById("authCallbackError");
+            const supabaseUrl = {{ supabase_url | tojson }};
+            const supabaseAnonKey = {{ supabase_anon_key | tojson }};
+            const redirectPath = {{ redirect_path | tojson }} || "/";
+            const debugMode = {{ debug_mode | tojson }};
+
+            function setStatus(text) {
+                if (!statusEl) return;
+                statusEl.textContent = String(text || "").trim();
+            }
+
+            function showError(userMessage, cause) {
+                setStatus("인증을 완료하지 못했습니다.");
+                if (errorEl) {
+                    errorEl.hidden = false;
+                    errorEl.textContent = userMessage;
+                }
+                if (debugMode && cause) {
+                    console.error("[auth-callback]", cause);
+                }
+            }
+
+            function parseHashParams() {
+                const rawHash = String(window.location.hash || "");
+                const payload = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
+                return new URLSearchParams(payload);
+            }
+
+            async function syncFlaskLogin(accessToken) {
+                const resp = await fetch("/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ access_token: accessToken }),
+                });
+
+                if (!resp.ok) {
+                    let payload = {};
+                    try {
+                        payload = await resp.json();
+                    } catch (_err) {
+                        payload = {};
+                    }
+                    throw new Error(payload.error || "auth_login_failed");
+                }
+            }
+
+            async function runCallback() {
+                if (!window.supabase || typeof window.supabase.createClient !== "function") {
+                    showError(GENERIC_ERROR, "supabase_sdk_unavailable");
+                    return;
+                }
+                if (!supabaseUrl || !supabaseAnonKey) {
+                    showError(GENERIC_ERROR, "supabase_client_config_missing");
+                    return;
+                }
+
+                const hashParams = parseHashParams();
+                const hashError = String(hashParams.get("error") || "").trim();
+                const hashErrorDescription = String(hashParams.get("error_description") || "").trim();
+                const accessToken = String(hashParams.get("access_token") || "").trim();
+                const refreshToken = String(hashParams.get("refresh_token") || "").trim();
+
+                if (hashError) {
+                    showError(GENERIC_ERROR, hashErrorDescription || hashError);
+                    return;
+                }
+
+                if (!accessToken || !refreshToken) {
+                    showError(TOKEN_MISSING_ERROR, {
+                        hasAccessToken: !!accessToken,
+                        hasRefreshToken: !!refreshToken,
+                    });
+                    return;
+                }
+
+                try {
+                    setStatus("인증 정보를 확인하고 있습니다...");
+                    const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+                    const { error: setSessionError } = await supabaseClient.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken,
+                    });
+                    if (setSessionError) throw setSessionError;
+
+                    setStatus("로그인 정보를 동기화하고 있습니다...");
+                    await syncFlaskLogin(accessToken);
+
+                    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+                    setStatus("인증이 완료되었습니다. 잠시 후 이동합니다.");
+                    window.location.replace(redirectPath);
+                } catch (err) {
+                    showError(GENERIC_ERROR, err);
+                }
+            }
+
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", runCallback, { once: true });
+            } else {
+                runCallback();
+            }
+        })();
+    </script>
+</body>
+</html>
