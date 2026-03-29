@@ -207,6 +207,20 @@ PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS = max(
 )
 
 
+def _canonical_auth_redirect_origin():
+    configured = str(os.getenv("AUTH_REDIRECT_ORIGIN") or "").strip().rstrip("/")
+    if configured:
+        return configured
+
+    request_origin = str(_request_origin() or "").strip().rstrip("/")
+    lowered = request_origin.lower()
+    if lowered in {"https://www.candora.kr", "http://www.candora.kr"}:
+        return "https://candora.kr"
+    if lowered in {"https://candora.kr", "http://candora.kr"}:
+        return "https://candora.kr"
+    return request_origin
+
+
 def _now_iso():
     return _util_now_iso_utc()
 
@@ -1461,6 +1475,7 @@ def inject_template_flags():
         "is_admin_user": _session_is_admin(),
         "csp_nonce": getattr(g, "csp_nonce", ""),
         "debug_mode": DEBUG_MODE,
+        "auth_redirect_origin": _canonical_auth_redirect_origin(),
     }
 
 

@@ -154,10 +154,11 @@
         window.APP_CONTEXT = {
             userId: {{ session.get("user_id") | tojson }},
             email: {{ session.get("email") | tojson }},
-            debugMode: {{ debug_mode | tojson }}
+            debugMode: {{ debug_mode | tojson }},
+            authRedirectOrigin: {{ auth_redirect_origin | tojson }}
         };
     </script>
-    <script src="{{ url_for('static', filename='js/userAuth.js', v='20260329r3') }}"></script>
+    <script src="{{ url_for('static', filename='js/userAuth.js', v='20260329r4') }}"></script>
     {% block page_scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/feedback-widget.js', v='20260313r2') }}"></script>
 </body>

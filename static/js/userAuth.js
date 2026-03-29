@@ -24,6 +24,22 @@ let fetchActivityTrackingBound = false;
 let forgotPasswordInFlight = false;
 let forgotPasswordLastSentAt = 0;
 
+function normalizeOrigin(rawValue) {
+  const text = String(rawValue || "").trim();
+  if (!text) return "";
+  try {
+    return new URL(text).origin;
+  } catch (_err) {
+    return "";
+  }
+}
+
+function getAuthRedirectOrigin() {
+  const preferred = normalizeOrigin(window.APP_CONTEXT?.authRedirectOrigin);
+  if (preferred) return preferred;
+  return normalizeOrigin(window.location.origin) || window.location.origin;
+}
+
 function toErrorText(error) {
   if (!error) return "";
   if (typeof error === "string") return error;
@@ -249,6 +265,7 @@ async function syncFlaskLogout(options = {}) {
 async function handleSignUp(emailArg, passwordArg, nameArg) {
   const client = getSupabaseClient();
   if (!client) return { data: null, error: new Error("Supabase client not initialized") };
+  const authRedirectOrigin = getAuthRedirectOrigin();
 
   const email = emailArg || valueById("signupEmail") || valueById("email");
   const password = passwordArg || valueById("signupPassword") || valueById("password");
@@ -270,7 +287,7 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
     email,
     password,
     options: {
-      emailRedirectTo: `${window.location.origin}${OAUTH_EMAIL_CALLBACK_PATH}`,
+      emailRedirectTo: `${authRedirectOrigin}${OAUTH_EMAIL_CALLBACK_PATH}`,
       data: {
         name: name || "",
       },
@@ -331,7 +348,7 @@ async function handleGoogleOAuth() {
   const client = getSupabaseClient();
   if (!client) return { data: null, error: new Error("Supabase client not initialized") };
 
-  const redirectTo = `${window.location.origin}${OAUTH_EMAIL_CALLBACK_PATH}`;
+  const redirectTo = `${getAuthRedirectOrigin()}${OAUTH_EMAIL_CALLBACK_PATH}`;
   const { data, error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -358,7 +375,7 @@ async function handleForgotPassword(emailArg) {
     return { data: null, error };
   }
 
-  const redirectTo = `${window.location.origin}${OAUTH_LOGIN_PATH}`;
+  const redirectTo = `${getAuthRedirectOrigin()}${OAUTH_LOGIN_PATH}`;
   const { data, error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) {
     alert(toPublicAuthErrorMessage(error, "forgot_password"));

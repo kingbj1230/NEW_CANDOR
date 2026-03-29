@@ -129,6 +129,12 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertIn("exchangeCodeForSession", html)
         self.assertNotIn('const supabaseAnonKey = "";', html)
 
+    def test_layout_injects_auth_redirect_origin_into_app_context(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("authRedirectOrigin", html)
+
     def test_upload_rejects_signature_mismatch(self):
         png_header = b"\x89PNG\r\n\x1a\n" + b"x" * 20
         with self.client.session_transaction() as sess:
