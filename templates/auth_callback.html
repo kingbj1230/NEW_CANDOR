@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>이메일 인증 처리 중</title>
+    <title>로그인 인증 처리 중</title>
     <style>
         :root {
             color-scheme: light;
@@ -72,7 +72,7 @@
 </head>
 <body>
     <main class="callback-card" aria-live="polite">
-        <h1 class="title">이메일 인증 처리 중입니다</h1>
+        <h1 class="title">로그인 인증 처리 중입니다</h1>
         <p id="authCallbackStatus" class="status">잠시만 기다려 주세요. 로그인 정보를 확인하고 있습니다.</p>
         <p id="authCallbackError" class="error" hidden></p>
         <div class="actions">
@@ -84,7 +84,7 @@
     <script nonce="{{ csp_nonce }}">
         (function () {
             const GENERIC_ERROR = "로그인 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
-            const TOKEN_MISSING_ERROR = "인증 토큰을 확인할 수 없습니다. 이메일 링크를 다시 시도해 주세요.";
+            const TOKEN_MISSING_ERROR = "인증 토큰을 확인할 수 없습니다. 로그인 링크를 다시 시도해 주세요.";
             const statusEl = document.getElementById("authCallbackStatus");
             const errorEl = document.getElementById("authCallbackError");
             const supabaseUrl = {{ supabase_url | tojson }};

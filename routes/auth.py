@@ -2,12 +2,24 @@ from routes_bootstrap import bind_core, runtime_error_response
 
 bind_core(globals())
 
+PUBLIC_SUPABASE_ANON_FALLBACK = (
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+    "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR4dW1wa2doc2tnaXByd3FwaWdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3NzU1MDksImV4cCI6MjA4MzM1MTUwOX0."
+    "kpChb4rlwOU_q8_q9DMn_0ZbOizhmwsjl4rjA9ZCQWk"
+)
+
+
+def _public_supabase_anon_key():
+    # Legacy environments may miss SUPABASE_ANON_KEY while frontend OAuth still needs a public key.
+    return str(SUPABASE_ANON_KEY or PUBLIC_SUPABASE_ANON_FALLBACK).strip()
+
+
 @app.route("/auth/callback", methods=["GET"])
 def auth_callback_page():
     return render_template(
         "auth_callback.html",
         supabase_url=SUPABASE_URL,
-        supabase_anon_key=SUPABASE_ANON_KEY,
+        supabase_anon_key=_public_supabase_anon_key(),
         redirect_path="/",
         debug_mode=DEBUG_MODE,
     )

@@ -127,6 +127,7 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertIn("supabase-js", html)
         self.assertIn("/auth/login", html)
         self.assertIn("exchangeCodeForSession", html)
+        self.assertNotIn('const supabaseAnonKey = "";', html)
 
     def test_upload_rejects_signature_mismatch(self):
         png_header = b"\x89PNG\r\n\x1a\n" + b"x" * 20
