@@ -946,6 +946,8 @@
 }
 
 .politician-page .level-text {
+  min-width: 0;
+  overflow-wrap: break-word;
   color: #1f2937;
   font-size: 1.02rem;
   font-weight: 500;
@@ -1077,9 +1079,11 @@
 .politician-page .pledge-sources-list li {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .politician-page .pledge-sources-list a {
+  overflow-wrap: anywhere;
   color: #1f4f90;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1209,6 +1213,7 @@
 
 .progress-modal-panel {
   position: relative;
+  box-sizing: border-box;
   width: min(760px, calc(100vw - 32px));
   max-height: min(88vh, 920px);
   overflow: auto;
@@ -1246,6 +1251,7 @@
 
 .progress-node-path {
   margin: 0 0 10px;
+  overflow-wrap: anywhere;
   border: 1px solid #d8e3f6;
   border-radius: 10px;
   background: #f5f9ff;
@@ -1492,6 +1498,7 @@
 .progress-detail-reason {
   margin: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
   line-height: 1.55;
   color: #1f2937;
   font-size: 0.83rem;
@@ -1512,9 +1519,11 @@
 .progress-detail-source-list li {
   display: grid;
   gap: 3px;
+  min-width: 0;
 }
 
 .progress-detail-source-list a {
+  overflow-wrap: anywhere;
   color: #1e4f90;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1536,6 +1545,7 @@
 
 .progress-detail-quote {
   margin: 0;
+  overflow-wrap: anywhere;
   color: #475569;
   font-size: 0.78rem;
   line-height: 1.45;
@@ -1690,6 +1700,65 @@
   .progress-form-actions {
     display: grid;
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .politician-page .pledge-tree {
+    padding: 10px 12px;
+  }
+
+  /* Score control gets its own row so the pledge text keeps full width
+     instead of being squeezed into a one-character column. */
+  .politician-page .level-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .politician-page .score-input-trigger,
+  .politician-page .score-readonly {
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  .politician-page .score-bar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .politician-page .score-input-label,
+  .politician-page .score-input-action {
+    flex: 0 0 auto;
+  }
+
+  .politician-page .level-2 {
+    padding-left: 6px;
+  }
+
+  .politician-page .level-3 {
+    padding-left: 14px;
+  }
+
+  .politician-page .level-4 {
+    padding-left: 22px;
+  }
+
+  .politician-page .level-5 {
+    padding-left: 30px;
+  }
+
+  .politician-page .level-6 {
+    padding-left: 38px;
+  }
+
+  .progress-modal {
+    padding: 8px;
+  }
+
+  .progress-modal-panel {
+    width: 100%;
   }
 }
 
