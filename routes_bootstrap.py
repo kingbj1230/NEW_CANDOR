@@ -1,8 +1,33 @@
-import app as core
+import sys
+
+_core = None
+
+
+def _core_module():
+    """Return the module that owns the single served Flask instance.
+
+    app.py registers itself as sys.modules["app"] before importing route
+    modules, even when the host loads it under another module name, so the
+    lookup below always resolves to the module actually being served. The
+    import is deferred until first use so importing routes_bootstrap never
+    triggers a re-entrant import of app.py (and the circular imports that
+    used to cause).
+    """
+    global _core
+    module = sys.modules.get("app")
+    if module is not None and getattr(module, "app", None) is not None:
+        _core = module
+        return module
+    if _core is None:
+        import app as _imported_app
+
+        _core = _imported_app
+    return _core
 
 
 def bind_core(namespace):
     """Copy app.py globals into a route module namespace."""
+    core = _core_module()
     for name, value in core.__dict__.items():
         if not name.startswith("__"):
             namespace.setdefault(name, value)
@@ -35,6 +60,7 @@ def runtime_error_response(
     debug_prefix=None,
 ):
     """Map runtime errors to HTTP status/message consistently."""
+    core = _core_module()
     status = 500
     message = default_message
 
