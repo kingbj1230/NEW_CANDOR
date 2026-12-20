@@ -104,6 +104,9 @@ function splitCategory(category) {
 }
 
 function toProgressValue(value) {
+  // Number(null) and Number("") are 0, which would label unevaluated
+  // pledges as a real 0-point score. Treat missing values as unevaluated.
+  if (value === null || value === undefined || String(value).trim() === "") return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0 || n > 5) return null;
   return Math.round(n * 100) / 100;
@@ -112,7 +115,8 @@ function toProgressValue(value) {
 function progressText(value) {
   const n = toProgressValue(value);
   if (n === null) return "미평가";
-  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+  const text = Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+  return `${text}/5점`;
 }
 
 function progressPercent(value) {
@@ -253,6 +257,7 @@ function renderPromises(items) {
       const partyLine = `${row.party || "-"} · ${row.result || "-"} · 기호 ${row.candidate_number ?? "-"}`;
       const categoryInfo = splitCategory(row.category);
       const progressValue = progressText(row.progress_rate);
+      const progressTitle = progressValue === "미평가" ? "미평가" : `이행률 ${progressValue}`;
       const progressWidth = progressPercent(row.progress_rate);
       const content = String(row.content || "").trim() || "세부 실행 항목 없음";
       const candidateId = escapeHtml(normalizeCandidateId(row.candidate_id));
@@ -277,7 +282,7 @@ function renderPromises(items) {
           <p class="bio">${escapeHtml(partyLine)}</p>
           <p class="promise-summary">${escapeHtml(content)}</p>
 
-          <div class="promise-progress-row" title="이행률 ${escapeHtml(progressValue)}">
+          <div class="promise-progress-row" title="${escapeHtml(progressTitle)}">
             <div class="promise-progress-track"><span style="width:${progressWidth}%;"></span></div>
             <span class="promise-progress-value">${escapeHtml(progressValue)}</span>
           </div>
