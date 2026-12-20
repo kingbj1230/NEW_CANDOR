@@ -1,6 +1,33 @@
 import re
 
 
+# Supabase/PostgREST rejects URLs/headers larger than ~25KB (PGRSTX00),
+# which a single in.(...) filter hits at roughly 558 UUIDs. Chunk all large
+# in.(...) filters so big pledge trees can be deleted safely.
+_PLEDGE_IN_CHUNK_SIZE = 180
+
+
+def _chunk_in_filters(values, to_in_filter, chunk_size=_PLEDGE_IN_CHUNK_SIZE):
+    unique = []
+    seen = set()
+    for value in values or []:
+        if value is None:
+            continue
+        key = str(value).strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(value)
+
+    size = max(1, int(chunk_size or 1))
+    filters = []
+    for idx in range(0, len(unique), size):
+        in_filter = to_in_filter(unique[idx:idx + size])
+        if in_filter:
+            filters.append(in_filter)
+    return filters
+
+
 _SECTION_GOAL = "goal"
 _SECTION_METHOD = "method"
 _SECTION_TIMELINE = "timeline"
@@ -401,10 +428,11 @@ def _delete_pledge_nodes_bottom_up(
         if not leaf_ids:
             leaf_ids = sorted(current_ids)
 
-        leaf_filter = to_in_filter(leaf_ids)
-        if not leaf_filter:
+        leaf_filters = _chunk_in_filters(leaf_ids, to_in_filter)
+        if not leaf_filters:
             break
-        safe_delete_rows("pledge_nodes", {"id": leaf_filter}, ignore_missing_schema=False)
+        for leaf_filter in leaf_filters:
+            safe_delete_rows("pledge_nodes", {"id": leaf_filter}, ignore_missing_schema=False)
         for node_id in leaf_ids:
             remaining.pop(node_id, None)
 
@@ -494,29 +522,33 @@ def delete_pledge_tree(
         raise
     node_ids = [row.get("id") for row in node_rows if row.get("id") is not None]
     source_ids_to_cleanup = set()
-    node_filter = to_in_filter(node_ids)
+    node_filters = _chunk_in_filters(node_ids, to_in_filter)
 
-    if node_filter:
-        try:
-            node_source_rows = supabase_request(
-                "GET",
-                node_source_table,
-                query_params={
-                    "select": "id,source_id",
-                    "pledge_node_id": node_filter,
-                    "limit": "100000",
-                },
-            ) or []
-        except RuntimeError as exc:
-            if is_missing_schema_runtime_error(exc):
-                node_source_rows = []
-            else:
+    if node_filters:
+        node_source_rows = []
+        for chunk_filter in node_filters:
+            try:
+                rows = supabase_request(
+                    "GET",
+                    node_source_table,
+                    query_params={
+                        "select": "id,source_id",
+                        "pledge_node_id": chunk_filter,
+                        "limit": "100000",
+                    },
+                ) or []
+            except RuntimeError as exc:
+                if is_missing_schema_runtime_error(exc):
+                    node_source_rows = []
+                    break
                 raise
+            node_source_rows.extend(rows)
         for row in node_source_rows:
             source_id = row.get("source_id")
             if source_id is not None:
                 source_ids_to_cleanup.add(str(source_id))
-        safe_delete_rows(node_source_table, {"pledge_node_id": node_filter}, ignore_missing_schema=False)
+        for chunk_filter in node_filters:
+            safe_delete_rows(node_source_table, {"pledge_node_id": chunk_filter}, ignore_missing_schema=False)
 
     # Also remove pledge-scoped source links where pledge_node_id may be NULL.
     try:
@@ -540,25 +572,29 @@ def delete_pledge_tree(
             source_ids_to_cleanup.add(str(source_id))
     safe_delete_rows(node_source_table, {"pledge_id": f"eq.{pledge_id}"})
 
-    if node_filter:
-        try:
-            progress_rows = supabase_request(
-                "GET",
-                "pledge_node_progress",
-                query_params={
-                    "select": "id",
-                    "pledge_node_id": node_filter,
-                    "limit": "100000",
-                },
-            ) or []
-        except RuntimeError as exc:
-            if is_missing_schema_runtime_error(exc):
-                progress_rows = []
-            else:
+    if node_filters:
+        progress_rows = []
+        for chunk_filter in node_filters:
+            try:
+                rows = supabase_request(
+                    "GET",
+                    "pledge_node_progress",
+                    query_params={
+                        "select": "id",
+                        "pledge_node_id": chunk_filter,
+                        "limit": "100000",
+                    },
+                ) or []
+            except RuntimeError as exc:
+                if is_missing_schema_runtime_error(exc):
+                    progress_rows = []
+                    break
                 raise
+            progress_rows.extend(rows)
         progress_ids = [row.get("id") for row in progress_rows if row.get("id") is not None]
-        progress_filter = to_in_filter(progress_ids)
-        if progress_filter:
+        progress_filters = _chunk_in_filters(progress_ids, to_in_filter)
+        for progress_filter in progress_filters:
+            progress_source_rows = []
             try:
                 progress_source_rows = supabase_request(
                     "GET",
@@ -579,7 +615,8 @@ def delete_pledge_tree(
                 if source_id is not None:
                     source_ids_to_cleanup.add(str(source_id))
             safe_delete_rows(progress_source_table, {"pledge_node_progress_id": progress_filter})
-        safe_delete_rows("pledge_node_progress", {"pledge_node_id": node_filter})
+        for chunk_filter in node_filters:
+            safe_delete_rows("pledge_node_progress", {"pledge_node_id": chunk_filter})
 
         try:
             _delete_pledge_nodes_bottom_up(
@@ -592,14 +629,15 @@ def delete_pledge_tree(
             # If corrupted links remain (for example cross-pledge parent refs),
             # detach parent links and retry a direct pledge_id sweep.
             logger.warning("Bottom-up pledge_nodes delete failed for %s: %s", pledge_id, exc)
-            _detach_external_child_nodes(
-                node_filter,
-                node_ids=node_ids,
-                supabase_request=supabase_request,
-                to_in_filter=to_in_filter,
-                is_missing_schema_runtime_error=is_missing_schema_runtime_error,
-                logger=logger,
-            )
+            for chunk_filter in node_filters:
+                _detach_external_child_nodes(
+                    chunk_filter,
+                    node_ids=node_ids,
+                    supabase_request=supabase_request,
+                    to_in_filter=to_in_filter,
+                    is_missing_schema_runtime_error=is_missing_schema_runtime_error,
+                    logger=logger,
+                )
             try:
                 supabase_request(
                     "PATCH",
