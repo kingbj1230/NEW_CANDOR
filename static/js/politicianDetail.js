@@ -1023,7 +1023,12 @@ function renderProgressDetailSources(node) {
     : (Array.isArray(node?.progress_sources) ? node.progress_sources : []);
 
   if (!rows.length) {
-    return '<p class="progress-detail-empty">연결된 출처가 없습니다.</p>';
+    // Distinguish "evaluated but no source" (needs a visible caution)
+    // from "not evaluated yet" (neutral state, not a data problem).
+    if (isEvaluationCompleted(node)) {
+      return '<p class="progress-detail-source-missing" role="note">등록된 출처가 없습니다. 이 평가는 근거 출처 없이 등록되어 있어 해석에 주의가 필요합니다.</p>';
+    }
+    return '<p class="progress-detail-empty">아직 평가가 없어 연결된 출처도 없습니다.</p>';
   }
 
   return `
@@ -1042,7 +1047,7 @@ function renderProgressDetailSources(node) {
           <li>
             ${url
               ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>`
-              : `<span>${escapeHtml(title)}</span>`}
+              : `<span>${escapeHtml(title)} <small class="source-no-link">(원문 링크 없음)</small></span>`}
             ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
             ${quote ? `<p class="progress-detail-quote">"${escapeHtml(quote)}"</p>` : ""}
           </li>
@@ -1268,8 +1273,8 @@ function renderPledgeSources(pledge) {
   if (!rows.length) {
     return `
       <details class="pledge-sources-block">
-        <summary>출처 보기</summary>
-        <p class="pledge-sources-empty">등록된 출처가 없습니다.</p>
+        <summary>출처 보기 (없음)</summary>
+        <p class="pledge-sources-empty is-missing">등록된 출처가 없습니다. 공약 원문·평가 근거 출처가 아직 연결되지 않았습니다.</p>
       </details>
     `;
   }
@@ -1283,7 +1288,7 @@ function renderPledgeSources(pledge) {
         <li>
           ${row.url
             ? `<a href="${escapeHtml(row.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.title)}</a>`
-            : `<span>${escapeHtml(row.title)}</span>`}
+            : `<span>${escapeHtml(row.title)} <small class="source-no-link">(원문 링크 없음)</small></span>`}
           ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
         </li>
       `;
