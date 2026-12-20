@@ -202,7 +202,10 @@ body {
 
 /* 떠 있는 의견 보내기 버튼이 푸터 링크를 가리지 않도록 아래 여백을 확보한다. */
 .app-footer {
-  padding-bottom: 5rem;
+  /* Bootstrap py-4 uses !important and would override the bottom
+     clearance, so the footer owns its vertical padding here. */
+  padding-top: 1.5rem;
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .feedback-fab {
