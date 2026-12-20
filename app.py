@@ -1492,6 +1492,23 @@ def inject_template_flags():
 
 
 
+# Hosts may load this file under a module name other than "app" (for example
+# Vercel's Flask framework preset). Route modules resolve the shared Flask
+# instance through routes_bootstrap, which looks up sys.modules["app"]. If that
+# name is not bound to this module yet, `import app` would execute app.py a
+# second time and attach every route to a second, unserved Flask instance.
+# Register this module as "app" before importing route modules.
+if __name__ != "app":
+    _app_module = sys.modules.get(__name__)
+    if _app_module is None:
+        import types as _types
+
+        _app_module = _types.ModuleType("app")
+        _app_module.__dict__.update(globals())
+        sys.modules[__name__] = _app_module
+    sys.modules["app"] = _app_module
+
+
 # Route modules split by domain.
 import routes.pages  # noqa: F401
 import routes.auth  # noqa: F401
