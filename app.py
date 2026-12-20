@@ -774,8 +774,19 @@ def _enrich_candidates_with_latest(rows):
         ) or []
         election_map = {str(row.get("id")): row for row in election_rows if row.get("id") is not None}
 
+    def _election_link_sort_key(row):
+        election_info = election_map.get(str(row.get("election_id"))) or {}
+        raw_date = str(election_info.get("election_date") or "").strip()
+        if len(raw_date) >= 10 and raw_date[4] == "-" and raw_date[7] == "-":
+            raw_date = raw_date[:10]
+        return (
+            raw_date,
+            str(row.get("created_at") or ""),
+            str(row.get("id") or ""),
+        )
+
     latest_link_by_candidate = {}
-    for row in sorted(candidate_elections, key=lambda x: str(x.get("created_at") or ""), reverse=True):
+    for row in sorted(candidate_elections, key=_election_link_sort_key, reverse=True):
         key = str(row.get("candidate_id"))
         if key and key not in latest_link_by_candidate:
             latest_link_by_candidate[key] = row

@@ -13,6 +13,14 @@ const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
 const AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE = "알 수 없는 오류가 발생했습니다! 계속 문제가 발생할 경우 관리자에게 문의해주세요!";
 const AUTH_PUBLIC_INVALID_LOGIN_MESSAGE = "gmail 또는 password가 틀렸습니다.";
 const AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE = "gmail 확인이 필요합니다.";
+const AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE = "이미 가입된 이메일입니다. 로그인하시거나 비밀번호를 재설정해 주세요.";
+const AUTH_SIGNUP_EMAIL_SEND_FAILED_MESSAGE = "가입 확인 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요. 계속 실패하면 관리자에게 문의해 주세요.";
+const AUTH_SIGNUP_EMAIL_RATE_LIMIT_MESSAGE = "이메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.";
+const AUTH_SIGNUP_WEAK_PASSWORD_MESSAGE = "비밀번호가 너무 약합니다. 6자 이상의 더 안전한 비밀번호를 입력해 주세요.";
+const AUTH_SIGNUP_INVALID_EMAIL_MESSAGE = "이메일 형식을 확인해 주세요.";
+const AUTH_SIGNUP_DISABLED_MESSAGE = "현재 회원가입이 일시적으로 제한되어 있습니다. 관리자에게 문의해 주세요.";
+const AUTH_SIGNUP_RATE_LIMIT_MESSAGE = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+const AUTH_SIGNUP_DATABASE_ERROR_MESSAGE = "회원가입 처리 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
 const REMEMBER_LOGIN_ENABLED_KEY = "candor:remember_login_enabled";
 const REMEMBER_LOGIN_EMAIL_KEY = "candor:remember_login_email";
 const REMEMBER_LOGIN_PASSWORD_KEY = "candor:remember_login_password";
@@ -85,6 +93,85 @@ function toPublicAuthErrorMessage(error, context = "default") {
   }
   if (context === "signin" && isInvalidLoginError(error)) {
     return AUTH_PUBLIC_INVALID_LOGIN_MESSAGE;
+  }
+  if (context === "signup") {
+    return toPublicSignUpErrorMessage(error);
+  }
+  return AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE;
+}
+
+function getAuthErrorCode(error) {
+  if (!error || typeof error !== "object") return "";
+  return String(error.code || error.error_code || "").trim().toLowerCase();
+}
+
+function toAuthErrorDetailsText(error) {
+  const parts = [toErrorText(error)];
+  if (error && typeof error === "object") {
+    for (const key of ["error_description", "details", "hint", "name"]) {
+      const value = error[key];
+      if (typeof value === "string" && value.trim()) parts.push(value);
+    }
+  }
+  return parts.join(" ").toLowerCase();
+}
+
+function getAuthErrorStatus(error) {
+  const status = Number(error?.status);
+  return Number.isFinite(status) ? status : 0;
+}
+
+function toPublicSignUpErrorMessage(error) {
+  const code = getAuthErrorCode(error);
+  const text = toAuthErrorDetailsText(error);
+  const status = getAuthErrorStatus(error);
+
+  if (
+    code === "email_provider_disabled"
+    || containsAny(text, ["error sending confirmation email", "error sending magic link email", "failed to send email", "smtp"])
+  ) {
+    return AUTH_SIGNUP_EMAIL_SEND_FAILED_MESSAGE;
+  }
+  if (
+    code === "over_email_send_rate_limit"
+    || containsAny(text, ["email rate limit exceeded", "over_email_send_rate_limit", "you can only request this after"])
+  ) {
+    return AUTH_SIGNUP_EMAIL_RATE_LIMIT_MESSAGE;
+  }
+  if (
+    code === "user_already_exists"
+    || containsAny(text, ["user already registered", "already been registered", "already registered", "already exists"])
+  ) {
+    return AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE;
+  }
+  if (
+    code === "weak_password"
+    || containsAny(text, ["password should be at least", "password is too weak", "weak password", "password must be"])
+  ) {
+    return AUTH_SIGNUP_WEAK_PASSWORD_MESSAGE;
+  }
+  if (
+    code === "invalid_email"
+    || code === "email_address_invalid"
+    || containsAny(text, ["unable to validate email address", "invalid email", "email address is invalid", "invalid format"])
+  ) {
+    return AUTH_SIGNUP_INVALID_EMAIL_MESSAGE;
+  }
+  if (
+    code === "signup_disabled"
+    || containsAny(text, ["signups not allowed for this instance", "signup is disabled", "signups not allowed"])
+  ) {
+    return AUTH_SIGNUP_DISABLED_MESSAGE;
+  }
+  if (containsAny(text, ["database error saving new user"])) {
+    return AUTH_SIGNUP_DATABASE_ERROR_MESSAGE;
+  }
+  if (
+    status === 429
+    || code.includes("rate_limit")
+    || containsAny(text, ["rate limit", "too many requests"])
+  ) {
+    return AUTH_SIGNUP_RATE_LIMIT_MESSAGE;
   }
   return AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE;
 }
@@ -295,6 +382,14 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
   });
 
   if (error) {
+    console.error("회원가입 실패:", {
+      code: error?.code || error?.error_code || "",
+      message: error?.message || toErrorText(error),
+      status: error?.status || null,
+      name: error?.name || "",
+      details: error?.details || "",
+      hint: error?.hint || "",
+    });
     alert(toPublicAuthErrorMessage(error, "signup"));
     return { data, error };
   }
@@ -489,6 +584,7 @@ function bindAuthForms() {
           }
         }
       } catch (err) {
+        console.error("회원가입 처리 중 예외:", err);
         alert(toPublicAuthErrorMessage(err, "signup"));
       }
     });
