@@ -477,7 +477,7 @@ def _upload_to_supabase_storage(bucket, object_path, content_bytes, content_type
 
 
 
-def _delete_pledge_tree(pledge_id):
+def _delete_pledge_tree(pledge_id, *, cleanup_orphan_sources=True):
     return _service_delete_pledge_tree(
         pledge_id,
         supabase_request=_supabase_request,
@@ -487,6 +487,7 @@ def _delete_pledge_tree(pledge_id):
         node_source_table=NODE_SOURCE_TABLE,
         progress_source_table=PROGRESS_SOURCE_TABLE,
         logger=app.logger,
+        cleanup_orphan_sources=cleanup_orphan_sources,
     )
 
 

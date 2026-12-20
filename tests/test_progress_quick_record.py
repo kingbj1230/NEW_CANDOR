@@ -8,6 +8,7 @@ os.environ.setdefault("FLASK_SECRET_KEY", "test-secret")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
 
 import app as app_module
+import routes.progress as progress_routes
 
 
 class ProgressRecordApiTests(unittest.TestCase):
@@ -82,6 +83,7 @@ class ProgressRecordApiTests(unittest.TestCase):
             patch.object(app_module, "_fetch_pledge_nodes", return_value=self._execution_method_nodes()),
             patch.object(app_module, "_fetch_latest_progress_row", return_value=None),
             patch.object(app_module, "_supabase_insert_with_optional_fields", side_effect=fake_insert),
+            patch.object(progress_routes, "_sync_pledge_fulfillment_rate") as sync_mock,
         ):
             resp = self.client.post(
                 "/api/progress-admin/record",
@@ -97,6 +99,8 @@ class ProgressRecordApiTests(unittest.TestCase):
         payload = resp.get_json() or {}
         self.assertTrue(payload.get("ok"))
         self.assertEqual((payload.get("progress") or {}).get("id"), "progress-1")
+        sync_mock.assert_called_once()
+        self.assertEqual(sync_mock.call_args.args[0], "pledge-1")
 
     def test_record_saves_progress_with_new_source_and_link(self):
         self._set_login_session()
@@ -116,6 +120,7 @@ class ProgressRecordApiTests(unittest.TestCase):
             patch.object(app_module, "_fetch_latest_progress_row", return_value=None),
             patch.object(app_module, "_fetch_latest_progress_source_link", return_value=None),
             patch.object(app_module, "_supabase_insert_with_optional_fields", side_effect=fake_insert),
+            patch.object(progress_routes, "_sync_pledge_fulfillment_rate"),
         ):
             resp = self.client.post(
                 "/api/progress-admin/record",
