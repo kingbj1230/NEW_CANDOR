@@ -996,22 +996,36 @@ def _fetch_pledge_source_rows(pledge_filter):
     if not pledge_filter:
         return []
     try:
-        return _supabase_get_with_select_fallback(
-            NODE_SOURCE_TABLE,
-            query_params={
-                "pledge_id": pledge_filter,
-                "limit": "100000",
-                "order": "id.desc",
-            },
-            select_candidates=[
-                "id,pledge_id,pledge_node_id,source_id,source_role,note,created_at",
-                "id,pledge_id,pledge_node_id,source_id,source_role,note",
-                "id,pledge_id,pledge_node_id,source_id,source_role",
-                "id,pledge_id,pledge_node_id,source_id",
-                "id,pledge_id,source_id",
-                "*",
-            ],
-        )
+        rows = []
+        offset = 0
+        page_size = 1000
+        for _ in range(200):
+            page = _supabase_get_with_select_fallback(
+                NODE_SOURCE_TABLE,
+                query_params={
+                    "pledge_id": pledge_filter,
+                    "limit": str(page_size),
+                    "offset": str(offset),
+                    "order": "id.desc",
+                },
+                select_candidates=[
+                    "id,pledge_id,pledge_node_id,source_id,source_role,note,created_at",
+                    "id,pledge_id,pledge_node_id,source_id,source_role,note",
+                    "id,pledge_id,pledge_node_id,source_id,source_role",
+                    "id,pledge_id,pledge_node_id,source_id",
+                    "id,pledge_id,source_id",
+                    "*",
+                ],
+            ) or []
+            if isinstance(page, dict):
+                page = [page]
+            if not page:
+                break
+            rows.extend(page)
+            if len(page) < page_size:
+                break
+            offset += len(page)
+        return rows
     except RuntimeError as exc:
         if _is_missing_schema_runtime_error(exc):
             return []

@@ -6,6 +6,31 @@ import re
 # in.(...) filters so big pledge trees can be deleted safely.
 _PLEDGE_IN_CHUNK_SIZE = 180
 
+# Supabase PostgREST caps GET responses at max-rows (1000 by default) even
+# with a larger limit, so tree walks page with offset until a short page.
+_ROW_FETCH_PAGE_SIZE = 1000
+_ROW_FETCH_MAX_PAGES = 200
+
+
+def _fetch_rows_paginated(supabase_request, table_name, query_params, *, page_size=_ROW_FETCH_PAGE_SIZE):
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(_ROW_FETCH_MAX_PAGES):
+        page_params = dict(query_params or {})
+        page_params["limit"] = str(size)
+        page_params["offset"] = str(offset)
+        page = supabase_request("GET", table_name, query_params=page_params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
 
 def _chunk_in_filters(values, to_in_filter, chunk_size=_PLEDGE_IN_CHUNK_SIZE):
     unique = []
@@ -451,15 +476,15 @@ def _detach_external_child_nodes(
 
     known_ids = {str(value) for value in (node_ids or []) if value is not None}
     try:
-        child_rows = supabase_request(
-            "GET",
+        child_rows = _fetch_rows_paginated(
+            supabase_request,
             "pledge_nodes",
-            query_params={
+            {
                 "select": "id",
                 "parent_id": node_filter,
-                "limit": "100000",
+                "order": "id.asc",
             },
-        ) or []
+        )
     except RuntimeError as exc:
         if is_missing_schema_runtime_error(exc):
             return
@@ -508,15 +533,15 @@ def delete_pledge_tree(
     # 5) orphan sources
     # 6) pledge_nodes (pledges is deleted by caller)
     try:
-        node_rows = supabase_request(
-            "GET",
+        node_rows = _fetch_rows_paginated(
+            supabase_request,
             "pledge_nodes",
-            query_params={
+            {
                 "select": "id,parent_id",
                 "pledge_id": f"eq.{pledge_id}",
-                "limit": "50000",
+                "order": "id.asc",
             },
-        ) or []
+        )
     except RuntimeError as exc:
         if is_missing_schema_runtime_error(exc):
             return
@@ -529,15 +554,15 @@ def delete_pledge_tree(
         node_source_rows = []
         for chunk_filter in node_filters:
             try:
-                rows = supabase_request(
-                    "GET",
+                rows = _fetch_rows_paginated(
+                    supabase_request,
                     node_source_table,
-                    query_params={
+                    {
                         "select": "id,source_id",
                         "pledge_node_id": chunk_filter,
-                        "limit": "100000",
+                        "order": "id.asc",
                     },
-                ) or []
+                )
             except RuntimeError as exc:
                 if is_missing_schema_runtime_error(exc):
                     node_source_rows = []
@@ -553,15 +578,15 @@ def delete_pledge_tree(
 
     # Also remove pledge-scoped source links where pledge_node_id may be NULL.
     try:
-        pledge_source_rows = supabase_request(
-            "GET",
+        pledge_source_rows = _fetch_rows_paginated(
+            supabase_request,
             node_source_table,
-            query_params={
+            {
                 "select": "id,source_id",
                 "pledge_id": f"eq.{pledge_id}",
-                "limit": "100000",
+                "order": "id.asc",
             },
-        ) or []
+        )
     except RuntimeError as exc:
         if is_missing_schema_runtime_error(exc):
             pledge_source_rows = []
@@ -577,15 +602,15 @@ def delete_pledge_tree(
         progress_rows = []
         for chunk_filter in node_filters:
             try:
-                rows = supabase_request(
-                    "GET",
+                rows = _fetch_rows_paginated(
+                    supabase_request,
                     "pledge_node_progress",
-                    query_params={
+                    {
                         "select": "id",
                         "pledge_node_id": chunk_filter,
-                        "limit": "100000",
+                        "order": "id.asc",
                     },
-                ) or []
+                )
             except RuntimeError as exc:
                 if is_missing_schema_runtime_error(exc):
                     progress_rows = []
@@ -597,15 +622,15 @@ def delete_pledge_tree(
         for progress_filter in progress_filters:
             progress_source_rows = []
             try:
-                progress_source_rows = supabase_request(
-                    "GET",
+                progress_source_rows = _fetch_rows_paginated(
+                    supabase_request,
                     progress_source_table,
-                    query_params={
+                    {
                         "select": "id,source_id",
                         "pledge_node_progress_id": progress_filter,
-                        "limit": "100000",
+                        "order": "id.asc",
                     },
-                ) or []
+                )
             except RuntimeError as exc:
                 if is_missing_schema_runtime_error(exc):
                     progress_source_rows = []
@@ -718,15 +743,15 @@ def insert_pledge_tree(
 
 def fetch_node_source_rows(node_filter, *, supabase_request, is_missing_schema_runtime_error, node_source_table):
     try:
-        return supabase_request(
-            "GET",
+        return _fetch_rows_paginated(
+            supabase_request,
             node_source_table,
-            query_params={
+            {
                 "select": "id,pledge_node_id,source_id,source_role,note,created_at",
                 "pledge_node_id": node_filter,
-                "limit": "100000",
+                "order": "id.asc",
             },
-        ) or []
+        )
     except RuntimeError as exc:
         if is_missing_schema_runtime_error(exc):
             return []
