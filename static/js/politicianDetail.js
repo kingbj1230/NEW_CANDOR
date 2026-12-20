@@ -767,6 +767,14 @@ function hasEvaluationEvidence(source) {
   return hasEvaluator || hasDate || hasReason;
 }
 
+function evaluatorDisplayLabel(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  // Never surface an evaluator email address in the UI; show a role label instead.
+  if (raw.includes("@")) return "평가자";
+  return raw;
+}
+
 function isEvaluationCompleted(node) {
   const history = Array.isArray(node?.progress_history) ? node.progress_history : [];
   if (history.length) {
@@ -808,7 +816,7 @@ function scoreBarMarkup(node) {
   const numeric = toScoreValue(node?.progress_rate);
   const completed = isEvaluationCompleted(node);
   const status = progressStatusLabel(node?.progress_status);
-  const evaluator = String(node?.progress_evaluator || "").trim();
+  const evaluator = evaluatorDisplayLabel(node?.progress_evaluator);
   const evaluationDate = toDateLabel(node?.progress_evaluation_date);
   const tooltipParts = [];
   if (status && status !== "미확인") tooltipParts.push(`상태 ${status}`);
@@ -876,7 +884,7 @@ function renderScoreBadge(node, meta = {}) {
       data-progress-id="${escapeHtml(latestHistory?.id || "")}"
       data-current-rate="${escapeHtml(currentRate)}"
       data-current-status="${escapeHtml(node?.progress_status || "planned")}"
-      data-current-evaluator="${escapeHtml(node?.progress_evaluator || "")}"
+      data-current-evaluator=""
       data-current-date="${escapeHtml(node?.progress_evaluation_date || "")}"
       data-current-reason="${escapeHtml(node?.progress_reason || "")}"
       data-current-source-id="${escapeHtml(latestSourceLink?.source_id || "")}"
@@ -1049,7 +1057,7 @@ function fillProgressDetailModal(button, entry) {
   const progressId = String(latest?.id || button?.getAttribute("data-progress-id") || "").trim();
   const bar = scoreBarMarkup(node);
   const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)} / 5점` : UNEVALUATED_LABEL;
-  const evaluator = String((latest || node)?.evaluator || node?.progress_evaluator || "").trim();
+  const evaluator = evaluatorDisplayLabel((latest || node)?.evaluator || node?.progress_evaluator);
   const evaluationDate = toDateLabel((latest || node)?.evaluation_date || node?.progress_evaluation_date);
   const reason = String((latest || node)?.reason || node?.progress_reason || "").trim();
   const nodePath = String(button?.getAttribute("data-node-path") || "").trim()
@@ -1479,7 +1487,7 @@ function resetProgressEditorForm() {
   if (progressEditorNodeIdInput) progressEditorNodeIdInput.value = "";
   if (progressEditorSourceIdInput) progressEditorSourceIdInput.value = "";
   if (progressEditorRateInput) progressEditorRateInput.value = "0";
-  if (progressEditorEvaluatorInput) progressEditorEvaluatorInput.value = sessionEmail();
+  if (progressEditorEvaluatorInput) progressEditorEvaluatorInput.value = sessionEmail() ? "평가자 (로그인 계정)" : "";
   if (progressEditorDateInput) progressEditorDateInput.value = todayValue();
   if (progressEditorSourceRoleInput) progressEditorSourceRoleInput.value = "primary";
   setSourceDateMode("unknown");
@@ -1541,7 +1549,9 @@ async function openProgressEditorFromButton(button) {
     progressEditorRateInput.value = currentRate;
   }
   if (progressEditorEvaluatorInput) {
-    progressEditorEvaluatorInput.value = sessionEmail() || currentEvaluator;
+    progressEditorEvaluatorInput.value = sessionEmail()
+      ? "평가자 (로그인 계정)"
+      : evaluatorDisplayLabel(currentEvaluator);
   }
   if (progressEditorDateInput) progressEditorDateInput.value = toDateInputValue(currentDate) || todayValue();
   if (progressEditorReasonInput) progressEditorReasonInput.value = currentReason;
@@ -1606,8 +1616,10 @@ async function submitProgressEditorForm(event) {
     throw new Error("출처 URL 형식을 확인해 주세요. http(s) 주소만 저장할 수 있습니다.");
   }
 
-  const evaluator = sessionEmail() || String(progressEditorEvaluatorInput?.value || "").trim();
-  if (progressEditorEvaluatorInput) progressEditorEvaluatorInput.value = evaluator;
+  const evaluator = sessionEmail();
+  if (progressEditorEvaluatorInput) {
+    progressEditorEvaluatorInput.value = evaluator ? "평가자 (로그인 계정)" : "";
+  }
 
   const sourceDateMode = String(progressEditorSourceDateModeInput?.value || "unknown").trim();
   const sourcePublishedAt = sourceDateMode === "known"
