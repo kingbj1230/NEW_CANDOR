@@ -895,13 +895,10 @@ def _restore_pledge_tree_state(pledge_id, snapshot, uid):
 
     progress_source_optional_fields = {
         "source_role",
-        "quoted_text",
         "page_no",
         "note",
         "created_at",
         "created_by",
-        "updated_at",
-        "updated_by",
     }
     for link_row in progress_source_links:
         old_progress_id = link_row.get("pledge_node_progress_id")
@@ -918,13 +915,12 @@ def _restore_pledge_tree_state(pledge_id, snapshot, uid):
             "pledge_node_progress_id": new_progress_id,
             "source_id": source_id,
             "source_role": source_role,
-            "quoted_text": link_row.get("quoted_text"),
+            # quoted_text is NOT NULL in DB; restored rows should carry it, but never send None.
+            "quoted_text": str(link_row.get("quoted_text") or ""),
             "page_no": link_row.get("page_no"),
             "note": link_row.get("note"),
             "created_at": link_row.get("created_at") or now,
             "created_by": link_row.get("created_by") or uid,
-            "updated_at": now,
-            "updated_by": uid,
         }
         try:
             _supabase_insert_with_optional_fields(

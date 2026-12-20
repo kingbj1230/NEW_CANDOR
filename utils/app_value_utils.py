@@ -311,6 +311,11 @@ def _extract_missing_column_from_runtime_message(message):
     text = str(message or "")
     if not text:
         return None
+    # 23502 not-null violations read `null value in column "x" of relation "t" violates not-null constraint`.
+    # That is a value problem, not a missing column: never treat it as one to drop and retry.
+    lowered = text.lower()
+    if "violates not-null constraint" in lowered or "null value in column" in lowered:
+        return None
     patterns = [
         r"Could not find the '([^']+)' column",
         r'column "([^"]+)" of relation',
