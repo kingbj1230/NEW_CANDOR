@@ -470,6 +470,7 @@ def delete_pledge_tree(
     node_source_table,
     progress_source_table,
     logger,
+    cleanup_orphan_sources=True,
 ):
     # Deletion order by FK dependency (explicit schema):
     # 1) pledge_nodes by pledge_id lookup
@@ -614,15 +615,16 @@ def delete_pledge_tree(
 
     # Optional table in schema list: remove pledge-scoped votes before deleting pledge row.
     safe_delete_rows("pledge_votes", {"pledge_id": f"eq.{pledge_id}"})
-    _delete_orphan_sources(
-        source_ids_to_cleanup,
-        supabase_request=supabase_request,
-        safe_delete_rows=safe_delete_rows,
-        is_missing_schema_runtime_error=is_missing_schema_runtime_error,
-        node_source_table=node_source_table,
-        progress_source_table=progress_source_table,
-        logger=logger,
-    )
+    if cleanup_orphan_sources:
+        _delete_orphan_sources(
+            source_ids_to_cleanup,
+            supabase_request=supabase_request,
+            safe_delete_rows=safe_delete_rows,
+            is_missing_schema_runtime_error=is_missing_schema_runtime_error,
+            node_source_table=node_source_table,
+            progress_source_table=progress_source_table,
+            logger=logger,
+        )
 
 
 def insert_pledge_tree(

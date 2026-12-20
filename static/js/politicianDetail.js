@@ -288,6 +288,7 @@ const UNEVALUATED_LABEL = "아직 평가가 완료되지 않았습니다.";
 
 let progressNodeIndex = new Map();
 let activeProgressTriggerButton = null;
+let editingProgressCurrentStatus = "";
 
 function toScoreCriterionKey(value) {
   const n = Number(value);
@@ -790,6 +791,17 @@ function progressStatusLabel(status) {
     unknown: "계획",
   };
   return labels[key] || (status ? String(status) : "미확인");
+}
+
+function deriveProgressStatusFromScore(scoreValue, currentStatus = "") {
+  const score = Number(scoreValue);
+  const existing = String(currentStatus || "").trim().toLowerCase();
+  if (!Number.isFinite(score)) return existing || "planned";
+  if (score >= 5) return "completed";
+  if (score <= 0) {
+    return ["planned", "failed", "suspended"].includes(existing) ? existing : "planned";
+  }
+  return "in_progress";
 }
 
 function scoreBarMarkup(node) {
@@ -1463,6 +1475,7 @@ function setProgressEditorOpen(open) {
 
 function resetProgressEditorForm() {
   progressEditorForm?.reset();
+  editingProgressCurrentStatus = "";
   if (progressEditorNodeIdInput) progressEditorNodeIdInput.value = "";
   if (progressEditorSourceIdInput) progressEditorSourceIdInput.value = "";
   if (progressEditorRateInput) progressEditorRateInput.value = "0";
@@ -1505,6 +1518,7 @@ async function openProgressEditorFromButton(button) {
 
   const nodePath = String(button.getAttribute("data-node-path") || "").trim();
   const currentRate = String(button.getAttribute("data-current-rate") || "").trim();
+  editingProgressCurrentStatus = String(button.getAttribute("data-current-status") || "").trim();
   const currentEvaluator = String(button.getAttribute("data-current-evaluator") || "").trim();
   const currentDate = String(button.getAttribute("data-current-date") || "").trim();
   const currentReason = String(button.getAttribute("data-current-reason") || "").trim();
@@ -1581,7 +1595,7 @@ async function submitProgressEditorForm(event) {
     throw new Error("이행 점수는 0.5 단위여야 합니다.");
   }
 
-  const status = "planned";
+  const status = deriveProgressStatusFromScore(progressRate, editingProgressCurrentStatus);
 
   const evaluationDate = String(progressEditorDateInput?.value || "").trim();
   if (!evaluationDate) throw new Error("평가 기준일을 입력해 주세요.");

@@ -626,6 +626,335 @@ def api_promises():
     rows, total = _slice_rows(cards, limit, offset)
     return jsonify({"candidates": candidates, "promises": rows, "total": total, "limit": limit, "offset": offset})
 
+_PLEDGE_PATCH_SYNC_CHUNK_SIZE = 180
+
+
+def _chunk_ids_for_in_filter(values, chunk_size=_PLEDGE_PATCH_SYNC_CHUNK_SIZE):
+    unique = []
+    seen = set()
+    for value in values or []:
+        if value is None:
+            continue
+        key = str(value).strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(value)
+    size = max(1, int(chunk_size or 1))
+    for idx in range(0, len(unique), size):
+        yield unique[idx:idx + size]
+
+
+def _pledge_tree_needs_rebuild(validated, current_pledge):
+    current_raw_text = str((current_pledge or {}).get("raw_text") or "").strip()
+    new_raw_text = str((validated or {}).get("raw_text") or "").strip()
+    return new_raw_text != current_raw_text
+
+
+def _fetch_progress_rows_for_node_ids(node_ids):
+    rows = []
+    for chunk in _chunk_ids_for_in_filter(node_ids):
+        in_filter = _to_in_filter(chunk)
+        if not in_filter:
+            continue
+        try:
+            chunk_rows = _supabase_get_with_select_fallback(
+                "pledge_node_progress",
+                query_params={"pledge_node_id": in_filter, "limit": "100000"},
+                select_candidates=[
+                    "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,created_by,updated_at,updated_by",
+                    "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,updated_at",
+                    "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at",
+                    "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date",
+                    "id,pledge_node_id,progress_rate,status,reason",
+                    "id,pledge_node_id,progress_rate,status",
+                    "*",
+                ],
+            ) or []
+        except RuntimeError as exc:
+            if _is_missing_schema_runtime_error(exc):
+                continue
+            raise
+        rows.extend(chunk_rows)
+    return rows
+
+
+def _fetch_progress_source_links_for_progress_ids(progress_ids):
+    rows = []
+    for chunk in _chunk_ids_for_in_filter(progress_ids):
+        in_filter = _to_in_filter(chunk)
+        if not in_filter:
+            continue
+        try:
+            chunk_rows = _supabase_get_with_select_fallback(
+                "pledge_node_progress_sources",
+                query_params={"pledge_node_progress_id": in_filter, "limit": "100000"},
+                select_candidates=[
+                    "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_by,created_at",
+                    "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at",
+                    "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note",
+                    "id,pledge_node_progress_id,source_id,source_role,quoted_text",
+                    "id,pledge_node_progress_id,source_id,source_role",
+                    "id,pledge_node_progress_id,source_id",
+                    "*",
+                ],
+            ) or []
+        except RuntimeError as exc:
+            if _is_missing_schema_runtime_error(exc):
+                continue
+            raise
+        rows.extend(chunk_rows)
+    return rows
+
+
+def _snapshot_pledge_tree_state(pledge_id):
+    pledge_id_text = str(pledge_id or "").strip()
+    snapshot = {
+        "nodes": [],
+        "source_links": [],
+        "progress_rows": [],
+        "progress_source_links": [],
+    }
+    if not pledge_id_text:
+        return snapshot
+
+    snapshot["nodes"] = _fetch_pledge_nodes(pledge_id_text) or []
+    node_ids = [row.get("id") for row in snapshot["nodes"] if row.get("id") is not None]
+    snapshot["source_links"] = _fetch_pledge_source_rows(_to_in_filter([pledge_id_text])) or []
+    snapshot["progress_rows"] = _fetch_progress_rows_for_node_ids(node_ids)
+    progress_ids = [row.get("id") for row in snapshot["progress_rows"] if row.get("id") is not None]
+    snapshot["progress_source_links"] = _fetch_progress_source_links_for_progress_ids(progress_ids)
+    return snapshot
+
+
+def _build_node_identity_map(node_rows):
+    rows = [row for row in (node_rows or []) if row.get("id") is not None]
+    children_by_parent = {}
+    for row in rows:
+        parent_key = str(row.get("parent_id")) if row.get("parent_id") is not None else "__root__"
+        children_by_parent.setdefault(parent_key, []).append(row)
+    identity_by_id = {}
+
+    def _walk(parent_key, parent_path):
+        siblings = _sorted_node_rows(children_by_parent.get(parent_key, []))
+        occurrence = {}
+        for row in siblings:
+            node_id = row.get("id")
+            node_key = str(node_id)
+            content = str(row.get("content") or row.get("name") or "").strip()
+            occ = occurrence.get(content, 0)
+            occurrence[content] = occ + 1
+            path_key = parent_path + ((content, occ),)
+            identity_by_id[node_key] = path_key
+            _walk(node_key, path_key)
+
+    _walk("__root__", ())
+    return identity_by_id
+
+
+def _restore_pledge_tree_state(pledge_id, snapshot, uid):
+    snapshot = snapshot or {}
+    source_links = snapshot.get("source_links") or []
+    progress_rows = snapshot.get("progress_rows") or []
+    progress_source_links = snapshot.get("progress_source_links") or []
+    summary = {
+        "restored_source_links": 0,
+        "restored_progress": 0,
+        "restored_progress_source_links": 0,
+        "failed": 0,
+    }
+    if not source_links and not progress_rows and not progress_source_links:
+        return summary
+
+    new_nodes = _fetch_pledge_nodes(pledge_id) or []
+    old_identity = _build_node_identity_map(snapshot.get("nodes") or [])
+    new_identity = _build_node_identity_map(new_nodes)
+    new_id_by_key = {}
+    for new_node_id, key in new_identity.items():
+        new_id_by_key[key] = new_node_id
+    old_to_new = {}
+    for old_node_id, key in old_identity.items():
+        new_node_id = new_id_by_key.get(key)
+        if new_node_id:
+            old_to_new[old_node_id] = new_node_id
+
+    fallback_goal_id = _first_goal_node_id(_build_pledge_goal_target_map(new_nodes))
+    now = _now_iso()
+
+    def _insert_source_link(link_row, target_node_id):
+        source_id = link_row.get("source_id")
+        if source_id is None:
+            return False
+        try:
+            source_role = _normalize_node_source_role(link_row.get("source_role") or "reference")
+        except ValueError:
+            source_role = "참고출처"
+        payload = {
+            "pledge_node_id": target_node_id,
+            "pledge_id": pledge_id,
+            "source_id": source_id,
+            "source_role": source_role,
+            "note": link_row.get("note"),
+            "created_at": now,
+            "created_by": uid,
+            "updated_at": now,
+            "updated_by": uid,
+        }
+        try:
+            _insert_node_source_row(payload=payload)
+            return True
+        except RuntimeError as exc:
+            can_fallback = target_node_id is None and fallback_goal_id and (
+                _is_foreign_key_runtime_error(exc) or _is_not_null_constraint_error(exc, "pledge_node_id")
+            )
+            if not can_fallback:
+                app.logger.warning(
+                    "preserved source link restore failed: pledge_id=%s source_id=%s error=%s",
+                    pledge_id,
+                    source_id,
+                    exc,
+                )
+                return False
+            payload["pledge_node_id"] = fallback_goal_id
+            try:
+                _insert_node_source_row(payload=payload)
+                return True
+            except RuntimeError as retry_exc:
+                app.logger.warning(
+                    "preserved source link restore failed: pledge_id=%s source_id=%s error=%s",
+                    pledge_id,
+                    source_id,
+                    retry_exc,
+                )
+                return False
+
+    for link_row in source_links:
+        old_node_id = link_row.get("pledge_node_id")
+        if old_node_id in (None, "", "null"):
+            target_node_id = None
+        else:
+            target_node_id = old_to_new.get(str(old_node_id)) or fallback_goal_id
+            if target_node_id is None:
+                summary["failed"] += 1
+                continue
+        if _insert_source_link(link_row, target_node_id):
+            summary["restored_source_links"] += 1
+        else:
+            summary["failed"] += 1
+
+    old_progress_to_new = {}
+    progress_optional_fields = {
+        "status",
+        "reason",
+        "evaluator",
+        "evaluation_date",
+        "created_at",
+        "created_by",
+        "updated_at",
+        "updated_by",
+    }
+    for row in progress_rows:
+        old_node_id = row.get("pledge_node_id")
+        new_node_id = old_to_new.get(str(old_node_id)) if old_node_id is not None else None
+        if not new_node_id:
+            summary["failed"] += 1
+            continue
+        payload = {
+            "pledge_node_id": new_node_id,
+            "progress_rate": row.get("progress_rate"),
+            "status": row.get("status"),
+            "reason": row.get("reason"),
+            "evaluator": row.get("evaluator"),
+            "evaluation_date": row.get("evaluation_date"),
+            "created_at": row.get("created_at") or now,
+            "created_by": row.get("created_by") or uid,
+            "updated_at": row.get("updated_at") or now,
+            "updated_by": row.get("updated_by") or uid,
+        }
+        try:
+            inserted = _supabase_insert_with_optional_fields(
+                "pledge_node_progress",
+                payload=payload,
+                optional_fields=progress_optional_fields,
+            )
+        except RuntimeError as exc:
+            app.logger.warning(
+                "preserved progress restore failed: pledge_id=%s old_progress_id=%s error=%s",
+                pledge_id,
+                row.get("id"),
+                exc,
+            )
+            summary["failed"] += 1
+            continue
+        new_progress_id = (inserted or {}).get("id")
+        if new_progress_id and row.get("id") is not None:
+            old_progress_to_new[str(row.get("id"))] = new_progress_id
+            summary["restored_progress"] += 1
+        else:
+            summary["failed"] += 1
+
+    progress_source_optional_fields = {
+        "source_role",
+        "quoted_text",
+        "page_no",
+        "note",
+        "created_at",
+        "created_by",
+        "updated_at",
+        "updated_by",
+    }
+    for link_row in progress_source_links:
+        old_progress_id = link_row.get("pledge_node_progress_id")
+        new_progress_id = old_progress_to_new.get(str(old_progress_id)) if old_progress_id is not None else None
+        source_id = link_row.get("source_id")
+        if not new_progress_id or source_id is None:
+            summary["failed"] += 1
+            continue
+        try:
+            source_role = _normalize_progress_source_role(link_row.get("source_role") or "primary")
+        except ValueError:
+            source_role = "주요근거"
+        payload = {
+            "pledge_node_progress_id": new_progress_id,
+            "source_id": source_id,
+            "source_role": source_role,
+            "quoted_text": link_row.get("quoted_text"),
+            "page_no": link_row.get("page_no"),
+            "note": link_row.get("note"),
+            "created_at": link_row.get("created_at") or now,
+            "created_by": link_row.get("created_by") or uid,
+            "updated_at": now,
+            "updated_by": uid,
+        }
+        try:
+            _supabase_insert_with_optional_fields(
+                "pledge_node_progress_sources",
+                payload=payload,
+                optional_fields=progress_source_optional_fields,
+            )
+            summary["restored_progress_source_links"] += 1
+        except RuntimeError as exc:
+            app.logger.warning(
+                "preserved progress source restore failed: pledge_id=%s source_id=%s error=%s",
+                pledge_id,
+                source_id,
+                exc,
+            )
+            summary["failed"] += 1
+
+    return summary
+
+
+def _pledge_tree_error_warning(exc):
+    if _is_missing_schema_runtime_error(exc):
+        return "pledge_tree_unavailable"
+    if _is_network_runtime_error(exc):
+        return "pledge_tree_sync_network_error"
+    if _is_foreign_key_runtime_error(exc):
+        return "pledge_tree_sync_foreign_key"
+    return "pledge_tree_sync_failed"
+
+
 @app.route("/api/mypage/pledges/<pledge_id>", methods=["PATCH"])
 @api_login_required
 def api_mypage_pledge_update(pledge_id):
@@ -652,6 +981,27 @@ def api_mypage_pledge_update(pledge_id):
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    has_explicit_sources = "sources" in payload
+    explicit_source_rows = []
+    if has_explicit_sources:
+        try:
+            explicit_source_rows = _normalize_pledge_sources_payload(payload.get("sources"))
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    needs_rebuild = _pledge_tree_needs_rebuild(validated, current_pledge)
+    snapshot = None
+    if needs_rebuild and not has_explicit_sources:
+        try:
+            snapshot = _snapshot_pledge_tree_state(pledge_id)
+        except RuntimeError as exc:
+            app.logger.exception("Failed to snapshot pledge tree before update (pledge_id=%s): %s", pledge_id, exc)
+            return runtime_error_response(
+                exc,
+                default_message="failed to update pledge",
+                network_message="database connection issue while updating pledge",
+            )
+
     now = _now_iso()
     try:
         _supabase_patch_with_optional_fields(
@@ -668,20 +1018,42 @@ def api_mypage_pledge_update(pledge_id):
             network_message="database connection issue while updating pledge",
         )
 
-    try:
-        _delete_pledge_tree(pledge_id)
-        _insert_pledge_tree(pledge_id, validated["raw_text"], uid)
-    except RuntimeError as exc:
-        app.logger.exception("Pledge tree rebuild failed after update (pledge_id=%s): %s", pledge_id, exc)
-        if _is_missing_schema_runtime_error(exc):
-            return jsonify({"ok": True, "warning": "pledge_tree_unavailable"}), 200
-        if _is_network_runtime_error(exc):
-            return jsonify({"ok": True, "warning": "pledge_tree_sync_network_error"}), 200
-        if _is_foreign_key_runtime_error(exc):
-            return jsonify({"ok": True, "warning": "pledge_tree_sync_foreign_key"}), 200
-        return jsonify({"ok": True, "warning": "pledge_tree_sync_failed"}), 200
+    patch_result = {"ok": True, "tree_rebuilt": needs_rebuild}
+    if needs_rebuild:
+        try:
+            _delete_pledge_tree(pledge_id, cleanup_orphan_sources=bool(has_explicit_sources))
+            _insert_pledge_tree(pledge_id, validated["raw_text"], uid)
+            if has_explicit_sources:
+                new_nodes = _fetch_pledge_nodes(pledge_id)
+                _save_pledge_source_rows(pledge_id, explicit_source_rows, new_nodes, uid)
+            else:
+                restore_summary = _restore_pledge_tree_state(pledge_id, snapshot, uid)
+                patch_result.update(
+                    {
+                        "restored_source_links": restore_summary.get("restored_source_links", 0),
+                        "restored_progress": restore_summary.get("restored_progress", 0),
+                        "restored_progress_source_links": restore_summary.get("restored_progress_source_links", 0),
+                    }
+                )
+                if restore_summary.get("failed"):
+                    patch_result["warning"] = "pledge_patch_restore_partial"
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except RuntimeError as exc:
+            app.logger.exception("Pledge tree rebuild failed after update (pledge_id=%s): %s", pledge_id, exc)
+            return jsonify({"ok": True, "warning": _pledge_tree_error_warning(exc)}), 200
+    elif has_explicit_sources:
+        try:
+            _safe_delete_rows(NODE_SOURCE_TABLE, {"pledge_id": f"eq.{pledge_id}"})
+            current_nodes = _fetch_pledge_nodes(pledge_id)
+            _save_pledge_source_rows(pledge_id, explicit_source_rows, current_nodes, uid)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except RuntimeError as exc:
+            app.logger.exception("Pledge source update failed (pledge_id=%s): %s", pledge_id, exc)
+            return jsonify({"ok": True, "warning": _pledge_tree_error_warning(exc)}), 200
 
-    return jsonify({"ok": True})
+    return jsonify(patch_result)
 
 @app.route("/api/admin/pledges/<pledge_id>", methods=["PATCH", "DELETE"])
 @api_admin_required
@@ -713,6 +1085,27 @@ def api_admin_pledge(pledge_id):
             except ValueError as exc:
                 return jsonify({"error": str(exc)}), 400
 
+            has_explicit_sources = "sources" in payload
+            explicit_source_rows = []
+            if has_explicit_sources:
+                try:
+                    explicit_source_rows = _normalize_pledge_sources_payload(payload.get("sources"))
+                except ValueError as exc:
+                    return jsonify({"error": str(exc)}), 400
+
+            needs_rebuild = _pledge_tree_needs_rebuild(validated, current_pledge)
+            snapshot = None
+            if needs_rebuild and not has_explicit_sources:
+                try:
+                    snapshot = _snapshot_pledge_tree_state(pledge_id)
+                except RuntimeError as exc:
+                    app.logger.exception("Failed to snapshot pledge tree before admin patch (pledge_id=%s): %s", pledge_id, exc)
+                    return runtime_error_response(
+                        exc,
+                        default_message="failed to update pledge",
+                        network_message="database connection issue while updating pledge",
+                    )
+
             try:
                 _supabase_patch_with_optional_fields(
                     "pledges",
@@ -728,24 +1121,47 @@ def api_admin_pledge(pledge_id):
                     network_message="database connection issue while updating pledge",
                 )
 
-            try:
-                _delete_pledge_tree(pledge_id)
-                _insert_pledge_tree(pledge_id, validated["raw_text"], uid)
-            except RuntimeError as exc:
-                app.logger.exception("Pledge tree rebuild failed after admin patch (pledge_id=%s): %s", pledge_id, exc)
-                if _is_missing_schema_runtime_error(exc):
-                    return jsonify({"ok": True, "warning": "pledge_tree_unavailable"}), 200
-                if _is_network_runtime_error(exc):
-                    return jsonify({"ok": True, "warning": "pledge_tree_sync_network_error"}), 200
-                if _is_foreign_key_runtime_error(exc):
-                    return jsonify({"ok": True, "warning": "pledge_tree_sync_foreign_key"}), 200
-                return jsonify({"ok": True, "warning": "pledge_tree_sync_failed"}), 200
+            patch_result = {"ok": True, "tree_rebuilt": needs_rebuild}
+            if needs_rebuild:
+                try:
+                    _delete_pledge_tree(pledge_id, cleanup_orphan_sources=bool(has_explicit_sources))
+                    _insert_pledge_tree(pledge_id, validated["raw_text"], uid)
+                    if has_explicit_sources:
+                        new_nodes = _fetch_pledge_nodes(pledge_id)
+                        _save_pledge_source_rows(pledge_id, explicit_source_rows, new_nodes, uid)
+                    else:
+                        restore_summary = _restore_pledge_tree_state(pledge_id, snapshot, uid)
+                        patch_result.update(
+                            {
+                                "restored_source_links": restore_summary.get("restored_source_links", 0),
+                                "restored_progress": restore_summary.get("restored_progress", 0),
+                                "restored_progress_source_links": restore_summary.get("restored_progress_source_links", 0),
+                            }
+                        )
+                        if restore_summary.get("failed"):
+                            patch_result["warning"] = "pledge_patch_restore_partial"
+                except ValueError as exc:
+                    return jsonify({"error": str(exc)}), 400
+                except RuntimeError as exc:
+                    app.logger.exception("Pledge tree rebuild failed after admin patch (pledge_id=%s): %s", pledge_id, exc)
+                    return jsonify({"ok": True, "warning": _pledge_tree_error_warning(exc)}), 200
+            elif has_explicit_sources:
+                try:
+                    _safe_delete_rows(NODE_SOURCE_TABLE, {"pledge_id": f"eq.{pledge_id}"})
+                    current_nodes = _fetch_pledge_nodes(pledge_id)
+                    _save_pledge_source_rows(pledge_id, explicit_source_rows, current_nodes, uid)
+                except ValueError as exc:
+                    return jsonify({"error": str(exc)}), 400
+                except RuntimeError as exc:
+                    app.logger.exception("Pledge source update failed (pledge_id=%s): %s", pledge_id, exc)
+                    return jsonify({"ok": True, "warning": _pledge_tree_error_warning(exc)}), 200
 
-            return jsonify({"ok": True})
+            return jsonify(patch_result)
 
         simple_payload = dict(payload or {})
         simple_payload.pop("timeline_text", None)
         simple_payload.pop("finance_text", None)
+        simple_payload.pop("sources", None)
 
         try:
             _supabase_patch_with_optional_fields(
@@ -761,6 +1177,19 @@ def api_admin_pledge(pledge_id):
                 default_message="failed to update pledge",
                 network_message="database connection issue while updating pledge",
             )
+
+        if "sources" in payload:
+            try:
+                explicit_source_rows = _normalize_pledge_sources_payload(payload.get("sources"))
+                _safe_delete_rows(NODE_SOURCE_TABLE, {"pledge_id": f"eq.{pledge_id}"})
+                current_nodes = _fetch_pledge_nodes(pledge_id)
+                _save_pledge_source_rows(pledge_id, explicit_source_rows, current_nodes, uid)
+            except ValueError as exc:
+                return jsonify({"error": str(exc)}), 400
+            except RuntimeError as exc:
+                app.logger.exception("Pledge source update failed (pledge_id=%s): %s", pledge_id, exc)
+                return jsonify({"ok": True, "warning": _pledge_tree_error_warning(exc)}), 200
+
         return jsonify({"ok": True})
 
     try:

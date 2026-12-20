@@ -173,6 +173,74 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
     return stats_by_candidate_election
 
 
+def _derive_progress_status_from_rate(progress_rate):
+    try:
+        rate = float(progress_rate)
+    except (TypeError, ValueError):
+        return "planned"
+    if rate >= 100:
+        return "completed"
+    if rate <= 0:
+        return "planned"
+    return "in_progress"
+
+
+def _calculate_pledge_fulfillment_rate(node_rows, latest_progress_by_node):
+    context = _build_progress_node_context(node_rows or [])
+    target_ids = _unique_string_values(
+        [row.get("id") for row in (context.get("progress_targets") or []) if row.get("id") is not None]
+    )
+    if not target_ids:
+        return 0
+
+    total = 0.0
+    count = 0
+    for target_id in target_ids:
+        latest = (latest_progress_by_node or {}).get(str(target_id))
+        if not latest:
+            continue
+        score = _db_progress_rate_to_score(latest.get("progress_rate"))
+        if score is None:
+            continue
+        total += score * 20.0
+        count += 1
+
+    if count == 0:
+        return 0
+    return max(0, min(100, int(round(total / count))))
+
+
+def _sync_pledge_fulfillment_rate(pledge_id, now=None):
+    pledge_id_text = str(pledge_id or "").strip()
+    if not pledge_id_text:
+        return None
+
+    node_rows = _fetch_pledge_nodes(pledge_id_text) or []
+    node_ids = _unique_string_values([row.get("id") for row in node_rows if row.get("id") is not None])
+    progress_rows = []
+    if node_ids:
+        progress_rows = _supabase_fetch_in_chunks(
+            "pledge_node_progress",
+            "pledge_node_id",
+            node_ids,
+            select="id,pledge_node_id,progress_rate,evaluation_date,created_at",
+            limit_per_chunk="100000",
+        )
+    latest_progress_by_node = _latest_progress_row_map(progress_rows)
+    fulfillment_rate = _calculate_pledge_fulfillment_rate(node_rows, latest_progress_by_node)
+
+    payload = {"fulfillment_rate": fulfillment_rate}
+    if now:
+        payload["updated_at"] = now
+    _supabase_patch_with_optional_fields(
+        "pledges",
+        query_params={"id": f"eq.{pledge_id_text}"},
+        payload=payload,
+        optional_fields={"updated_at"},
+    )
+    return fulfillment_rate
+
+
 @app.route("/progress")
 def progress_page():
     return render_template("progress.html")
@@ -286,7 +354,6 @@ def api_progress_admin_record():
     source_publisher = str(payload.get("source_publisher") or "").strip() or None
     source_published_at = str(payload.get("source_published_at") or "").strip() or None
     source_summary = str(payload.get("source_summary") or "").strip() or None
-    source_role = str(payload.get("source_role") or "").strip() or "primary"
     quoted_text = str(payload.get("quoted_text") or "").strip() or None
     page_no = str(payload.get("page_no") or "").strip() or None
     link_note = str(payload.get("note") or "").strip() or None
@@ -316,7 +383,12 @@ def api_progress_admin_record():
 
     try:
         progress_rate = _normalize_progress_rate(payload.get("progress_rate"))
-        status = _normalize_progress_status(payload.get("status"))
+        raw_status = payload.get("status")
+        if raw_status is None or str(raw_status).strip() == "":
+            status = _derive_progress_status_from_rate(progress_rate)
+        else:
+            status = _normalize_progress_status(raw_status)
+        source_role = _normalize_progress_source_role(payload.get("source_role") or "primary")
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -497,6 +569,11 @@ def api_progress_admin_record():
         app.logger.exception("progress source save failed: progress_id=%s error=%s", progress_id, exc)
         warning_code = "source_save_failed"
 
+    try:
+        _sync_pledge_fulfillment_rate(pledge_id, now=_now_iso())
+    except RuntimeError as exc:
+        app.logger.warning("pledge fulfillment_rate sync failed after progress save: pledge_id=%s error=%s", pledge_id, exc)
+
     response_payload = {
         "ok": True,
         "progress": progress_row,
@@ -569,6 +646,9 @@ def api_admin_progress_record_delete(progress_id):
     if not progress_rows:
         return jsonify({"error": "not found"}), 404
 
+    deleted_progress_row = progress_rows[0] if progress_rows else {}
+    deleted_pledge_node_id = str(deleted_progress_row.get("pledge_node_id") or "").strip()
+
     deleted_orphan_source_ids = []
     try:
         progress_source_rows = _supabase_get_with_select_fallback(
@@ -619,6 +699,19 @@ def api_admin_progress_record_delete(progress_id):
             schema_message="progress-related table schema mismatch",
             debug_prefix="progress delete failed",
         )
+
+    if deleted_pledge_node_id:
+        try:
+            deleted_pledge_node = _get_pledge_node(deleted_pledge_node_id)
+            deleted_pledge_id = str((deleted_pledge_node or {}).get("pledge_id") or "").strip()
+            if deleted_pledge_id:
+                _sync_pledge_fulfillment_rate(deleted_pledge_id, now=_now_iso())
+        except RuntimeError as exc:
+            app.logger.warning(
+                "pledge fulfillment_rate sync failed after progress delete: node_id=%s error=%s",
+                deleted_pledge_node_id,
+                exc,
+            )
 
     return jsonify(
         {
