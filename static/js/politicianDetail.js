@@ -746,6 +746,9 @@ function formatScoreText(value) {
 }
 
 function toScoreValue(rateValue) {
+  // Number(null) and Number("") are 0; a missing score is unevaluated,
+  // not a real 0-point evaluation.
+  if (rateValue === null || rateValue === undefined || String(rateValue).trim() === "") return null;
   const raw = Number(rateValue);
   if (!Number.isFinite(raw)) return null;
   const score = raw > 5 ? raw / 20 : raw;
@@ -839,7 +842,7 @@ function scoreBarMarkup(node) {
   const clamped = numeric;
   const percent = (clamped / 5) * 100;
   const text = formatScoreText(clamped);
-  tooltipParts.unshift(`이행률 ${text}`);
+  tooltipParts.unshift(`이행률 ${text}/5점`);
   const tooltip = tooltipParts.join(" · ");
   const tierClass = getScoreTierClass(clamped);
 
@@ -859,10 +862,10 @@ function renderScoreBadge(node, meta = {}) {
   const canEditProgress = canInputProgressForCandidateElection(candidateElectionId);
   if (!canEditProgress) return "";
   const bar = scoreBarMarkup(node);
-  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}점` : "대기";
+  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}/5점` : "미평가";
   if (!node?.id) return `<span class="score-readonly">${bar.html}<span class="score-input-label">${escapeHtml(scoreLabel)}</span></span>`;
-  const actionLabel = canEditProgress
-    ? (Number.isFinite(bar.numeric) ? "평가 자세히 보기" : "평가 입력")
+  const actionLabel = canEditProgress && isLoggedIn && !Number.isFinite(bar.numeric)
+    ? "평가 입력"
     : "평가 자세히 보기";
   const nodePath = String(meta?.nodePath || node?.text || "").trim();
   const pledgeId = String(meta?.pledgeId || "").trim();
@@ -1092,8 +1095,10 @@ function fillProgressDetailModal(button, entry) {
 
   if (progressDetailOpenEditorBtn) {
     progressDetailOpenEditorBtn.textContent = Number.isFinite(bar.numeric) ? "평가 수정" : "평가 입력";
-    progressDetailOpenEditorBtn.hidden = !canEditProgress;
-    progressDetailOpenEditorBtn.disabled = !canEditProgress;
+    // Editing requires login (server enforces it too); hide the button
+    // entirely for logged-out visitors instead of erroring on click.
+    progressDetailOpenEditorBtn.hidden = !canEditProgress || !isLoggedIn;
+    progressDetailOpenEditorBtn.disabled = !canEditProgress || !isLoggedIn;
   }
   if (progressDetailReportBtn) {
     const pledgeId = String(button?.getAttribute("data-pledge-id") || entry?.pledge?.id || "").trim();
