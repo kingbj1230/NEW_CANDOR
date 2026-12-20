@@ -1558,6 +1558,35 @@
   font-weight: 700;
 }
 
+/* Evaluated but no source: visible caution, distinct from unevaluated. */
+.progress-detail-source-missing {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #f2d492;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #8a5a00;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.politician-page .pledge-sources-empty.is-missing {
+  padding: 8px 10px;
+  border: 1px solid #f2d492;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #8a5a00;
+}
+
+.source-no-link {
+  color: #b45309;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .progress-detail-actions {
   margin-top: 12px;
 }
