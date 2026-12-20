@@ -15,7 +15,9 @@ const AUTH_PUBLIC_INVALID_LOGIN_MESSAGE = "gmail 또는 password가 틀렸습니
 const AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE = "gmail 확인이 필요합니다.";
 const REMEMBER_LOGIN_ENABLED_KEY = "candor:remember_login_enabled";
 const REMEMBER_LOGIN_EMAIL_KEY = "candor:remember_login_email";
-const REMEMBER_LOGIN_PASSWORD_KEY = "candor:remember_login_password";
+// Legacy key: older builds stored the password in plaintext localStorage.
+// It is only referenced so existing values can be removed from users' browsers.
+const REMEMBER_LOGIN_LEGACY_PASSWORD_KEY = "candor:remember_login_password";
 let inactivityTimerId = null;
 let autoLogoutRunning = false;
 let activitySyncInFlight = false;
@@ -126,41 +128,36 @@ function isRememberChecked() {
 }
 
 function loadRememberedLoginInfo() {
+  // Never keep passwords in localStorage; purge any value saved by older builds.
+  localStorage.removeItem(REMEMBER_LOGIN_LEGACY_PASSWORD_KEY);
+
   const enabled = localStorage.getItem(REMEMBER_LOGIN_ENABLED_KEY) === "1";
   const rememberedEmail = localStorage.getItem(REMEMBER_LOGIN_EMAIL_KEY) || "";
-  const rememberedPassword = localStorage.getItem(REMEMBER_LOGIN_PASSWORD_KEY) || "";
   setRememberChecked(enabled);
   if (!enabled) return;
 
   const loginEmailInput = document.getElementById("loginEmail");
   const signupEmailInput = document.getElementById("signupEmail");
-  const loginPasswordInput = document.getElementById("loginPassword");
 
   if (rememberedEmail) {
     if (loginEmailInput && !loginEmailInput.value) loginEmailInput.value = rememberedEmail;
     if (signupEmailInput && !signupEmailInput.value) signupEmailInput.value = rememberedEmail;
   }
-  if (rememberedPassword && loginPasswordInput && !loginPasswordInput.value) {
-    loginPasswordInput.value = rememberedPassword;
-  }
 }
 
-function persistRememberedLoginInfo(email, password) {
+function persistRememberedLoginInfo(email) {
+  localStorage.removeItem(REMEMBER_LOGIN_LEGACY_PASSWORD_KEY);
+
   const shouldRemember = isRememberChecked();
   if (!shouldRemember) {
     localStorage.removeItem(REMEMBER_LOGIN_ENABLED_KEY);
     localStorage.removeItem(REMEMBER_LOGIN_EMAIL_KEY);
-    localStorage.removeItem(REMEMBER_LOGIN_PASSWORD_KEY);
     return;
   }
 
   localStorage.setItem(REMEMBER_LOGIN_ENABLED_KEY, "1");
   if (email) {
     localStorage.setItem(REMEMBER_LOGIN_EMAIL_KEY, email);
-  }
-  if (typeof password === "string") {
-    if (password) localStorage.setItem(REMEMBER_LOGIN_PASSWORD_KEY, password);
-    else localStorage.removeItem(REMEMBER_LOGIN_PASSWORD_KEY);
   }
 }
 
@@ -174,11 +171,10 @@ function bindRememberLoginOption() {
       if (!input.checked) {
         localStorage.removeItem(REMEMBER_LOGIN_ENABLED_KEY);
         localStorage.removeItem(REMEMBER_LOGIN_EMAIL_KEY);
-        localStorage.removeItem(REMEMBER_LOGIN_PASSWORD_KEY);
+        localStorage.removeItem(REMEMBER_LOGIN_LEGACY_PASSWORD_KEY);
       } else {
         const email = valueById("loginEmail") || valueById("signupEmail");
-        const password = valueById("loginPassword") || valueById("signupPassword");
-        persistRememberedLoginInfo(email, password);
+        persistRememberedLoginInfo(email);
       }
     });
   });
@@ -477,10 +473,9 @@ function bindAuthForms() {
       e.preventDefault();
       try {
         const email = valueById("signupEmail");
-        const password = valueById("signupPassword");
         const { error } = await handleSignUp();
         if (!error) {
-          persistRememberedLoginInfo(email, password);
+          persistRememberedLoginInfo(email);
           signupForm.reset();
           const rememberedEmail = localStorage.getItem(REMEMBER_LOGIN_EMAIL_KEY) || "";
           if (rememberedEmail) {
@@ -503,7 +498,7 @@ function bindAuthForms() {
         const password = valueById("loginPassword");
         const { error } = await handleSignIn(email, password);
         if (!error) {
-          persistRememberedLoginInfo(email, password);
+          persistRememberedLoginInfo(email);
           window.location.href = "/";
         }
       } catch (err) {
@@ -748,6 +743,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   bindRememberLoginOption();
   bindGoogleOAuthButtons();
   bindForgotPasswordLink();
+  // Bind form handlers before any awaited network call so an early submit
+  // is always intercepted and credentials never reach the URL via a GET post.
+  bindAuthForms();
+  bindLogoutLink();
+  bindLockedNavNotice();
+  openSignUpPanelFromHash();
   try {
     const inRecoveryFlow = isPasswordRecoveryFlow();
     const hasSession = await syncInitialAuthState();
@@ -760,10 +761,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (err) {
     console.error(err?.message || "초기 세션 동기화 중 오류가 발생했습니다.");
   }
-  bindAuthForms();
-  bindLogoutLink();
-  bindLockedNavNotice();
-  openSignUpPanelFromHash();
   bindIdleAutoLogout();
 });
 
