@@ -122,7 +122,7 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
         "pledge_nodes",
         "pledge_id",
         pledge_ids,
-        select="id,pledge_id,node_type,name,content,level,sort_order,parent_id,is_leaf,created_at",
+        select="id,pledge_id,node_type,name,content,level,sort_order,parent_id,created_at",
         limit_per_chunk="50000",
     )
     node_ids = _unique_string_values([row.get("id") for row in node_rows if row.get("id") is not None])

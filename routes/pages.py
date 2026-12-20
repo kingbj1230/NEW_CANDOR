@@ -10,8 +10,13 @@ def healthz():
 def index():
     return render_template("index.html")
 
-@app.route("/login")
+@app.route("/login", methods=["GET", "POST"])
 def login_page():
+    if request.method == "POST":
+        # The login form is handled by Supabase JS. If a native POST ever lands
+        # here (e.g. before scripts load), drop the body and redirect to a clean
+        # GET URL so credentials never stay in the address bar or history.
+        return redirect("/login", code=303)
     return render_template("login.html")
 
 @app.route("/mypage")
