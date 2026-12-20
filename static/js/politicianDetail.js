@@ -323,11 +323,25 @@ function setSourceDateMode(mode) {
   }
 }
 
+let detailMessageTimer = null;
+
 function setMessage(text, type = "info") {
   const el = document.getElementById("browseMessage");
   if (!el) return;
+  if (detailMessageTimer) {
+    clearTimeout(detailMessageTimer);
+    detailMessageTimer = null;
+  }
   el.className = `browse-message ${type}`;
   el.textContent = text;
+  // 성공 배너는 잠시 뒤 자동으로 사라져 화면을 계속 차지하지 않게 한다.
+  if (type === "success") {
+    detailMessageTimer = setTimeout(() => {
+      el.className = "browse-message";
+      el.textContent = "";
+      detailMessageTimer = null;
+    }, 3500);
+  }
 }
 
 function setActionButtonBusy(button, busyText = "처리 중...") {
@@ -2069,10 +2083,10 @@ document.addEventListener("DOMContentLoaded", () => {
   bindProgressDetailEvents();
   resetProgressEditorForm();
   setDetailLoadingState(true);
-  setMessage("정치인 정보를 불러오는 중입니다...", "info");
-  syncLoginState()
-    .then(detectAdmin)
-    .then(reloadData)
+  // 로딩 카드를 이미 보여주므로 배너로 같은 문구를 중복 표시하지 않는다.
+  // 세션 확인과 상세 데이터 조회는 서로 독립이라 병렬로 요청해 워터폴을 줄인다.
+  Promise.all([syncLoginState(), reloadData()])
+    .then(() => detectAdmin())
     .then(() => {
       renderDetail();
       setDetailLoadingState(false);

@@ -3,7 +3,8 @@
 {% block title %}공약{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261220r3') }}">
+<link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r1') }}">
 {% endblock %}
 
 {% block main %}
@@ -41,8 +42,13 @@
     </div>
     <p class="promise-explore-hint">검색 조건이 없으면 무작위 10개 항목이 표시됩니다. 카드 전체를 누르면 해당 후보 상세 페이지로 이동합니다.</p>
 
-    <div id="promiseList" class="promise-list"></div>
+    <div id="promiseList" class="promise-list">
+        <p class="browse-loading-label" role="status">공약 목록을 불러오는 중입니다...</p>
+        <article class="browse-skeleton-card" aria-hidden="true"><div class="browse-skeleton-line short"></div><div class="browse-skeleton-line long"></div><div class="browse-skeleton-line mid"></div></article>
+        <article class="browse-skeleton-card" aria-hidden="true"><div class="browse-skeleton-line short"></div><div class="browse-skeleton-line long"></div><div class="browse-skeleton-line mid"></div></article>
+        <article class="browse-skeleton-card" aria-hidden="true"><div class="browse-skeleton-line short"></div><div class="browse-skeleton-line long"></div><div class="browse-skeleton-line mid"></div></article>
+    </div>
 </section>
 
-<script src="{{ url_for('static', filename='js/browse.js', v='20261220r2') }}"></script>
+<script src="{{ url_for('static', filename='js/browse.js', v='20261221r1') }}"></script>
 {% endblock %}

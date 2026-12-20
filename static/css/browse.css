@@ -1,6 +1,4 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap');
-
-.browse-shell {
+﻿.browse-shell {
   max-width: 1120px;
   margin: 0 auto;
   padding: 24px 0 40px;
@@ -44,6 +42,45 @@
 .browse-message.info { background: #e0f2fe; color: #0c4a6e; }
 .browse-message.success { background: #dcfce7; color: #14532d; }
 .browse-message.error { background: #fee2e2; color: #7f1d1d; }
+
+.browse-loading-label {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #5d6f8f;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.browse-skeleton-card {
+  border: 1px solid #e2e8f5;
+  border-radius: 22px;
+  background: #ffffff;
+  padding: 18px 16px;
+  box-shadow: 0 14px 26px rgba(18, 35, 70, 0.06);
+}
+
+.browse-skeleton-line {
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e8edf6 25%, #f4f7fc 50%, #e8edf6 75%);
+  background-size: 200% 100%;
+  animation: browse-skeleton-shimmer 1.1s ease-in-out infinite;
+  margin-bottom: 12px;
+}
+
+.browse-skeleton-line:last-child { margin-bottom: 0; }
+.browse-skeleton-line.short { width: 34%; }
+.browse-skeleton-line.mid { width: 62%; }
+.browse-skeleton-line.long { width: 88%; height: 20px; }
+
+@keyframes browse-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .browse-skeleton-line { animation: none; }
+}
 
 .browse-controls {
   display: flex;

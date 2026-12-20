@@ -3,7 +3,8 @@
 {% block title %}정치인 상세페이지{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261220r3') }}">
+<link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r1') }}">
 {% endblock %}
 
 {% block main %}
@@ -234,5 +235,5 @@
     window.POLITICIAN_DETAIL_ID = {{ candidate_id | tojson }};
 </script>
 <script src="{{ url_for('static', filename='js/politician-detail-tree.js', v='20260325r6') }}"></script>
-<script src="{{ url_for('static', filename='js/politicianDetail.js', v='20261220r3') }}"></script>
+<script src="{{ url_for('static', filename='js/politicianDetail.js', v='20261221r1') }}"></script>
 {% endblock %}
