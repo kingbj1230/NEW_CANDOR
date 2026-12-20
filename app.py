@@ -1128,7 +1128,7 @@ def _fetch_latest_progress_source_link(progress_id):
             "limit": "1",
         },
         select_candidates=[
-            "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at,updated_at",
+            # pledge_node_progress_sources has no updated_at column (only created_at), so don't query it first.
             "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at",
             "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note",
             "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no",

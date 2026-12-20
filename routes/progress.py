@@ -354,7 +354,8 @@ def api_progress_admin_record():
     source_publisher = str(payload.get("source_publisher") or "").strip() or None
     source_published_at = str(payload.get("source_published_at") or "").strip() or None
     source_summary = str(payload.get("source_summary") or "").strip() or None
-    quoted_text = str(payload.get("quoted_text") or "").strip() or None
+    # pledge_node_progress_sources.quoted_text is text NOT NULL (no default), so blank must stay an empty string, never None.
+    quoted_text = str(payload.get("quoted_text") or "").strip()
     page_no = str(payload.get("page_no") or "").strip() or None
     link_note = str(payload.get("note") or "").strip() or None
 
@@ -529,10 +530,8 @@ def api_progress_admin_record():
                         "quoted_text": quoted_text,
                         "page_no": page_no,
                         "note": link_note,
-                        "updated_at": now,
-                        "updated_by": uid,
                     },
-                    optional_fields={"source_role", "quoted_text", "page_no", "note", "updated_at", "updated_by"},
+                    optional_fields={"source_role", "page_no", "note"},
                 )
                 progress_source_row = dict(existing_progress_source)
                 progress_source_row.update(patched_link)
@@ -549,18 +548,13 @@ def api_progress_admin_record():
                         "note": link_note,
                         "created_at": now,
                         "created_by": uid,
-                        "updated_at": now,
-                        "updated_by": uid,
                     },
                     optional_fields={
                         "source_role",
-                        "quoted_text",
                         "page_no",
                         "note",
                         "created_at",
                         "created_by",
-                        "updated_at",
-                        "updated_by",
                     },
                 )
         elif source_title:
