@@ -1,6 +1,42 @@
 import re
 
 
+# Supabase/PostgREST rejects requests whose header/URL grows past ~25KB
+# (PGRSTX00 "Request headers too large"), which happens at roughly 558 UUIDs
+# in a single in.(...) filter. Keep every in.(...) query well below that limit.
+PLEDGE_NODE_IN_CHUNK_SIZE = 180
+
+
+def unique_id_values(values):
+    ordered = []
+    seen = set()
+    for value in values or []:
+        if value is None:
+            continue
+        key = str(value).strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        ordered.append(value)
+    return ordered
+
+
+def chunk_values(values, chunk_size=PLEDGE_NODE_IN_CHUNK_SIZE):
+    rows = list(values or [])
+    size = max(1, int(chunk_size or 1))
+    for idx in range(0, len(rows), size):
+        yield rows[idx:idx + size]
+
+
+def build_in_filters(values, to_in_filter, chunk_size=PLEDGE_NODE_IN_CHUNK_SIZE):
+    filters = []
+    for chunk in chunk_values(unique_id_values(values), chunk_size=chunk_size):
+        in_filter = to_in_filter(chunk)
+        if in_filter:
+            filters.append(in_filter)
+    return filters
+
+
 def attach_pledge_tree_rows(
     pledges,
     *,
@@ -16,8 +52,8 @@ def attach_pledge_tree_rows(
         return pledges
 
     pledge_ids = [row.get("id") for row in pledges if row.get("id") is not None]
-    pledge_filter = to_in_filter(pledge_ids)
-    if not pledge_filter:
+    pledge_filters = build_in_filters(pledge_ids, to_in_filter)
+    if not pledge_filters:
         for pledge in pledges:
             pledge["goals"] = []
             pledge["sources"] = []
@@ -52,23 +88,28 @@ def attach_pledge_tree_rows(
             return []
         return []
 
-    node_rows = _fetch_rows_with_select_candidates(
-        "pledge_nodes",
-        {
-            "pledge_id": pledge_filter,
-            "limit": "50000",
-        },
-        [
-            "id,pledge_id,node_type,name,content,level,sort_order,parent_id,is_leaf,created_at",
-            "id,pledge_id,node_type,name,content,level,sort_order,parent_id,created_at",
-            "id,pledge_id,node_type,name,content,level,sort_order,parent_id",
-            "id,pledge_id,node_type,name,content,level,parent_id",
-            "*",
-        ],
-        allow_missing_schema=True,
-    )
+    node_rows = []
+    for pledge_filter in pledge_filters:
+        node_rows.extend(
+            _fetch_rows_with_select_candidates(
+                "pledge_nodes",
+                {
+                    "pledge_id": pledge_filter,
+                    "limit": "50000",
+                },
+                [
+                    "id,pledge_id,node_type,name,content,level,sort_order,parent_id,is_leaf,created_at",
+                    "id,pledge_id,node_type,name,content,level,sort_order,parent_id,created_at",
+                    "id,pledge_id,node_type,name,content,level,sort_order,parent_id",
+                    "id,pledge_id,node_type,name,content,level,parent_id",
+                    "*",
+                ],
+                allow_missing_schema=True,
+            )
+            or []
+        )
     node_ids = [row.get("id") for row in node_rows if row.get("id") is not None]
-    node_filter = to_in_filter(node_ids)
+    node_filters = build_in_filters(node_ids, to_in_filter)
 
     progress_rows = []
     node_source_rows = []
@@ -77,47 +118,56 @@ def attach_pledge_tree_rows(
     source_rows = []
 
     if fetch_pledge_source_rows:
-        pledge_source_rows = fetch_pledge_source_rows(pledge_filter) or []
+        for pledge_filter in pledge_filters:
+            pledge_source_rows.extend(fetch_pledge_source_rows(pledge_filter) or [])
 
-    if node_filter:
-        progress_rows = _fetch_rows_with_select_candidates(
-            "pledge_node_progress",
-            {
-                "pledge_node_id": node_filter,
-                "limit": "100000",
-            },
-            [
-                "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,created_by,updated_at,updated_by",
-                "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,updated_at",
-                "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at",
-                "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date",
-                "id,pledge_node_id,progress_rate,status,reason",
-                "id,pledge_node_id,progress_rate,status",
-                "*",
-            ],
-            allow_missing_schema=True,
-        )
+    if node_filters:
+        for node_filter in node_filters:
+            progress_rows.extend(
+                _fetch_rows_with_select_candidates(
+                    "pledge_node_progress",
+                    {
+                        "pledge_node_id": node_filter,
+                        "limit": "100000",
+                    },
+                    [
+                        "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,created_by,updated_at,updated_by",
+                        "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,updated_at",
+                        "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at",
+                        "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date",
+                        "id,pledge_node_id,progress_rate,status,reason",
+                        "id,pledge_node_id,progress_rate,status",
+                        "*",
+                    ],
+                    allow_missing_schema=True,
+                )
+                or []
+            )
 
-        node_source_rows = fetch_node_source_rows(node_filter)
+        for node_filter in node_filters:
+            node_source_rows.extend(fetch_node_source_rows(node_filter) or [])
 
         progress_ids = [row.get("id") for row in progress_rows if row.get("id") is not None]
-        progress_filter = to_in_filter(progress_ids)
-        if progress_filter:
-            progress_source_rows = _fetch_rows_with_select_candidates(
-                "pledge_node_progress_sources",
-                {
-                    "pledge_node_progress_id": progress_filter,
-                    "limit": "100000",
-                },
-                [
-                    "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at",
-                    "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note",
-                    "id,pledge_node_progress_id,source_id,source_role,quoted_text",
-                    "id,pledge_node_progress_id,source_id,source_role",
-                    "id,pledge_node_progress_id,source_id",
-                    "*",
-                ],
-                allow_missing_schema=True,
+        progress_filters = build_in_filters(progress_ids, to_in_filter)
+        for progress_filter in progress_filters:
+            progress_source_rows.extend(
+                _fetch_rows_with_select_candidates(
+                    "pledge_node_progress_sources",
+                    {
+                        "pledge_node_progress_id": progress_filter,
+                        "limit": "100000",
+                    },
+                    [
+                        "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at",
+                        "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note",
+                        "id,pledge_node_progress_id,source_id,source_role,quoted_text",
+                        "id,pledge_node_progress_id,source_id,source_role",
+                        "id,pledge_node_progress_id,source_id",
+                        "*",
+                    ],
+                    allow_missing_schema=True,
+                )
+                or []
             )
 
     source_ids = []
@@ -143,24 +193,27 @@ def attach_pledge_tree_rows(
         if sid_str not in source_ids:
             source_ids.append(sid_str)
 
-    source_filter = to_in_filter(source_ids)
-    if source_filter:
-        source_rows = _fetch_rows_with_select_candidates(
-            "sources",
-            {
-                "id": source_filter,
-                "limit": "50000",
-            },
-            [
-                "id,title,url,source_type,publisher,published_at,summary,note",
-                "id,title,url,source_type,publisher,published_at,summary",
-                "id,title,url,source_type,publisher,published_at",
-                "id,title,url,source_type,publisher",
-                "id,title,url,source_type",
-                "id,title,url",
-                "*",
-            ],
-            allow_missing_schema=True,
+    source_filters = build_in_filters(source_ids, to_in_filter)
+    for source_filter in source_filters:
+        source_rows.extend(
+            _fetch_rows_with_select_candidates(
+                "sources",
+                {
+                    "id": source_filter,
+                    "limit": "50000",
+                },
+                [
+                    "id,title,url,source_type,publisher,published_at,summary,note",
+                    "id,title,url,source_type,publisher,published_at,summary",
+                    "id,title,url,source_type,publisher,published_at",
+                    "id,title,url,source_type,publisher",
+                    "id,title,url,source_type",
+                    "id,title,url",
+                    "*",
+                ],
+                allow_missing_schema=True,
+            )
+            or []
         )
 
     children_by_parent = {}
