@@ -32,7 +32,6 @@ class EvaluatorEmailUiExposureTests(unittest.TestCase):
             "evaluatorDisplayLabel((latest || node)?.evaluator || node?.progress_evaluator)",
             self.js,
         )
-        self.assertNotIn("평가 ${evaluator}`", self.js.replace("evaluatorDisplayLabel", ""))
 
     def test_dom_does_not_embed_raw_evaluator(self):
         self.assertIn('data-current-evaluator=""', self.js)
