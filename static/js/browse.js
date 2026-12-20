@@ -154,11 +154,37 @@ function normalizeCandidateId(value) {
   return text;
 }
 
+let browseMessageTimer = null;
+
 function setBrowseMessage(text, type = "info") {
   const el = document.getElementById("browseMessage");
   if (!el) return;
+  if (browseMessageTimer) {
+    clearTimeout(browseMessageTimer);
+    browseMessageTimer = null;
+  }
   el.className = `browse-message ${type}`;
   el.textContent = text;
+  // 성공 배너는 잠시 뒤 자동으로 사라져 화면을 계속 차지하지 않게 한다.
+  if (type === "success") {
+    browseMessageTimer = setTimeout(() => {
+      el.className = "browse-message";
+      el.textContent = "";
+      browseMessageTimer = null;
+    }, 3500);
+  }
+}
+
+function renderBrowseSkeleton(listId, label, count = 4) {
+  const listEl = document.getElementById(listId);
+  if (!listEl) return;
+  const cards = Array.from({ length: count }, () => `
+      <article class="browse-skeleton-card" aria-hidden="true">
+        <div class="browse-skeleton-line short"></div>
+        <div class="browse-skeleton-line long"></div>
+        <div class="browse-skeleton-line mid"></div>
+      </article>`).join("");
+  listEl.innerHTML = `<p class="browse-loading-label" role="status">${escapeHtml(label)}</p>${cards}`;
 }
 
 async function apiPost(url, body) {
@@ -216,7 +242,7 @@ function renderPoliticians(items) {
         return `
     <article class="politician-card" data-candidate-id="${candidateId}">
       <div class="politician-card-head ${imageUrl ? "" : "no-photo"}">
-        ${imageUrl ? `<img src="${imageUrl}" alt="${candidateName || "정치인"}">` : ""}
+        ${imageUrl ? `<img src="${imageUrl}" alt="${candidateName || "정치인"}" width="82" height="82" loading="lazy" decoding="async">` : ""}
         <div class="politician-actions" aria-hidden="true">
           <span class="action-chip">상세</span>
           <span class="action-chip action-primary">공약</span>
@@ -479,11 +505,17 @@ function bindPoliticianPage() {
   });
 
   const refresh = async () => {
+    if (!cachedPoliticians.length) {
+      renderBrowseSkeleton("politicianList", "정치인 목록을 불러오는 중입니다...");
+    }
     try {
       await fetchPoliticians();
-      renderPoliticians(cachedPoliticians);
+      renderPoliticians(filterPoliticians(input?.value || ""));
       setBrowseMessage("정치인 목록을 불러왔습니다.", "success");
     } catch (error) {
+      if (!cachedPoliticians.length) {
+        renderPoliticians([]);
+      }
       setBrowseMessage(error.message || "정치인 조회 실패", "error");
     }
   };
@@ -559,6 +591,9 @@ function bindPromisePage() {
   });
 
   const refresh = async () => {
+    if (!cachedPromiseCards.length) {
+      renderBrowseSkeleton("promiseList", "공약 목록을 불러오는 중입니다...", 3);
+    }
     try {
       await fetchPromiseCards();
       populateCandidateFilter();
@@ -567,6 +602,9 @@ function bindPromisePage() {
       renderFiltered();
       setBrowseMessage("검색 조건이 없으면 무작위 10개 항목이 표시됩니다.", "info");
     } catch (error) {
+      if (!cachedPromiseCards.length) {
+        renderPromises([]);
+      }
       setBrowseMessage(error.message || "공약 조회 실패", "error");
     }
   };

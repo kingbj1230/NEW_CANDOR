@@ -200,10 +200,15 @@ body {
   }
 }
 
+/* 떠 있는 의견 보내기 버튼이 푸터 링크를 가리지 않도록 아래 여백을 확보한다. */
+.app-footer {
+  padding-bottom: 5rem;
+}
+
 .feedback-fab {
   position: fixed;
   right: 18px;
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   z-index: 1040;
   border: 1px solid #dbe4f4;
   background: rgba(255, 255, 255, 0.95);
@@ -339,7 +344,7 @@ body {
 @media (max-width: 768px) {
   .feedback-fab {
     right: 12px;
-    bottom: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     height: 36px;
     padding: 0 0.78rem;
     font-size: 0.8rem;

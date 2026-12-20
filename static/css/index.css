@@ -9,7 +9,8 @@
 }
 
 .home-hero-inner {
-  padding: 4.5rem 0 4rem;
+  /* .container의 좌우 거터를 덮어쓰지 않도록 가로 여백을 유지한다. */
+  padding: 4.5rem 1rem 4rem;
   animation: homeFadeIn 0.55s ease-out;
 }
 
@@ -43,6 +44,8 @@
   line-height: 1.3;
   font-weight: 800;
   color: #0f172a;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .home-subtitle {
@@ -284,7 +287,7 @@
 
 @media (max-width: 768px) {
   .home-hero-inner {
-    padding: 3.4rem 0 3.1rem;
+    padding: 3.4rem 1rem 3.1rem;
   }
 
   .home-subtitle {
