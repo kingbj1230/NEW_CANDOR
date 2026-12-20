@@ -65,10 +65,22 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
         self.assertIn("word-break: keep-all;", self.index_css)
 
     def test_feedback_fab_does_not_cover_footer(self):
-        self.assertIn('class="bg-white border-top py-4 app-footer"', self.layout)
+        self.assertIn('class="bg-white border-top app-footer"', self.layout)
+        # Bootstrap py-4 padding is !important and would override the
+        # footer bottom clearance, letting the FAB cover the links.
+        self.assertNotIn("py-4 app-footer", self.layout)
         self.assertIn(".app-footer {", self.main_css)
-        self.assertIn("padding-bottom: 5rem;", self.main_css)
+        self.assertIn("padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));", self.main_css)
         self.assertIn("env(safe-area-inset-bottom", self.main_css)
+
+    def test_promise_list_banner_is_persistent_info_not_success(self):
+        # The promises page intentionally shows a persistent info banner
+        # explaining the random-10 default, unlike the politicians page
+        # success banner that auto-dismisses.
+        self.assertIn(
+            'setBrowseMessage("검색 조건이 없으면 무작위 10개 항목이 표시됩니다.", "info")',
+            self.browse_js,
+        )
 
     def test_render_blocking_reduced(self):
         # Bootstrap bundle no longer blocks parsing in <head>.
@@ -84,7 +96,7 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed css/js need a fresh ?v= value.
-        self.assertIn("css/main.css', v='20261221r1'", self.layout)
+        self.assertIn("css/main.css', v='20261221r2'", self.layout)
         self.assertIn("css/index.css', v='20261221r1'", self.index_tpl)
         for tpl in (self.politicians_tpl, self.promises_tpl, self.detail_tpl):
             self.assertIn("css/browse.css', v='20261221r1'", tpl)
