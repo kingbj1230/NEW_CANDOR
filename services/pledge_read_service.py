@@ -6,6 +6,39 @@ import re
 # in a single in.(...) filter. Keep every in.(...) query well below that limit.
 PLEDGE_NODE_IN_CHUNK_SIZE = 180
 
+# Supabase PostgREST caps every response at max-rows (1000 by default) even
+# when a larger limit is requested. Page through results with offset so large
+# candidates (e.g. >1000 tree nodes across their pledges) are never truncated.
+PLEDGE_TREE_FETCH_PAGE_SIZE = 1000
+PLEDGE_TREE_FETCH_MAX_PAGES = 200
+
+
+def fetch_paginated_rows(
+    supabase_request,
+    table_name,
+    query_params,
+    *,
+    page_size=PLEDGE_TREE_FETCH_PAGE_SIZE,
+):
+    """Fetch every row, paging with offset while a full server page is returned."""
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(PLEDGE_TREE_FETCH_MAX_PAGES):
+        page_params = dict(query_params or {})
+        page_params["limit"] = str(size)
+        page_params["offset"] = str(offset)
+        page = supabase_request("GET", table_name, query_params=page_params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
 
 def unique_id_values(values):
     ordered = []
@@ -74,11 +107,7 @@ def attach_pledge_tree_rows(
             query_params = dict(base_query or {})
             query_params["select"] = select_clause
             try:
-                return supabase_request(
-                    "GET",
-                    table_name,
-                    query_params=query_params,
-                ) or []
+                return fetch_paginated_rows(supabase_request, table_name, query_params)
             except RuntimeError as exc:
                 if allow_missing_schema and _can_skip_missing_schema(exc):
                     last_schema_error = exc
@@ -95,7 +124,8 @@ def attach_pledge_tree_rows(
                 "pledge_nodes",
                 {
                     "pledge_id": pledge_filter,
-                    "limit": "50000",
+                    "order": "id.asc",
+                    "limit": str(PLEDGE_TREE_FETCH_PAGE_SIZE),
                 },
                 [
                     "id,pledge_id,node_type,name,content,level,sort_order,parent_id,is_leaf,created_at",
@@ -128,7 +158,8 @@ def attach_pledge_tree_rows(
                     "pledge_node_progress",
                     {
                         "pledge_node_id": node_filter,
-                        "limit": "100000",
+                        "order": "id.asc",
+                        "limit": str(PLEDGE_TREE_FETCH_PAGE_SIZE),
                     },
                     [
                         "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at,created_by,updated_at,updated_by",
@@ -155,7 +186,8 @@ def attach_pledge_tree_rows(
                     "pledge_node_progress_sources",
                     {
                         "pledge_node_progress_id": progress_filter,
-                        "limit": "100000",
+                        "order": "id.asc",
+                        "limit": str(PLEDGE_TREE_FETCH_PAGE_SIZE),
                     },
                     [
                         "id,pledge_node_progress_id,source_id,source_role,quoted_text,page_no,note,created_at",
@@ -200,7 +232,8 @@ def attach_pledge_tree_rows(
                 "sources",
                 {
                     "id": source_filter,
-                    "limit": "50000",
+                    "order": "id.asc",
+                    "limit": str(PLEDGE_TREE_FETCH_PAGE_SIZE),
                 },
                 [
                     "id,title,url,source_type,publisher,published_at,summary,note",
