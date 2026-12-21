@@ -58,8 +58,8 @@ class UnevaluatedLabelAndEditButtonTests(unittest.TestCase):
         promises = _read(os.path.join("templates", "promises.html"))
         politicians = _read(os.path.join("templates", "politicians.html"))
         detail_tpl = _read(os.path.join("templates", "politician_detail.html"))
-        self.assertIn("js/browse.js', v='20261221r8'", promises)
-        self.assertIn("js/browse.js', v='20261221r8'", politicians)
+        self.assertIn("js/browse.js', v='20261221r9'", promises)
+        self.assertIn("js/browse.js', v='20261221r9'", politicians)
         self.assertIn("js/politicianDetail.js', v='20261221r4'", detail_tpl)
 
 

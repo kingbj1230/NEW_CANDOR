@@ -3,7 +3,7 @@
 {% block title %}공약 탐색{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r6') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r7') }}">
 {% endblock %}
 
 {% block main %}
@@ -86,7 +86,8 @@
         </div>
     </div>
     <p id="promiseResultCount" class="promise-result-count" aria-live="polite"></p>
-    <p class="promise-explore-hint">기본으로 최근 선거 공약부터 10개가 표시됩니다. 행을 누르면 해당 공약이 펼쳐진 정치인 상세 페이지로 이동합니다.</p>
+    <p class="promise-explore-hint">기본으로 최근 선거 공약부터 10개가 표시되고, 더보기로 10개씩 더 볼 수 있습니다. 행을 누르면 해당 공약이 펼쳐진 정치인 상세 페이지로 이동합니다.</p>
+    <p class="promise-explore-hint">주제는 분야 분류를 묶은 것이라 한 공약이 여러 주제에 함께 셀 수 있어, 주제별 건수 합계는 전체 공약 수보다 클 수 있습니다. 정치인·선거 필터에는 등록된 공약이 있는 대상만 표시되므로 홈의 전체 정치인·선거 수와 다를 수 있습니다.</p>
     <p class="promise-explore-hint promise-status-note">목록 데이터에서는 아직 미평가와 0점이 구분되지 않아, 0점은 &lsquo;2점 미만&rsquo; 구간에 포함됩니다. 미평가 여부는 공약 상세에서 확인할 수 있습니다.</p>
 
     <div class="promise-table-head" aria-hidden="true">
@@ -101,7 +102,10 @@
         <article class="browse-skeleton-card" aria-hidden="true"><div class="browse-skeleton-line short"></div><div class="browse-skeleton-line long"></div><div class="browse-skeleton-line mid"></div></article>
         <article class="browse-skeleton-card" aria-hidden="true"><div class="browse-skeleton-line short"></div><div class="browse-skeleton-line long"></div><div class="browse-skeleton-line mid"></div></article>
     </div>
+    <div class="promise-more-wrap">
+        <button id="promiseMoreBtn" type="button" class="promise-more-button" hidden>더보기</button>
+    </div>
 </section>
 
-<script src="{{ url_for('static', filename='js/browse.js', v='20261221r8') }}"></script>
+<script src="{{ url_for('static', filename='js/browse.js', v='20261221r9') }}"></script>
 {% endblock %}

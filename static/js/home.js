@@ -274,8 +274,9 @@
       return { label: group.label, count: count };
     })
       .filter(function (group) { return group.count > 0; })
-      .sort(function (a, b) { return b.count - a.count; })
-      .slice(0, 8);
+      .sort(function (a, b) { return b.count - a.count; });
+    // Show every topic group the explore dropdown offers (no top-8
+    // cut), so home and dropdown never disagree about the topic set.
     if (!counts.length) {
       container.innerHTML = '<p class="home-empty">주제별 공약 수를 불러오지 못했습니다.</p>';
       return;

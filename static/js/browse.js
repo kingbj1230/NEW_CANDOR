@@ -10,6 +10,8 @@ const POLITICIAN_CACHE_TTL_MS = 90 * 1000;
 const POLITICIAN_CACHE_STALE_MS = 10 * 60 * 1000;
 let politicianFetchPromise = null;
 const PROMISE_LIST_STATE_KEY = "promise_list_state_v1";
+const PROMISE_PAGE_SIZE = 10;
+let promiseVisibleCount = PROMISE_PAGE_SIZE;
 
 // Topic groups are a UI mapping over the existing (overlapping) field
 // categories; taxonomy consolidation is a data-side task. Keep in sync
@@ -152,6 +154,7 @@ function savePromiseListState() {
       category: document.getElementById("promiseCategoryFilter")?.value || "",
       status: document.getElementById("promiseStatusFilter")?.value || "",
       sort: document.getElementById("promiseSortSelect")?.value || "recent",
+      visibleCount: promiseVisibleCount,
       scrollY: window.scrollY || 0,
       savedAt: Date.now(),
     };
@@ -189,6 +192,10 @@ function restorePromiseListState() {
     setValue("promiseCategoryFilter", savedTopic);
     setValue("promiseStatusFilter", state.status || "");
     setValue("promiseSortSelect", state.sort || "recent");
+    const savedVisible = Number(state.visibleCount);
+    promiseVisibleCount = Number.isFinite(savedVisible) && savedVisible > PROMISE_PAGE_SIZE
+      ? Math.ceil(savedVisible / PROMISE_PAGE_SIZE) * PROMISE_PAGE_SIZE
+      : PROMISE_PAGE_SIZE;
     return state;
   } catch (_err) {
     return null;
@@ -277,7 +284,10 @@ function toProgressValue(value) {
 function progressText(value) {
   const n = toProgressValue(value);
   if (n === null) return "미평가";
-  const text = Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+  // Show up to two decimals so the displayed score never contradicts
+  // the status band it was filtered into (2.96 must not read as 3/5점
+  // inside the "2점 이상 3점 미만" band).
+  const text = n.toFixed(2).replace(/\.?0+$/, "");
   return `${text}/5점`;
 }
 
@@ -335,6 +345,17 @@ function setBrowseMessage(text, type = "info") {
       browseMessageTimer = null;
     }, 3500);
   }
+}
+
+function clearBrowseMessage() {
+  const el = document.getElementById("browseMessage");
+  if (!el) return;
+  if (browseMessageTimer) {
+    clearTimeout(browseMessageTimer);
+    browseMessageTimer = null;
+  }
+  el.className = "browse-message";
+  el.textContent = "";
 }
 
 function renderBrowseSkeleton(listId, label, count = 4) {
@@ -798,10 +819,14 @@ function bindPoliticianPage() {
     renderPoliticians(matched);
   };
 
-  input?.addEventListener("input", debounce(renderFiltered, 120));
-  election?.addEventListener("change", renderFiltered);
-  party?.addEventListener("change", renderFiltered);
-  sort?.addEventListener("change", renderFiltered);
+  const onFilterChange = () => {
+    clearBrowseMessage();
+    renderFiltered();
+  };
+  input?.addEventListener("input", debounce(onFilterChange, 120));
+  election?.addEventListener("change", onFilterChange);
+  party?.addEventListener("change", onFilterChange);
+  sort?.addEventListener("change", onFilterChange);
   resetBtn?.addEventListener("click", () => {
     if (input) input.value = "";
     if (election) election.value = "";
@@ -885,24 +910,43 @@ function bindPromisePage() {
   const status = document.getElementById("promiseStatusFilter");
   const sort = document.getElementById("promiseSortSelect");
   const resetBtn = document.getElementById("promiseFilterResetBtn");
+  const moreBtn = document.getElementById("promiseMoreBtn");
   const listEl = document.getElementById("promiseList");
 
-  const renderFiltered = () => {
+  const renderFiltered = (resetVisible = false) => {
+    if (resetVisible) promiseVisibleCount = PROMISE_PAGE_SIZE;
     const matched = filterPromiseCards();
-    const rows = matched.slice(0, 10);
+    const rows = matched.slice(0, promiseVisibleCount);
     updatePromiseResultCount(matched.length, rows.length);
     renderPromises(rows);
+    if (moreBtn) {
+      const remaining = matched.length - rows.length;
+      moreBtn.hidden = remaining <= 0;
+      if (remaining > 0) {
+        moreBtn.textContent = `더보기 (${Math.min(PROMISE_PAGE_SIZE, remaining)}개 더 · 남은 공약 ${remaining}개)`;
+      }
+    }
     savePromiseListState();
   };
 
-  input?.addEventListener("input", debounce(renderFiltered, 120));
-  candidate?.addEventListener("change", renderFiltered);
-  office?.addEventListener("change", renderFiltered);
-  election?.addEventListener("change", renderFiltered);
-  party?.addEventListener("change", renderFiltered);
-  category?.addEventListener("change", renderFiltered);
-  status?.addEventListener("change", renderFiltered);
-  sort?.addEventListener("change", renderFiltered);
+  // Any new filter/sort interaction dismisses the previous notice
+  // (e.g. the "필터를 초기화했습니다" message) and restarts paging.
+  const onFilterChange = () => {
+    clearBrowseMessage();
+    renderFiltered(true);
+  };
+  input?.addEventListener("input", debounce(onFilterChange, 120));
+  candidate?.addEventListener("change", onFilterChange);
+  office?.addEventListener("change", onFilterChange);
+  election?.addEventListener("change", onFilterChange);
+  party?.addEventListener("change", onFilterChange);
+  category?.addEventListener("change", onFilterChange);
+  status?.addEventListener("change", onFilterChange);
+  sort?.addEventListener("change", onFilterChange);
+  moreBtn?.addEventListener("click", () => {
+    promiseVisibleCount += PROMISE_PAGE_SIZE;
+    renderFiltered();
+  });
   resetBtn?.addEventListener("click", () => {
     if (input) input.value = "";
     if (candidate) candidate.value = "";
@@ -912,7 +956,7 @@ function bindPromisePage() {
     if (category) category.value = "";
     if (status) status.value = "";
     if (sort) sort.value = "recent";
-    renderFiltered();
+    renderFiltered(true);
     setBrowseMessage("검색 조건을 초기화했습니다. 최근 선거 공약부터 표시합니다.", "info");
   });
 
@@ -976,14 +1020,26 @@ function bindPromisePage() {
       populatePartyFilter();
       populateCategoryFilter();
       const restoredState = restorePromiseListState();
-      // A topic handed over from the home (?topic=주제) wins over the
-      // restored list state so the home count matches this result.
+      const navType = performance.getEntriesByType?.("navigation")?.[0]?.type;
+      // A topic handed over from the home (?topic=주제) starts from a
+      // clean slate: leftover 선거·정당·상태 filters from a previous
+      // visit would silently shrink the result below the home count.
+      // Back/forward navigation keeps the restored state instead, so
+      // returning from a pledge detail does not lose the list context.
       const topicParam = new URLSearchParams(window.location.search).get("topic") || "";
-      if (topicParam && promiseTopicGroup(topicParam) && category) {
+      const topicEntry = Boolean(topicParam && promiseTopicGroup(topicParam) && category);
+      if (topicEntry && navType !== "back_forward") {
+        if (input) input.value = "";
+        if (candidate) candidate.value = "";
+        if (office) office.value = "";
+        if (election) election.value = "";
+        if (party) party.value = "";
+        if (status) status.value = "";
+        if (sort) sort.value = "recent";
         category.value = topicParam;
+        promiseVisibleCount = PROMISE_PAGE_SIZE;
       }
       renderFiltered();
-      const navType = performance.getEntriesByType?.("navigation")?.[0]?.type;
       if (restoredState && navType === "back_forward" && Number(restoredState.scrollY) > 0) {
         window.requestAnimationFrame(() => window.scrollTo(0, Number(restoredState.scrollY)));
       }
