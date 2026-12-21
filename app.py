@@ -85,6 +85,7 @@ DEBUG_MODE = _env_bool("FLASK_DEBUG", FLASK_ENV == "development")
 IS_PRODUCTION = not DEBUG_MODE and FLASK_ENV != "development"
 
 app = Flask(__name__)
+app.session_interface = _http_security_service.PublicApiCacheSessionInterface()
 _secret_key = (os.getenv("FLASK_SECRET_KEY") or "").strip()
 if not _secret_key:
     if IS_PRODUCTION:

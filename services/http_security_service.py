@@ -1,5 +1,34 @@
 from urllib import parse
 
+from flask.sessions import SecureCookieSessionInterface
+
+
+class PublicApiCacheSessionInterface(SecureCookieSessionInterface):
+    """Keep explicitly public API responses cacheable at the CDN.
+
+    Flask adds "Vary: Cookie" whenever the session was accessed, even for an
+    anonymous request (our public API routes check the session for admin mode).
+    Vercel's CDN refuses to store any response whose Vary names Cookie, so for
+    responses we already marked public with s-maxage (anonymous public GET
+    only) strip Cookie back out of Vary after Flask saves the session.
+    """
+
+    def save_session(self, app, session, response):
+        super().save_session(app, session, response)
+        cache_control = str(response.headers.get("Cache-Control") or "").lower()
+        if "public" not in cache_control or "s-maxage=" not in cache_control:
+            return
+        vary = str(response.headers.get("Vary") or "")
+        parts = [
+            part.strip()
+            for part in vary.split(",")
+            if part.strip() and part.strip().lower() != "cookie"
+        ]
+        if parts:
+            response.headers["Vary"] = ", ".join(parts)
+        else:
+            response.headers.pop("Vary", None)
+
 
 def normalize_origin(raw_url):
     text = str(raw_url or "").strip()
