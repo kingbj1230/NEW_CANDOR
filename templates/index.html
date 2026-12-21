@@ -1,6 +1,7 @@
 {% extends "layout.html" %}
 
 {% block title %}홈{% endblock %}
+{% block description %}지금 누가 무엇을 약속했고 얼마나 지켰는지, 정치인의 공약과 이행 평가·근거 출처를 확인하세요.{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261221r2') }}">
@@ -27,6 +28,7 @@
             <div class="home-metric"><dt>평가 항목</dt><dd data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
         </dl>
         <p class="home-beta-note">현재 베타 서비스에서는 대통령 선거 정치인 정보를 우선 제공합니다. 국회의원 정보는 추후 순차적으로 추가될 예정입니다.</p>
+        <noscript><p class="home-beta-note">현황 지표와 랭킹은 자바스크립트가 켜진 환경에서 불러옵니다. 공약·정치인·이행현황 화면은 위 메뉴에서 바로 확인할 수 있습니다.</p></noscript>
     </div>
 </section>
 {% endblock %}

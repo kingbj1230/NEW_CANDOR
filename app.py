@@ -139,6 +139,7 @@ EDITABLE_STATIC_PAGES = {
     "about": {"filename": "about.html", "label": "소개"},
     "privacy": {"filename": "privacy.html", "label": "개인정보처리방침"},
     "contact": {"filename": "contact.html", "label": "문의"},
+    "terms": {"filename": "terms.html", "label": "이용약관"},
 }
 NODE_SOURCE_TABLE = "pledge_node_sources"
 PROGRESS_SOURCE_TABLE = "pledge_node_progress_sources"

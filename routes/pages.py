@@ -11,10 +11,10 @@ _PUBLIC_SITEMAP_PATHS = (
     "/politicians",
     "/promises",
     "/progress",
-    "/hall-of-fame",
     "/static/pages/about.html",
     "/static/pages/privacy.html",
     "/static/pages/contact.html",
+    "/static/pages/terms.html",
 )
 
 @app.get("/healthz")
