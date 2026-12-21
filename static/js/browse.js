@@ -1,8 +1,9 @@
-﻿let cachedPoliticians = [];
+let cachedPoliticians = [];
 let cachedPromiseCards = [];
 let candidateMap = new Map();
 const PROMISE_CACHE_KEY = "promise_cards_cache_v20260325";
 const PROMISE_CACHE_TTL_MS = 90 * 1000;
+const PROMISE_LIST_STATE_KEY = "promise_list_state_v1";
 
 function debounce(fn, wait = 120) {
   let timer = null;
@@ -40,6 +41,49 @@ function writePromiseCardsCache(payload) {
     sessionStorage.setItem(PROMISE_CACHE_KEY, row);
   } catch (_err) {
     // Ignore cache write failures (quota/private mode).
+  }
+}
+
+// 뒤로 가기로 목록에 돌아왔을 때 검색·필터·정렬·스크롤을 복원하기 위한 상태 저장.
+// 브라우저가 입력값을 복원해도 select 옵션은 데이터 로딩 후에야 채워져 값이 유실될 수 있다.
+function savePromiseListState() {
+  try {
+    const state = {
+      keyword: document.getElementById("promiseSearchInput")?.value || "",
+      candidateId: document.getElementById("promiseCandidateFilter")?.value || "",
+      electionId: document.getElementById("promiseElectionFilter")?.value || "",
+      category: document.getElementById("promiseCategoryFilter")?.value || "",
+      sort: document.getElementById("promiseSortSelect")?.value || "recent",
+      scrollY: window.scrollY || 0,
+      savedAt: Date.now(),
+    };
+    sessionStorage.setItem(PROMISE_LIST_STATE_KEY, JSON.stringify(state));
+  } catch (_err) {
+    // Ignore storage failures (private mode).
+  }
+}
+
+function restorePromiseListState() {
+  try {
+    const raw = sessionStorage.getItem(PROMISE_LIST_STATE_KEY);
+    if (!raw) return null;
+    const state = JSON.parse(raw);
+    if (!state || typeof state !== "object") return null;
+    const setValue = (id, value) => {
+      const el = document.getElementById(id);
+      if (!el || value == null) return;
+      const text = String(value);
+      if (el.tagName === "SELECT" && text && !Array.from(el.options).some((opt) => opt.value === text)) return;
+      el.value = text;
+    };
+    setValue("promiseSearchInput", state.keyword || "");
+    setValue("promiseCandidateFilter", state.candidateId || "");
+    setValue("promiseElectionFilter", state.electionId || "");
+    setValue("promiseCategoryFilter", state.category || "");
+    setValue("promiseSortSelect", state.sort || "recent");
+    return state;
+  } catch (_err) {
+    return null;
   }
 }
 
@@ -675,6 +719,7 @@ function bindPromisePage() {
     const rows = matched.slice(0, 10);
     updatePromiseResultCount(matched.length, rows.length);
     renderPromises(rows);
+    savePromiseListState();
   };
 
   input?.addEventListener("input", debounce(renderFiltered, 120));
@@ -725,6 +770,7 @@ function bindPromisePage() {
     if (pledgeId) query.set("pledge", pledgeId);
     const suffix = query.toString() ? `?${query.toString()}` : "";
 
+    savePromiseListState();
     window.location.href = `/politicians/${encodeURIComponent(candidateId)}${suffix}`;
   });
 
@@ -746,7 +792,12 @@ function bindPromisePage() {
       populateCandidateFilter();
       populateElectionFilter();
       populateCategoryFilter();
+      const restoredState = restorePromiseListState();
       renderFiltered();
+      const navType = performance.getEntriesByType?.("navigation")?.[0]?.type;
+      if (restoredState && navType === "back_forward" && Number(restoredState.scrollY) > 0) {
+        window.requestAnimationFrame(() => window.scrollTo(0, Number(restoredState.scrollY)));
+      }
       setBrowseMessage("최근 선거 공약부터 표시됩니다. 검색과 필터로 좁혀 보세요.", "info");
     } catch (error) {
       if (!cachedPromiseCards.length) {
