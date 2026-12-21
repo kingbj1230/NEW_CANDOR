@@ -1,4 +1,4 @@
-import os
+﻿import os
 import unittest
 
 
@@ -78,7 +78,7 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
         # explaining the random-10 default, unlike the politicians page
         # success banner that auto-dismisses.
         self.assertIn(
-            'setBrowseMessage("검색 조건이 없으면 무작위 10개 항목이 표시됩니다.", "info")',
+            'setBrowseMessage("최근 선거 공약부터 표시됩니다. 검색과 필터로 좁혀 보세요.", "info")',
             self.browse_js,
         )
 
@@ -99,9 +99,9 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
         self.assertIn("css/main.css', v='20261221r2'", self.layout)
         self.assertIn("css/index.css', v='20261221r1'", self.index_tpl)
         for tpl in (self.politicians_tpl, self.promises_tpl, self.detail_tpl):
-            self.assertIn("css/browse.css', v='20261221r3'", tpl)
-        self.assertIn("js/browse.js', v='20261221r3'", self.politicians_tpl)
-        self.assertIn("js/browse.js', v='20261221r3'", self.promises_tpl)
+            self.assertIn("css/browse.css', v='20261221r4'", tpl)
+        self.assertIn("js/browse.js', v='20261221r4'", self.politicians_tpl)
+        self.assertIn("js/browse.js', v='20261221r4'", self.promises_tpl)
         self.assertIn("js/politicianDetail.js', v='20261221r1'", self.detail_tpl)
 
 

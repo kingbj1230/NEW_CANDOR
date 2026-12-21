@@ -233,7 +233,7 @@ function renderPoliticians(items) {
   const listEl = document.getElementById("politicianList");
   if (!listEl) return;
   if (!items.length) {
-    listEl.innerHTML = '<p class="empty">검색 결과가 없습니다.</p>';
+    listEl.innerHTML = '<p class="empty">조건에 맞는 정치인이 없습니다.</p>';
     return;
   }
 
@@ -263,11 +263,11 @@ function renderPoliticians(items) {
         <p class="bio">${escapeHtml(bioLine)}</p>
         <div class="politician-stats">
           <span><strong>${electionTitle}</strong> 최근 선거</span>
-          <span><strong>${party}</strong> 정당</span>
+          <span><strong>${party}</strong> 정당 (최근 선거)</span>
           ${publicPosition ? `<span><strong>${position}</strong> 직책</span>` : ""}
         </div>
         <div class="card-actions-row">
-          <button type="button" class="report-btn" data-action="report-candidate" data-id="${candidateId}">신고</button>
+          <button type="button" class="report-btn report-btn-quiet" data-action="report-candidate" data-id="${candidateId}" aria-label="${candidateName} 정보 신고">정보 신고</button>
         </div>
       </div>
     </article>
@@ -338,12 +338,89 @@ function renderPromises(items) {
     .join("");
 }
 
-function filterPoliticians(keyword) {
-  const q = String(keyword || "").trim().toLowerCase();
-  if (!q) return cachedPoliticians;
-  return cachedPoliticians.filter((c) =>
-    [c.name, c.party, getPublicPositionLabel(c)].some((v) => String(v || "").toLowerCase().includes(q))
-  );
+function politicianElectionLabel(row) {
+  return formatPresidentialElectionTitle(row?.election_title);
+}
+
+function politicianElectionYear(row) {
+  const year = Number(row?.election_year);
+  return Number.isFinite(year) && year > 0 ? year : 0;
+}
+
+function getPoliticianFilterValues() {
+  return {
+    keyword: document.getElementById("politicianSearchInput")?.value.trim().toLowerCase() || "",
+    election: document.getElementById("politicianElectionFilter")?.value || "",
+    party: document.getElementById("politicianPartyFilter")?.value || "",
+    sort: document.getElementById("politicianSortSelect")?.value || "name",
+  };
+}
+
+function sortPoliticians(rows, sortMode = "name") {
+  return rows.slice().sort((a, b) => {
+    const byName = String(a.name || "").localeCompare(String(b.name || ""), "ko");
+    if (sortMode === "recent" || sortMode === "oldest") {
+      const byYear = sortMode === "recent"
+        ? politicianElectionYear(b) - politicianElectionYear(a)
+        : politicianElectionYear(a) - politicianElectionYear(b);
+      if (byYear !== 0) return byYear;
+    } else if (sortMode === "party") {
+      const byParty = String(a.party || "").localeCompare(String(b.party || ""), "ko");
+      if (byParty !== 0) return byParty;
+    }
+    return byName;
+  });
+}
+
+function filterPoliticians() {
+  const { keyword, election, party, sort } = getPoliticianFilterValues();
+  const filtered = cachedPoliticians.filter((c) => {
+    const keywordMatched = !keyword || [c.name, c.party, getPublicPositionLabel(c)]
+      .some((v) => String(v || "").toLowerCase().includes(keyword));
+    // party / election_title come from each politician's most recent
+    // election link (see apply_candidate_latest_fields), so these filters
+    // are "latest election" filters, not current-party filters.
+    const electionMatched = !election || politicianElectionLabel(c) === election;
+    const partyMatched = !party || String(c.party || "").trim() === party;
+    return keywordMatched && electionMatched && partyMatched;
+  });
+  return sortPoliticians(filtered, sort);
+}
+
+function updatePoliticianResultCount(matchedCount) {
+  const el = document.getElementById("politicianResultCount");
+  if (!el) return;
+  el.textContent = `전체 ${cachedPoliticians.length}명 중 ${matchedCount}명 표시`;
+}
+
+function populatePoliticianElectionFilter() {
+  const select = document.getElementById("politicianElectionFilter");
+  if (!select) return;
+  const current = select.value;
+  const rows = Array.from(
+    new Map(
+      cachedPoliticians
+        .map((row) => {
+          const label = politicianElectionLabel(row);
+          if (!label || label === "선거 정보 없음") return null;
+          return [label, { label, year: politicianElectionYear(row) }];
+        })
+        .filter(Boolean)
+    ).values()
+  ).sort((a, b) => b.year - a.year || a.label.localeCompare(b.label, "ko"));
+  select.innerHTML = '<option value="">전체 선거</option>' + rows.map((row) => `<option value="${escapeHtml(row.label)}">${escapeHtml(row.label)}</option>`).join("");
+  if (current && rows.some((row) => row.label === current)) select.value = current;
+}
+
+function populatePoliticianPartyFilter() {
+  const select = document.getElementById("politicianPartyFilter");
+  if (!select) return;
+  const current = select.value;
+  const parties = Array.from(
+    new Set(cachedPoliticians.map((row) => String(row.party || "").trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "ko"));
+  select.innerHTML = '<option value="">전체 정당</option>' + parties.map((party) => `<option value="${escapeHtml(party)}">${escapeHtml(party)}</option>`).join("");
+  if (current && parties.includes(current)) select.value = current;
 }
 
 function getPromiseFilterValues() {
@@ -509,10 +586,31 @@ async function fetchPromiseCards(forceRefresh = false) {
 
 function bindPoliticianPage() {
   const input = document.getElementById("politicianSearchInput");
+  const election = document.getElementById("politicianElectionFilter");
+  const party = document.getElementById("politicianPartyFilter");
+  const sort = document.getElementById("politicianSortSelect");
+  const resetBtn = document.getElementById("politicianFilterResetBtn");
   const refreshBtn = document.getElementById("refreshPoliticiansBtn");
   const listEl = document.getElementById("politicianList");
 
-  input?.addEventListener("input", () => renderPoliticians(filterPoliticians(input.value)));
+  const renderFiltered = () => {
+    const matched = filterPoliticians();
+    updatePoliticianResultCount(matched.length);
+    renderPoliticians(matched);
+  };
+
+  input?.addEventListener("input", debounce(renderFiltered, 120));
+  election?.addEventListener("change", renderFiltered);
+  party?.addEventListener("change", renderFiltered);
+  sort?.addEventListener("change", renderFiltered);
+  resetBtn?.addEventListener("click", () => {
+    if (input) input.value = "";
+    if (election) election.value = "";
+    if (party) party.value = "";
+    if (sort) sort.value = "name";
+    renderFiltered();
+    setBrowseMessage("검색 조건을 초기화했습니다.", "info");
+  });
 
   listEl?.addEventListener("click", async (event) => {
     const reportButton = event.target.closest("button[data-action='report-candidate']");
@@ -521,7 +619,9 @@ function bindPoliticianPage() {
       try {
         await reportTarget({ candidateId: reportButton.getAttribute("data-id") });
         await fetchPoliticians();
-        renderPoliticians(filterPoliticians(input?.value || ""));
+        populatePoliticianElectionFilter();
+        populatePoliticianPartyFilter();
+        renderFiltered();
         setBrowseMessage("신고가 접수되었습니다.", "success");
       } catch (error) {
         setBrowseMessage(error.message || "신고 처리 실패", "error");
@@ -545,7 +645,9 @@ function bindPoliticianPage() {
     }
     try {
       await fetchPoliticians();
-      renderPoliticians(filterPoliticians(input?.value || ""));
+      populatePoliticianElectionFilter();
+      populatePoliticianPartyFilter();
+      renderFiltered();
       setBrowseMessage("정치인 목록을 불러왔습니다.", "success");
     } catch (error) {
       if (!cachedPoliticians.length) {

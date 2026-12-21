@@ -1,4 +1,4 @@
-import os
+﻿import os
 import unittest
 
 
@@ -51,11 +51,11 @@ class SourceMissingNoticeTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed css/js need a fresh ?v= value.
-        self.assertIn("css/browse.css', v='20261221r3'", self.detail_tpl)
+        self.assertIn("css/browse.css', v='20261221r4'", self.detail_tpl)
         self.assertIn("js/politicianDetail.js', v='20261221r1'", self.detail_tpl)
         for page in ("politicians.html", "promises.html"):
             tpl = _read(os.path.join("templates", page))
-            self.assertIn("css/browse.css', v='20261221r3'", tpl)
+            self.assertIn("css/browse.css', v='20261221r4'", tpl)
 
 
 if __name__ == "__main__":
