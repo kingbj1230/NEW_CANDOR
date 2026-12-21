@@ -1,0 +1,21 @@
+/* Candora design tokens — redesign phase A (shell).
+   Data-journalism direction: paper background, ink text, serif
+   headlines, ruled dividers, one restrained accent. Loaded before
+   page styles so Bootstrap components keep working; later phases
+   (home, explore, detail) should consume these variables instead
+   of hard-coding colors. Office scope (대통령/국회의원) is a data
+   dimension, not a theme dimension: tokens stay office-neutral. */
+:root {
+  --candora-paper: #faf7f1;
+  --candora-paper-raised: #fffdf8;
+  --candora-ink: #1c1917;
+  --candora-ink-soft: #3f3a35;
+  --candora-muted: #6f675c;
+  --candora-rule: #ddd3c2;
+  --candora-rule-strong: #1c1917;
+  --candora-accent: #8c2f1b;
+  --candora-accent-soft: #f3e3dc;
+  --candora-font-sans: "Noto Sans KR", "SUIT", sans-serif;
+  --candora-font-serif: "Noto Serif KR", "Nanum Myeongjo", serif;
+  --candora-radius: 2px;
+}

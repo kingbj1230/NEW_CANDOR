@@ -96,7 +96,7 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed css/js need a fresh ?v= value.
-        self.assertIn("css/main.css', v='20261221r2'", self.layout)
+        self.assertIn("css/main.css', v='20261221r3'", self.layout)
         self.assertIn("css/index.css', v='20261221r1'", self.index_tpl)
         for tpl in (self.politicians_tpl, self.promises_tpl, self.detail_tpl):
             self.assertIn("css/browse.css', v='20261221r4'", tpl)

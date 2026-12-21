@@ -1,25 +1,23 @@
-﻿* {
+* {
   box-sizing: border-box;
 }
 
 :root {
-  --bg: #f6f9ff;
-  --card-bg: #ffffff;
-  --line: #dbe5f4;
-  --text: #0f172a;
-  --muted: #475569;
-  --brand: #1d4ed8;
-  --brand-soft: #e8f0ff;
+  /* Aliases onto the shared design tokens (design-tokens.css). */
+  --bg: var(--candora-paper);
+  --card-bg: var(--candora-paper-raised);
+  --line: var(--candora-rule);
+  --text: var(--candora-ink);
+  --muted: var(--candora-muted);
+  --brand: var(--candora-accent);
+  --brand-soft: var(--candora-accent-soft);
 }
 
 body {
   margin: 0;
-  font-family: "Noto Sans KR", sans-serif;
+  font-family: var(--candora-font-sans);
   color: var(--text);
-  background:
-    radial-gradient(circle at 88% 10%, rgba(37, 99, 235, 0.12), transparent 32%),
-    radial-gradient(circle at 10% 18%, rgba(14, 116, 144, 0.1), transparent 28%),
-    var(--bg);
+  background: var(--bg);
 }
 
 .page-shell {
@@ -31,32 +29,33 @@ body {
 .page-card {
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-top: 3px double var(--candora-rule-strong);
+  border-radius: var(--candora-radius);
   padding: 30px 26px;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
 }
 
 .page-tag {
   display: inline-block;
   margin-bottom: 10px;
-  padding: 6px 11px;
-  border-radius: 999px;
+  padding: 2px 0 6px;
+  border-bottom: 2px solid var(--brand);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--brand);
-  background: var(--brand-soft);
 }
 
 h1 {
   margin: 0;
+  font-family: var(--candora-font-serif);
+  font-weight: 900;
   font-size: 30px;
   line-height: 1.26;
 }
 
 .lead {
   margin: 12px 0 0;
-  color: #1e293b;
+  color: var(--candora-ink-soft);
   font-size: 1rem;
   line-height: 1.66;
   font-weight: 600;
@@ -68,6 +67,8 @@ section + section {
 
 h2 {
   margin: 24px 0 8px;
+  font-family: var(--candora-font-serif);
+  font-weight: 700;
   font-size: 20px;
   line-height: 1.35;
 }
@@ -90,9 +91,10 @@ ul {
 .contact-box {
   margin-top: 18px;
   padding: 14px 16px;
-  border: 1px solid #cfe0ff;
-  border-radius: 12px;
-  background: #f8fbff;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--candora-radius);
+  background: var(--bg);
   display: grid;
   gap: 4px;
 }
@@ -103,7 +105,7 @@ ul {
 }
 
 .contact-box strong {
-  color: #1f3d69;
+  color: var(--candora-ink);
   font-size: 0.92rem;
 }
 
@@ -113,7 +115,7 @@ a {
 
 .meta {
   margin-top: 24px;
-  color: #64748b;
+  color: var(--muted);
   font-size: 0.84rem;
 }
 
@@ -126,7 +128,7 @@ a {
   align-items: center;
   gap: 6px;
   font-weight: 700;
-  color: #1e40af;
+  color: var(--brand);
   text-decoration: none;
 }
 
@@ -140,7 +142,7 @@ a {
   }
 
   .page-card {
-    border-radius: 14px;
+    border-radius: var(--candora-radius);
     padding: 20px 16px;
   }
 
@@ -160,12 +162,14 @@ a {
   gap: 16px;
   max-width: 920px;
   margin: 0 auto;
-  padding: 18px 20px 0;
+  padding: 18px 20px 14px;
+  border-bottom: 3px double var(--candora-rule-strong);
 }
 
 .site-nav-brand {
-  font-size: 20px;
-  font-weight: 800;
+  font-family: var(--candora-font-serif);
+  font-size: 22px;
+  font-weight: 900;
   color: var(--text);
   text-decoration: none;
 }
@@ -182,9 +186,15 @@ a {
   text-decoration: none;
 }
 
+.site-nav-links a {
+  border-bottom: 2px solid transparent;
+  padding-bottom: 2px;
+}
+
 .site-nav-links a:hover {
-  color: var(--brand);
-  text-decoration: underline;
+  color: var(--text);
+  border-bottom-color: var(--brand);
+  text-decoration: none;
 }
 
 @media (max-width: 680px) {

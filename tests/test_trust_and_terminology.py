@@ -48,7 +48,7 @@ class TrustAndTerminologyTests(unittest.TestCase):
             self.assertIn('href="/promises"', page)
             self.assertIn('href="/politicians"', page)
             self.assertIn('href="/progress"', page)
-            self.assertIn("static-pages.css?v=20261221r1", page)
+            self.assertIn("static-pages.css?v=20261221r2", page)
         self.assertIn(".site-nav", self.static_css)
 
     def test_progress_links_to_evaluation_criteria(self):
