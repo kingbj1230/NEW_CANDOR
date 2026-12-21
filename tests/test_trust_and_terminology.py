@@ -75,7 +75,7 @@ class TrustAndTerminologyTests(unittest.TestCase):
         self.assertNotIn("후보·선거", self.progress_js)
 
     def test_internal_node_wording_replaced(self):
-        self.assertIn("세부 항목 ${nodeCount}개", self.detail_js)
+        self.assertIn("전체 구성 항목 ${nodeCount}개", self.detail_js)
         self.assertNotIn("노드 ${nodeCount}개", self.detail_js)
         self.assertNotIn('"노드 없음"', self.detail_js)
 

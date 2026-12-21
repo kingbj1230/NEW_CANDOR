@@ -102,7 +102,7 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
             self.assertIn("css/browse.css', v='20261221r7'", tpl)
         self.assertIn("js/browse.js', v='20261221r9'", self.politicians_tpl)
         self.assertIn("js/browse.js', v='20261221r9'", self.promises_tpl)
-        self.assertIn("js/politicianDetail.js', v='20261221r4'", self.detail_tpl)
+        self.assertIn("js/politicianDetail.js', v='20261221r5'", self.detail_tpl)
 
 
 if __name__ == "__main__":
