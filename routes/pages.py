@@ -1,6 +1,21 @@
+from flask import Response
+
 from routes_bootstrap import bind_core
 
 bind_core(globals())
+
+# Public discovery files for search engines and ad review. Keep this list
+# to finished public pages; account/admin/registration screens stay out.
+_PUBLIC_SITEMAP_PATHS = (
+    "/",
+    "/politicians",
+    "/promises",
+    "/progress",
+    "/hall-of-fame",
+    "/static/pages/about.html",
+    "/static/pages/privacy.html",
+    "/static/pages/contact.html",
+)
 
 @app.get("/healthz")
 def healthz():
@@ -32,3 +47,49 @@ def hall_of_fame_page():
 @app.route("/pledge/paste-guide")
 def pledge_paste_guide_page():
     return render_template("pledge_paste_guide.html")
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    body = "\n".join(
+        [
+            "User-agent: *",
+            "Allow: /",
+            "Disallow: /admin/",
+            "Disallow: /api/",
+            "Disallow: /auth/",
+            "Disallow: /candidate",
+            "Disallow: /election",
+            "Disallow: /login",
+            "Disallow: /mypage",
+            "Disallow: /pledge",
+            "",
+            "Sitemap: https://www.candora.kr/sitemap.xml",
+            "",
+        ]
+    )
+    return Response(body, mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    urls = "\n".join(
+        f"  <url><loc>https://www.candora.kr{path}</loc></url>"
+        for path in _PUBLIC_SITEMAP_PATHS
+    )
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{urls}\n"
+        "</urlset>\n"
+    )
+    return Response(body, mimetype="application/xml")
+
+
+@app.get("/ads.txt")
+def ads_txt():
+    # No publisher ID exists yet. A comment-only file is valid ads.txt
+    # syntax and authorizes no sellers; replace it with the real
+    # google.com seller record when AdSense is approved.
+    body = "# AdSense publisher record will be added after approval.\n"
+    return Response(body, mimetype="text/plain")

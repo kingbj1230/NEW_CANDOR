@@ -659,6 +659,20 @@ function updatePoliticianResultCount(matchedCount) {
   el.textContent = `전체 ${cachedPoliticians.length}명 중 ${matchedCount}명 표시`;
 }
 
+function updatePoliticianScopeNote() {
+  const el = document.getElementById("politicianScopeNote");
+  if (!el) return;
+  const { election, scope } = getPoliticianFilterValues();
+  // An election selection overrides the scope dropdown: everyone who
+  // ran is shown even while the dropdown still reads 당선자만. Say so
+  // explicitly so the label never contradicts the list.
+  el.textContent = election
+    ? "현재 표시 범위: 선택한 선거 후보 전체 (낙선·사퇴 포함)"
+    : scope === "all"
+      ? "현재 표시 범위: 전체 보기"
+      : "현재 표시 범위: 당선자만";
+}
+
 function populatePoliticianElectionFilter() {
   const select = document.getElementById("politicianElectionFilter");
   if (!select) return;
@@ -786,6 +800,19 @@ function updatePromiseResultCount(matchedCount, shownCount) {
   const el = document.getElementById("promiseResultCount");
   if (!el) return;
   el.textContent = `전체 ${cachedPromiseCards.length}개 · 조건에 맞는 공약 ${matchedCount}개 중 ${shownCount}개 표시`;
+}
+
+function updatePromiseScopeNote() {
+  const el = document.getElementById("promiseScopeNote");
+  if (!el) return;
+  const { candidateId, electionId, scope } = getPromiseFilterValues();
+  el.textContent = electionId
+    ? "현재 표시 범위: 선택한 선거 후보 전체의 공약 (낙선·사퇴 포함)"
+    : candidateId
+      ? "현재 표시 범위: 선택한 정치인의 공약 전체"
+      : scope === "all"
+        ? "현재 표시 범위: 전체 보기"
+        : "현재 표시 범위: 당선자 공약만";
 }
 
 function populateCandidateFilter() {
@@ -927,6 +954,7 @@ function bindPoliticianPage() {
   const renderFiltered = () => {
     const matched = filterPoliticians();
     updatePoliticianResultCount(matched.length);
+    updatePoliticianScopeNote();
     renderPoliticians(matched);
   };
 
@@ -1053,6 +1081,7 @@ function bindPromisePage() {
     const matched = filterPromiseCards();
     const rows = matched.slice(0, promiseVisibleCount);
     updatePromiseResultCount(matched.length, rows.length);
+    updatePromiseScopeNote();
     renderPromises(rows);
     if (moreBtn) {
       const remaining = matched.length - rows.length;
