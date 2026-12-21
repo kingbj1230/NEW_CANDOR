@@ -1,19 +1,18 @@
-﻿{% extends "layout.html" %}
+{% extends "layout.html" %}
 
 {% block title %}이행현황{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20260326r2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20261221r5') }}">
 {% endblock %}
 
 {% block main %}
 <section class="progress-overview-shell">
     <div class="progress-overview-hero">
         <h1>이행현황</h1>
-        <p class="progress-overview-subnote">관리자 검수와 데이터 축적이 완료된 뒤 단계적으로 공개됩니다.</p>
+        <p class="progress-overview-subnote">후보·선거별 평균 이행 점수(5점 만점)와 평가 진행 상황을 한곳에서 확인하세요. 평가가 없는 후보는 '미평가'로 표시됩니다.</p>
     </div>
 
-    {% if is_admin_user %}
     <div id="progressOverviewMessage" class="progress-overview-message" aria-live="polite"></div>
 
     <section class="overview-controls-card">
@@ -28,6 +27,14 @@
                 <label for="overviewKeyword">검색</label>
                 <input id="overviewKeyword" type="text" placeholder="정치인명, 정당, 선거명 검색">
             </div>
+            <div class="field">
+                <label for="overviewSort">정렬</label>
+                <select id="overviewSort">
+                    <option value="recent">최근 선거순</option>
+                    <option value="evaluated">평가 많은 순</option>
+                    <option value="score">평균 점수순</option>
+                </select>
+            </div>
             <div class="actions-inline">
                 <button id="overviewRefreshBtn" type="button">새로고침</button>
             </div>
@@ -38,6 +45,9 @@
         <div class="list-head">
             <h2>후보자별 이행현황</h2>
             <span id="overviewCountLabel">0건</span>
+        </div>
+        <p id="overviewSummary" style="margin:6px 0 0;color:#5f7395;font-size:0.84rem;font-weight:700;"></p>
+        <div class="list-head" hidden>
         </div>
         <div id="overviewList" class="overview-list">
             <article class="overview-item empty">데이터가 없습니다.</article>
@@ -50,19 +60,7 @@
             <p id="progressOverviewLoadingText">이행현황을 불러오는 중입니다...</p>
         </div>
     </div>
-    {% else %}
-    <section class="progress-public-locked-card" aria-live="polite">
-        <h2>이행현황 준비 중</h2>
-        <p>정보가 더 모인 이후 공개됩니다!</p>
-        <div class="progress-public-cta">
-            <p>후보자 이행률을 등록하시고 싶으신가요?</p>
-            <a href="/politicians" class="progress-public-cta-link">정치인으로 이동</a>
-        </div>
-    </section>
-    {% endif %}
 </section>
 
-{% if is_admin_user %}
-<script src="{{ url_for('static', filename='js/progress-admin.js', v='20260325r2') }}"></script>
-{% endif %}
+<script src="{{ url_for('static', filename='js/progress-admin.js', v='20261221r5') }}"></script>
 {% endblock %}
