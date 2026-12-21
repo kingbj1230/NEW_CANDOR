@@ -1,32 +1,117 @@
-﻿{% extends "layout.html" %}
+{% extends "layout.html" %}
 
 {% block title %}홈{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261221r1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261221r2') }}">
 {% endblock %}
 
 {% block header %}
 <section class="home-hero">
     <div class="container home-hero-inner">
-        <p class="home-beta-badge">BETA SERVICE · 현재 기능을 계속 개선 중입니다.</p>
-        <p class="home-eyebrow">정책 탐색 · 공약 추적 플랫폼</p>
-        <h1>정치 공약을 한 곳에서 정리하고,<br>이행 근거까지 투명하게 확인하세요.</h1>
+        <p class="home-eyebrow">정책 탐색 · 공약 추적 플랫폼 <span class="home-beta-badge">BETA</span></p>
+        <h1>지금 누가 무엇을 약속했고,<br>얼마나 지켰는가.</h1>
         <p class="home-subtitle">
-            정치인, 선거, 공약 구조, 이행 평가, 출처를 하나의 흐름으로 연결해
-            시민이 빠르게 이해할 수 있는 탐색 화면을 제공합니다.
+            정치인의 공약과 이행 평가, 그 근거 출처를 한곳에서 확인하세요.
+            점수는 법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.
         </p>
-        <p class="home-beta-note">현재 베타 서비스에서는 대통령 선거 정치인 정보를 우선 제공합니다.<br>국회의원 및 기타 직책 정보는 추후 순차적으로 추가될 예정입니다.</p>
         <div class="home-hero-actions">
             <a href="/promises" class="btn btn-primary btn-lg">공약 살펴보기</a>
-            <a href="/politicians" class="btn btn-outline-primary btn-lg">정치인 찾기</a>
-            <a href="/progress" class="btn btn-light btn-lg home-light-btn">이행현황 보기</a>
+            <a href="/progress" class="btn btn-outline-primary btn-lg">이행현황 보기</a>
+            <a href="/politicians" class="btn btn-light btn-lg home-light-btn">정치인 찾기</a>
         </div>
+        <dl class="home-metrics" id="homeMetrics" aria-label="Candora 현황 지표">
+            <div class="home-metric"><dt>정치인</dt><dd data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
+            <div class="home-metric"><dt>등록 공약</dt><dd data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
+            <div class="home-metric"><dt>선거</dt><dd data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
+            <div class="home-metric"><dt>평가 항목</dt><dd data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
+        </dl>
+        <p class="home-beta-note">현재 베타 서비스에서는 대통령 선거 정치인 정보를 우선 제공합니다. 국회의원 정보는 추후 순차적으로 추가될 예정입니다.</p>
     </div>
 </section>
 {% endblock %}
 
 {% block main %}
+{# Office-scoped sections: 대통령 data renders now; the 국회의원 section
+   stays hidden until rows with that election_type exist, so adding
+   국회의원 data needs no home restructure. Rankings never mix offices. #}
+<section class="home-section" data-office-section="대통령" aria-labelledby="homePresidentRankingTitle">
+    <div class="home-section-head">
+        <div class="home-section-title">
+            <h2 id="homePresidentRankingTitle">역대 대통령 이행 점수</h2>
+            <p>당선된 임기 중 평가가 완료된 항목이 있는 경우만 순위에 표시합니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+        </div>
+        <a class="home-section-link" href="/progress">이행현황 전체 보기</a>
+    </div>
+    <div id="homePresidentRanking" class="home-ranking" aria-live="polite">
+        <div class="home-ranking-skeleton" aria-hidden="true"></div>
+        <div class="home-ranking-skeleton" aria-hidden="true"></div>
+        <div class="home-ranking-skeleton" aria-hidden="true"></div>
+    </div>
+    <p class="home-section-note" id="homePresidentRankingNote"></p>
+</section>
+
+<section class="home-section" data-office-section="국회의원" aria-labelledby="homeAssemblyRankingTitle" hidden>
+    <div class="home-section-head">
+        <div class="home-section-title">
+            <h2 id="homeAssemblyRankingTitle">국회의원 이행 점수</h2>
+            <p>대통령 순위와 섞지 않고 직책별로 따로 집계합니다.</p>
+        </div>
+        <a class="home-section-link" href="/progress">이행현황 전체 보기</a>
+    </div>
+    <div id="homeAssemblyRanking" class="home-ranking" aria-live="polite"></div>
+    <p class="home-section-note" id="homeAssemblyRankingNote"></p>
+</section>
+
+<section class="home-section" aria-labelledby="homeTrackingTitle">
+    <div class="home-section-head">
+        <div class="home-section-title">
+            <h2 id="homeTrackingTitle">현직 · 최근 선거 추적 현황</h2>
+            <p>가장 최근 대통령 선거 당선자의 공약 등록과 평가 진행 상황입니다.</p>
+        </div>
+    </div>
+    <div id="homeTracking" class="home-tracking" aria-live="polite">
+        <div class="home-ranking-skeleton" aria-hidden="true"></div>
+    </div>
+</section>
+
+<section class="home-section" aria-labelledby="homeTopicsTitle">
+    <div class="home-section-head">
+        <div class="home-section-title">
+            <h2 id="homeTopicsTitle">주제별 공약 탐색</h2>
+            <p>관심 주제로 바로 공약을 좁혀 보세요. 숫자는 해당 주제 분야로 분류된 등록 공약 수입니다.</p>
+        </div>
+        <a class="home-section-link" href="/promises">공약 전체 보기</a>
+    </div>
+    <div id="homeTopics" class="home-topics" aria-live="polite">
+        <div class="home-ranking-skeleton" aria-hidden="true"></div>
+    </div>
+</section>
+
+<section class="home-section" aria-labelledby="homeTrustTitle">
+    <div class="home-section-title">
+        <h2 id="homeTrustTitle">평가를 믿을 수 있게</h2>
+        <p>점수만 보여주지 않고, 기준과 근거를 함께 공개합니다.</p>
+    </div>
+    <div class="home-trust-grid">
+        <article class="home-trust-item">
+            <h3>평가 기준</h3>
+            <p>법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 그 평균을 공약·임기 점수로 표시합니다.</p>
+            <a href="{{ url_for('static', filename='pages/about.html') }}#evaluation-criteria">평가 기준 자세히 보기</a>
+        </article>
+        <article class="home-trust-item">
+            <h3>근거 출처</h3>
+            <p>평가마다 근거 출처를 연결하고, 출처가 없는 평가는 그 사실을 눈에 띄게 표시합니다.</p>
+            <a href="/progress">이행현황에서 근거 확인하기</a>
+        </article>
+        <article class="home-trust-item">
+            <h3>미평가와 0점 구분</h3>
+            <p>아직 평가하지 않은 공약은 0점으로 표시하지 않습니다. 미평가는 미평가로, 실제 0점 평가와 구분해 보여줍니다.</p>
+            <a href="/promises">공약 목록에서 확인하기</a>
+        </article>
+    </div>
+</section>
+
 <section class="home-section">
     <div class="home-section-title">
         <h2>바로 시작하기</h2>
@@ -57,60 +142,6 @@
     </div>
 </section>
 
-<section class="home-section">
-    <div class="home-search-guide">
-        <div class="home-section-title">
-            <h2>검색은 이렇게 사용하세요</h2>
-            <p>처음 사용자도 바로 이해할 수 있도록 핵심 검색 흐름만 짧게 정리했습니다.</p>
-        </div>
-        <div class="home-search-steps">
-            <article class="home-search-step">
-                <h3>1. 페이지 선택</h3>
-                <p><strong>공약 살펴보기</strong>에서 공약 중심으로, <strong>정치인 찾기</strong>에서 인물 중심으로 시작합니다.</p>
-            </article>
-            <article class="home-search-step">
-                <h3>2. 필터 조합</h3>
-                <p>검색어 + 정치인 + 선거 + 카테고리를 함께 사용하면 원하는 공약을 빠르게 좁힐 수 있습니다.</p>
-            </article>
-            <article class="home-search-step">
-                <h3>3. 카드 클릭</h3>
-                <p>결과 카드 전체를 누르면 정치인 상세로 이동해 공약 구조와 이행 근거를 확인할 수 있습니다.</p>
-            </article>
-        </div>
-        <div class="home-search-examples">
-            <span>예시 검색어</span>
-            <code>청년 주거</code>
-            <code>반도체</code>
-            <code>기후위기</code>
-            <code>국민연금</code>
-        </div>
-    </div>
-</section>
-
-<section class="home-section">
-    <div class="home-section-title">
-        <h2>사용 흐름</h2>
-        <p>탐색과 관리가 분리된 구조로 처음 보는 사용자도 쉽게 따라갈 수 있습니다.</p>
-    </div>
-    <div class="home-flow-grid">
-        <article class="home-flow-item">
-            <span>1</span>
-            <h3>정치인과 선거 확인</h3>
-            <p>정치인 또는 선거를 먼저 선택해 관심 범위를 빠르게 좁힙니다.</p>
-        </article>
-        <article class="home-flow-item">
-            <span>2</span>
-            <h3>공약 구조 탐색</h3>
-            <p>대항목, 중항목, 세부항목 순서로 공약을 읽고 핵심 실행 방법을 파악합니다.</p>
-        </article>
-        <article class="home-flow-item">
-            <span>3</span>
-            <h3>이행 근거 검증</h3>
-            <p>평가 기록과 출처를 함께 확인해 공약 이행률을 객관적으로 비교합니다.</p>
-        </article>
-    </div>
-</section>
-
 {% if session.get("user_id") %}
 <section class="home-section home-admin-panel">
     <div class="home-section-title">
@@ -130,4 +161,8 @@
     <a href="/login" class="btn btn-primary">로그인하기</a>
 </section>
 {% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261221r1') }}"></script>
 {% endblock %}
