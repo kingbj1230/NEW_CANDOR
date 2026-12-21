@@ -425,3 +425,30 @@
     justify-items: start;
   }
 }
+
+.overview-skeleton-card {
+  border: 1px solid #e2e8f5;
+  border-radius: 18px;
+  background: #ffffff;
+  padding: 18px 16px;
+  box-shadow: 0 14px 26px rgba(18, 35, 70, 0.06);
+}
+
+.overview-skeleton-line {
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e8edf6 25%, #f4f7fc 50%, #e8edf6 75%);
+  background-size: 200% 100%;
+  animation: overview-skeleton-shimmer 1.1s ease-in-out infinite;
+  margin-bottom: 12px;
+}
+
+.overview-skeleton-line:last-child { margin-bottom: 0; }
+.overview-skeleton-line.short { width: 34%; }
+.overview-skeleton-line.mid { width: 62%; }
+.overview-skeleton-line.long { width: 88%; height: 20px; }
+
+@keyframes overview-skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}

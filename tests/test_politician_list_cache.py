@@ -48,7 +48,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         self.assertIn("writePoliticiansCache(cachedPoliticians);", self.browse)
 
     def test_nav_intent_prefetch_warms_list_caches(self):
-        self.assertIn("js/list-prefetch.js', v='20261221r1'", self.layout)
+        self.assertIn("js/list-prefetch.js', v='20261221r2'", self.layout)
         self.assertIn('"/politicians"', self.prefetch)
         self.assertIn('"/promises"', self.prefetch)
         self.assertIn('"politician_list_cache_v20261221"', self.prefetch)

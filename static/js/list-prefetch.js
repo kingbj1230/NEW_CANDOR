@@ -12,6 +12,13 @@
         return { politicians: Array.isArray(payload?.politicians) ? payload.politicians : [] };
       },
     },
+    "/progress": {
+      api: "/api/progress-overview?limit=200&offset=0",
+      cacheKey: "progress_overview_cache_v20261221",
+      build: function (payload) {
+        return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
+      },
+    },
     "/promises": {
       api: "/api/promises",
       cacheKey: "promise_cards_cache_v20260325",
@@ -48,6 +55,7 @@
         return resp.json();
       })
       .then(function (payload) {
+        if (payload?.warning) return;
         try {
           var row = target.build(payload);
           row.savedAt = Date.now();
