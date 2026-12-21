@@ -133,11 +133,26 @@ def build_csp_header(
     csp_report_uri,
     supabase_url,
 ):
-    script_parts = ["'self'", "https://cdn.jsdelivr.net"]
+    # AdSense preparation: allow only Google's ad script/frame/connect
+    # hosts. Google's preferred strict-CSP mode is nonce-based, so when
+    # the ad tag is inserted it must also carry the page nonce; these
+    # host entries keep the current host-allowlist policy working until
+    # then without opening script-src to arbitrary origins.
+    script_parts = [
+        "'self'",
+        "https://cdn.jsdelivr.net",
+        "https://pagead2.googlesyndication.com",
+    ]
     if nonce:
         script_parts.append(f"'nonce-{nonce}'")
 
-    connect_parts = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"]
+    connect_parts = [
+        "'self'",
+        "https://*.supabase.co",
+        "wss://*.supabase.co",
+        "https://pagead2.googlesyndication.com",
+        "https://googleads.g.doubleclick.net",
+    ]
     supabase_origin = normalize_origin(supabase_url)
     if supabase_origin:
         connect_parts.append(supabase_origin)
@@ -153,6 +168,11 @@ def build_csp_header(
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
         f"script-src {' '.join(script_parts)}",
         f"connect-src {' '.join(connect_parts)}",
+        (
+            "frame-src 'self' https://googleads.g.doubleclick.net "
+            "https://tpc.googlesyndication.com "
+            "https://pagead2.googlesyndication.com"
+        ),
         "form-action 'self'",
     ]
     if is_production:
