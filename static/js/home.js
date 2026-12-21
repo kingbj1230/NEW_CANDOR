@@ -264,8 +264,13 @@
   function renderTopics(promises) {
     var container = document.getElementById("homeTopics");
     if (!container) return;
+    // Winners first, matching the explore list's default scope: the
+    // count here must equal the list result after the click.
+    var winnerPromises = promises.filter(function (row) {
+      return String(row?.result || "").indexOf("당선") !== -1;
+    });
     var counts = TOPIC_GROUPS.map(function (group) {
-      var count = promises.filter(function (row) {
+      var count = winnerPromises.filter(function (row) {
         var category = String(row?.category || "");
         return group.keywords.some(function (keyword) {
           return category.indexOf(keyword) !== -1;
