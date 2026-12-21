@@ -103,6 +103,16 @@ function splitCategory(category) {
   };
 }
 
+function promiseSummaryText(row) {
+  const content = String(row?.content || "").trim();
+  if (!content) return "";
+  // The list API currently fills content with a repeated template sentence
+  // rather than a real summary. Hide that boilerplate; show real summaries
+  // unchanged if the API starts providing them.
+  if (/분야 공약입니다\. 상세 내용은 후보 상세 페이지에서 확인할 수 있습니다\.$/.test(content)) return "";
+  return content;
+}
+
 function toProgressValue(value) {
   // Number(null) and Number("") are 0, which would label unevaluated
   // pledges as a real 0-point score. Treat missing values as unevaluated.
@@ -285,7 +295,7 @@ function renderPromises(items) {
       const progressValue = progressText(row.progress_rate);
       const progressTitle = progressValue === "미평가" ? "미평가" : `이행률 ${progressValue}`;
       const progressWidth = progressPercent(row.progress_rate);
-      const content = String(row.content || "").trim() || "세부 실행 항목 없음";
+      const content = promiseSummaryText(row);
       const candidateId = escapeHtml(normalizeCandidateId(row.candidate_id));
       const candidateElectionId = escapeHtml(row.candidate_election_id || "");
       const pledgeId = escapeHtml(row.pledge_id || "");
@@ -306,7 +316,7 @@ function renderPromises(items) {
           <h3 class="promise-name">${escapeHtml(row.promise_title || "제목 없음")}</h3>
           <p class="bio">${escapeHtml(electionLine)}</p>
           <p class="bio">${escapeHtml(partyLine)}</p>
-          <p class="promise-summary">${escapeHtml(content)}</p>
+          ${content ? `<p class="promise-summary">${escapeHtml(content)}</p>` : ""}
 
           <div class="promise-progress-row" title="${escapeHtml(progressTitle)}">
             <div class="promise-progress-track"><span style="width:${progressWidth}%;"></span></div>
@@ -342,6 +352,7 @@ function getPromiseFilterValues() {
     candidateId: document.getElementById("promiseCandidateFilter")?.value || "",
     electionId: document.getElementById("promiseElectionFilter")?.value || "",
     category: document.getElementById("promiseCategoryFilter")?.value || "",
+    sort: document.getElementById("promiseSortSelect")?.value || "recent",
   };
 }
 
@@ -350,17 +361,48 @@ function hasActivePromiseFilters() {
   return Boolean(v.keyword || v.candidateId || v.electionId || v.category);
 }
 
-function pickRandomPromiseCards(limit = 10) {
-  const rows = cachedPromiseCards.slice();
-  for (let i = rows.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [rows[i], rows[j]] = [rows[j], rows[i]];
-  }
-  return rows.slice(0, limit);
+function promiseCandidateName(row) {
+  return String(candidateMap.get(String(row.candidate_id))?.name || "");
+}
+
+function comparePromiseOrder(a, b) {
+  const byPledge = Number(a.pledge_sort_order || 999999) - Number(b.pledge_sort_order || 999999);
+  if (!Number.isNaN(byPledge) && byPledge !== 0) return byPledge;
+  const byPromise = Number(a.promise_sort_order || 999999) - Number(b.promise_sort_order || 999999);
+  if (!Number.isNaN(byPromise) && byPromise !== 0) return byPromise;
+  return String(a.promise_title || "").localeCompare(String(b.promise_title || ""), "ko");
+}
+
+function sortPromiseCards(rows, sortMode = "recent") {
+  return rows.slice().sort((a, b) => {
+    const dateA = String(a.election_date || "");
+    const dateB = String(b.election_date || "");
+    if (sortMode === "oldest") {
+      const byDate = dateA.localeCompare(dateB);
+      if (byDate !== 0) return byDate;
+    } else if (sortMode === "candidate") {
+      const byCandidate = promiseCandidateName(a).localeCompare(promiseCandidateName(b), "ko");
+      if (byCandidate !== 0) return byCandidate;
+      const byDate = dateB.localeCompare(dateA);
+      if (byDate !== 0) return byDate;
+    } else if (sortMode === "title") {
+      const byTitle = String(a.promise_title || "").localeCompare(String(b.promise_title || ""), "ko");
+      if (byTitle !== 0) return byTitle;
+      const byDate = dateB.localeCompare(dateA);
+      if (byDate !== 0) return byDate;
+    } else {
+      // Default: most recent election first.
+      const byDate = dateB.localeCompare(dateA);
+      if (byDate !== 0) return byDate;
+      const byCandidate = promiseCandidateName(a).localeCompare(promiseCandidateName(b), "ko");
+      if (byCandidate !== 0) return byCandidate;
+    }
+    return comparePromiseOrder(a, b);
+  });
 }
 
 function filterPromiseCards() {
-  const { keyword, candidateId, electionId, category } = getPromiseFilterValues();
+  const { keyword, candidateId, electionId, category, sort } = getPromiseFilterValues();
   const filtered = cachedPromiseCards.filter((row) => {
     const candidateName = candidateMap.get(String(row.candidate_id))?.name || "";
     const categoryInfo = splitCategory(row.category);
@@ -371,20 +413,13 @@ function filterPromiseCards() {
     return keywordMatched && candidateMatched && electionMatched && categoryMatched;
   });
 
-  return filtered.sort((a, b) => {
-    const byDate = String(b.election_date || "").localeCompare(String(a.election_date || ""));
-    if (byDate !== 0) return byDate;
-    const byCandidate = String(candidateMap.get(String(a.candidate_id))?.name || "").localeCompare(
-      String(candidateMap.get(String(b.candidate_id))?.name || ""),
-      "ko"
-    );
-    if (byCandidate !== 0) return byCandidate;
-    const byPledge = Number(a.pledge_sort_order || 999999) - Number(b.pledge_sort_order || 999999);
-    if (!Number.isNaN(byPledge) && byPledge !== 0) return byPledge;
-    const byPromise = Number(a.promise_sort_order || 999999) - Number(b.promise_sort_order || 999999);
-    if (!Number.isNaN(byPromise) && byPromise !== 0) return byPromise;
-    return String(a.promise_title || "").localeCompare(String(b.promise_title || ""), "ko");
-  });
+  return sortPromiseCards(filtered, sort);
+}
+
+function updatePromiseResultCount(matchedCount, shownCount) {
+  const el = document.getElementById("promiseResultCount");
+  if (!el) return;
+  el.textContent = `전체 ${cachedPromiseCards.length}개 · 조건에 맞는 공약 ${matchedCount}개 중 ${shownCount}개 표시`;
 }
 
 function populateCandidateFilter() {
@@ -529,14 +564,14 @@ function bindPromisePage() {
   const candidate = document.getElementById("promiseCandidateFilter");
   const election = document.getElementById("promiseElectionFilter");
   const category = document.getElementById("promiseCategoryFilter");
+  const sort = document.getElementById("promiseSortSelect");
+  const resetBtn = document.getElementById("promiseFilterResetBtn");
   const listEl = document.getElementById("promiseList");
 
   const renderFiltered = () => {
-    if (!hasActivePromiseFilters()) {
-      renderPromises(pickRandomPromiseCards(10));
-      return;
-    }
-    const rows = filterPromiseCards().slice(0, 10);
+    const matched = filterPromiseCards();
+    const rows = matched.slice(0, 10);
+    updatePromiseResultCount(matched.length, rows.length);
     renderPromises(rows);
   };
 
@@ -544,6 +579,16 @@ function bindPromisePage() {
   candidate?.addEventListener("change", renderFiltered);
   election?.addEventListener("change", renderFiltered);
   category?.addEventListener("change", renderFiltered);
+  sort?.addEventListener("change", renderFiltered);
+  resetBtn?.addEventListener("click", () => {
+    if (input) input.value = "";
+    if (candidate) candidate.value = "";
+    if (election) election.value = "";
+    if (category) category.value = "";
+    if (sort) sort.value = "recent";
+    renderFiltered();
+    setBrowseMessage("검색 조건을 초기화했습니다. 최근 선거 공약부터 표시합니다.", "info");
+  });
 
   listEl?.addEventListener("click", async (event) => {
     const reportButton = event.target.closest("button[data-action='report-pledge']");
@@ -600,7 +645,7 @@ function bindPromisePage() {
       populateElectionFilter();
       populateCategoryFilter();
       renderFiltered();
-      setBrowseMessage("검색 조건이 없으면 무작위 10개 항목이 표시됩니다.", "info");
+      setBrowseMessage("최근 선거 공약부터 표시됩니다. 검색과 필터로 좁혀 보세요.", "info");
     } catch (error) {
       if (!cachedPromiseCards.length) {
         renderPromises([]);

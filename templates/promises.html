@@ -4,7 +4,7 @@
 
 {% block head %}
 <link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r3') }}">
 {% endblock %}
 
 {% block main %}
@@ -39,8 +39,22 @@
                 <option value="">전체 카테고리</option>
             </select>
         </div>
+        <div class="filter-field">
+            <label for="promiseSortSelect">정렬</label>
+            <select id="promiseSortSelect">
+                <option value="recent" selected>최신 선거순</option>
+                <option value="oldest">오래된 선거순</option>
+                <option value="candidate">후보 이름순</option>
+                <option value="title">공약 제목순</option>
+            </select>
+        </div>
+        <div class="filter-field promise-reset-field">
+            <label aria-hidden="true">&nbsp;</label>
+            <button id="promiseFilterResetBtn" type="button" class="promise-reset-button">필터 초기화</button>
+        </div>
     </div>
-    <p class="promise-explore-hint">검색 조건이 없으면 무작위 10개 항목이 표시됩니다. 카드 전체를 누르면 해당 후보 상세 페이지로 이동합니다.</p>
+    <p id="promiseResultCount" class="promise-result-count" aria-live="polite"></p>
+    <p class="promise-explore-hint">기본으로 최근 선거 공약부터 10개가 표시됩니다. 카드 전체를 누르면 해당 후보 상세 페이지로 이동합니다.</p>
 
     <div id="promiseList" class="promise-list">
         <p class="browse-loading-label" role="status">공약 목록을 불러오는 중입니다...</p>
@@ -50,5 +64,5 @@
     </div>
 </section>
 
-<script src="{{ url_for('static', filename='js/browse.js', v='20261221r1') }}"></script>
+<script src="{{ url_for('static', filename='js/browse.js', v='20261221r3') }}"></script>
 {% endblock %}

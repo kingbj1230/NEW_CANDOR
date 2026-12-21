@@ -112,7 +112,7 @@
 
 .promise-controls-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 1.4fr) repeat(3, minmax(140px, 1fr));
+  grid-template-columns: minmax(240px, 1.4fr) repeat(4, minmax(130px, 1fr)) auto;
   align-items: end;
 }
 
@@ -133,6 +133,22 @@
   color: #5d6f8f;
   font-size: 0.82rem;
   font-weight: 700;
+}
+
+.promise-result-count {
+  margin: -4px 0 6px;
+  color: #26466f;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.promise-result-count:empty {
+  display: none;
+}
+
+.promise-reset-button {
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .politician-grid {

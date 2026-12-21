@@ -99,9 +99,9 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
         self.assertIn("css/main.css', v='20261221r2'", self.layout)
         self.assertIn("css/index.css', v='20261221r1'", self.index_tpl)
         for tpl in (self.politicians_tpl, self.promises_tpl, self.detail_tpl):
-            self.assertIn("css/browse.css', v='20261221r1'", tpl)
-        self.assertIn("js/browse.js', v='20261221r1'", self.politicians_tpl)
-        self.assertIn("js/browse.js', v='20261221r1'", self.promises_tpl)
+            self.assertIn("css/browse.css', v='20261221r3'", tpl)
+        self.assertIn("js/browse.js', v='20261221r3'", self.politicians_tpl)
+        self.assertIn("js/browse.js', v='20261221r3'", self.promises_tpl)
         self.assertIn("js/politicianDetail.js', v='20261221r1'", self.detail_tpl)
 
 
