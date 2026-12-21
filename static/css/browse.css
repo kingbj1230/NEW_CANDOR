@@ -2041,3 +2041,260 @@
   color: #be123c;
   background: #fff1f2;
 }
+
+/* ============================================================
+   Redesign phase C: promise explore.
+   Table-like ruled list on the phase A tokens. Scoped to
+   .promise-page so the politician list/detail keep their styles
+   until their own phase.
+   ============================================================ */
+.promise-page {
+  font-family: var(--candora-font-sans, "Noto Sans KR", "SUIT", sans-serif);
+  color: var(--candora-ink, #1c1917);
+}
+
+.promise-page .promise-hero {
+  background: transparent;
+  border: none;
+  border-top: 3px solid var(--candora-rule-strong, #1c1917);
+  border-bottom: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 0;
+  padding: 20px 2px 18px;
+  margin-bottom: 18px;
+  color: var(--candora-ink, #1c1917);
+}
+
+.promise-hero-eyebrow {
+  margin: 0 0 6px;
+  color: var(--candora-accent, #8c2f1b);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.promise-page .promise-hero h1 {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
+
+.promise-page .promise-hero p {
+  color: var(--candora-ink-soft, #3f3a35);
+  line-height: 1.55;
+  max-width: 46rem;
+}
+
+.promise-page .browse-message {
+  border-radius: var(--candora-radius, 2px);
+}
+
+.promise-page .promise-controls-grid {
+  grid-template-columns: minmax(220px, 1.6fr) repeat(4, minmax(128px, 1fr));
+  border-top: 1px solid var(--candora-rule, #ddd3c2);
+  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
+  padding: 14px 0;
+  margin-bottom: 12px;
+}
+
+.promise-page .promise-controls-grid .filter-field label {
+  color: var(--candora-muted, #6f675c);
+  letter-spacing: 0.04em;
+}
+
+.promise-page .browse-controls input,
+.promise-page .browse-controls select,
+.promise-page .browse-controls button {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  color: var(--candora-ink, #1c1917);
+  min-height: 44px;
+}
+
+.promise-page .browse-controls input:focus-visible,
+.promise-page .browse-controls select:focus-visible,
+.promise-page .browse-controls button:focus-visible {
+  outline: 2px solid var(--candora-accent, #8c2f1b);
+  outline-offset: 1px;
+}
+
+.promise-page .promise-reset-button {
+  background: var(--candora-ink, #1c1917);
+  border-color: var(--candora-ink, #1c1917);
+  color: var(--candora-paper, #faf7f1);
+}
+
+.promise-page .promise-result-count {
+  color: var(--candora-ink, #1c1917);
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: 1rem;
+}
+
+.promise-page .promise-explore-hint {
+  color: var(--candora-muted, #6f675c);
+  font-weight: 500;
+}
+
+.promise-page .promise-status-note {
+  border-left: 3px solid var(--candora-accent, #8c2f1b);
+  padding-left: 10px;
+}
+
+.promise-table-head {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) 128px;
+  gap: 16px;
+  padding: 8px 4px;
+  border-top: 3px double var(--candora-rule-strong, #1c1917);
+  border-bottom: 1px solid var(--candora-rule-strong, #1c1917);
+  color: var(--candora-muted, #6f675c);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.promise-table-head-score {
+  text-align: right;
+}
+
+.promise-page .promise-list {
+  gap: 0;
+}
+
+.promise-page .promise-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) 128px;
+  gap: 16px;
+  align-items: start;
+  border: none;
+  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 16px 4px;
+}
+
+.promise-page .promise-row.clickable {
+  transition: background 0.15s ease;
+}
+
+.promise-page .promise-row.clickable:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--candora-paper-raised, #fffdf8);
+}
+
+.promise-page .promise-row.clickable:focus-visible {
+  outline: 2px solid var(--candora-accent, #8c2f1b);
+  outline-offset: -2px;
+}
+
+.promise-page .promise-name {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: 1.08rem;
+  line-height: 1.4;
+  color: var(--candora-ink, #1c1917);
+  word-break: keep-all;
+}
+
+.promise-page .promise-summary {
+  color: var(--candora-ink-soft, #3f3a35);
+  margin-top: 6px;
+}
+
+.promise-row-candidate {
+  margin: 0 0 4px;
+  font-weight: 800;
+  color: var(--candora-ink, #1c1917);
+}
+
+.promise-page .promise-row .bio {
+  color: var(--candora-muted, #6f675c);
+  font-weight: 500;
+}
+
+.promise-page .promise-meta .category {
+  background: transparent;
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  color: var(--candora-ink-soft, #3f3a35);
+}
+
+.promise-page .promise-meta .category-sub {
+  background: transparent;
+  border: 1px dashed var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  color: var(--candora-muted, #6f675c);
+}
+
+.promise-page .promise-progress-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  justify-items: end;
+  margin: 0;
+}
+
+.promise-page .promise-progress-value {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: 1.05rem;
+  color: var(--candora-ink, #1c1917);
+  min-width: 0;
+}
+
+.promise-page .promise-progress-track {
+  width: 100%;
+  height: 5px;
+  border: none;
+  border-radius: 0;
+  background: var(--candora-rule, #ddd3c2);
+}
+
+.promise-page .promise-progress-track span {
+  border-radius: 0;
+  background: var(--candora-accent, #8c2f1b);
+}
+
+.promise-page .browse-skeleton-card {
+  border: none;
+  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.promise-page .empty {
+  color: var(--candora-muted, #6f675c);
+  padding: 28px 4px;
+  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
+}
+
+@media (max-width: 980px) {
+  .promise-page .promise-controls-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .promise-page .promise-controls-grid .filter-field.wide {
+    grid-column: 1 / -1;
+  }
+
+  .promise-table-head {
+    display: none;
+  }
+
+  .promise-page .promise-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "main score"
+      "who who"
+      "meta meta";
+    gap: 8px 14px;
+  }
+
+  .promise-row-main { grid-area: main; }
+  .promise-row-who { grid-area: who; }
+  .promise-page .promise-row .promise-meta { grid-area: meta; }
+  .promise-page .promise-row .promise-progress-row { grid-area: score; min-width: 84px; }
+}
