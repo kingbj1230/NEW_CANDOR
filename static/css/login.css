@@ -184,7 +184,9 @@
   align-items: center;
   gap: 10px;
   margin: 6px 0;
-  padding: 6px 0;
+  padding: 12px 0;
+  min-height: 44px;
+  box-sizing: border-box;
   font-size: 14px;
   color: var(--candora-ink-soft, #3f3a35);
   user-select: none;
@@ -475,4 +477,13 @@
   .login-form .container.right-panel-active .sign-up-container {
     animation: none;
   }
+}
+
+/* Security/UX: keep the password-reset link a comfortable touch target. */
+.login-form a[data-forgot-password] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 4px;
+  box-sizing: border-box;
 }

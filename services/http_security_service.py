@@ -174,6 +174,8 @@ def build_csp_header(
             "https://pagead2.googlesyndication.com"
         ),
         "form-action 'self'",
+        "manifest-src 'self'",
+        "worker-src 'self' blob:",
     ]
     if is_production:
         directives.append("upgrade-insecure-requests")
