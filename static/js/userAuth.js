@@ -12,7 +12,9 @@ const FORGOT_PASSWORD_SENDING_LABEL = "메일을 보내는 중입니다.";
 const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
 const AUTH_PUBLIC_UNKNOWN_ERROR_MESSAGE = "알 수 없는 오류가 발생했습니다! 계속 문제가 발생할 경우 관리자에게 문의해주세요!";
 const AUTH_PUBLIC_INVALID_LOGIN_MESSAGE = "gmail 또는 password가 틀렸습니다.";
-const AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE = "gmail 확인이 필요합니다.";
+const AUTH_PUBLIC_EMAIL_CONFIRM_MESSAGE = "이메일 확인이 필요합니다. 가입 확인 메일의 확인 링크를 눌러 주세요. 메일이 보이지 않으면 스팸함도 확인해 주세요.";
+const AUTH_SIGNUP_CONFIRM_EMAIL_SENT_MESSAGE = "가입 확인 메일을 보냈습니다. 메일함(스팸함 포함)에서 확인 링크를 눌러 가입을 완료해 주세요.";
+const AUTH_SIGNUP_EMAIL_NOT_AUTHORIZED_MESSAGE = "이 이메일로는 가입 확인 메일을 보낼 수 없습니다. 관리자에게 문의해 주세요.";
 const AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE = "이미 가입된 이메일입니다. 로그인하시거나 비밀번호를 재설정해 주세요.";
 const AUTH_SIGNUP_EMAIL_SEND_FAILED_MESSAGE = "가입 확인 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요. 계속 실패하면 관리자에게 문의해 주세요.";
 const AUTH_SIGNUP_EMAIL_RATE_LIMIT_MESSAGE = "이메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.";
@@ -91,7 +93,7 @@ function isInvalidLoginError(error) {
 
 function toPublicAuthErrorMessage(error, context = "default") {
   if (isEmailConfirmationError(error)) {
-    return AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE;
+    return AUTH_PUBLIC_EMAIL_CONFIRM_MESSAGE;
   }
   if (context === "signin" && isInvalidLoginError(error)) {
     return AUTH_PUBLIC_INVALID_LOGIN_MESSAGE;
@@ -129,6 +131,12 @@ function toPublicSignUpErrorMessage(error) {
   const status = getAuthErrorStatus(error);
 
   if (
+    code === "email_address_not_authorized"
+    || containsAny(text, ["email address not authorized", "email_address_not_authorized"])
+  ) {
+    return AUTH_SIGNUP_EMAIL_NOT_AUTHORIZED_MESSAGE;
+  }
+  if (
     code === "email_provider_disabled"
     || containsAny(text, ["error sending confirmation email", "error sending magic link email", "failed to send email", "smtp"])
   ) {
@@ -142,6 +150,7 @@ function toPublicSignUpErrorMessage(error) {
   }
   if (
     code === "user_already_exists"
+    || code === "email_exists"
     || containsAny(text, ["user already registered", "already been registered", "already registered", "already exists"])
   ) {
     return AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE;
@@ -390,8 +399,30 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
     return { data, error };
   }
 
-  if (data?.user && !data?.session) {
-    alert(AUTH_PUBLIC_GMAIL_CONFIRM_MESSAGE);
+  if (data?.session?.access_token) {
+    // Email confirmation is off for this project, so Supabase already returned
+    // a session. Complete the sign-up by syncing the Flask session and login.
+    try {
+      await syncFlaskLogin(data.session.access_token, data.user || null);
+    } catch (syncError) {
+      alert(toPublicAuthErrorMessage(syncError, "signin"));
+      return { data, error: syncError };
+    }
+    alert("회원가입이 완료되었습니다. 환영합니다!");
+    window.location.href = OAUTH_POST_LOGIN_REDIRECT_PATH;
+    return { data, error: null };
+  }
+
+  if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    // With email confirmation on, Supabase answers an address that is already
+    // registered with an obfuscated user that has no identities and sends no
+    // email. Tell the user instead of waiting for mail that will never arrive.
+    alert(AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE);
+    return { data, error: null };
+  }
+
+  if (data?.user) {
+    alert(AUTH_SIGNUP_CONFIRM_EMAIL_SENT_MESSAGE);
   } else {
     alert("회원가입이 완료되었습니다.");
   }
@@ -704,12 +735,18 @@ function bindLogoutLink() {
 }
 
 // /login#signup 로 진입하면 회원가입 패널을 기본으로 보여주는 함수
+// (같은 페이지에서 #signup 해시만 바뀌는 경우에도 동작하도록 hashchange에서도 부른다)
 function openSignUpPanelFromHash() {
   if (window.location.pathname !== "/login") return;
-  if (window.location.hash !== "#signup") return;
 
   const container = document.getElementById("container");
-  if (container) container.classList.add("right-panel-active");
+  if (!container) return;
+
+  if (window.location.hash === "#signup") {
+    container.classList.add("right-panel-active");
+  } else if (!window.location.hash) {
+    container.classList.remove("right-panel-active");
+  }
 }
 
 function isTrackableApiRequest(input) {
@@ -845,6 +882,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   bindLogoutLink();
   bindLockedNavNotice();
   openSignUpPanelFromHash();
+  window.addEventListener("hashchange", openSignUpPanelFromHash);
   try {
     const inRecoveryFlow = isPasswordRecoveryFlow();
     const hasSession = await syncInitialAuthState();
