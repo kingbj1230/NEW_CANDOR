@@ -1356,7 +1356,7 @@ function renderPledgeCard(pledge) {
   const sortLabel = sortOrder > 0 ? `#${sortOrder}` : "#-";
   const nodeCount = countTreeNodes(pledge?.goals || []);
   const nodeCountLabel = detailLoaded
-    ? (nodeCount > 0 ? `노드 ${nodeCount}개` : "노드 없음")
+    ? (nodeCount > 0 ? `세부 항목 ${nodeCount}개` : "세부 항목 없음")
     : "상세 로딩 전";
   const isOpen = isTargetPledge(pledge) ? " open" : "";
   return `

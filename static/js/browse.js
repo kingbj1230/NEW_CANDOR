@@ -373,7 +373,7 @@ function renderPromises(items) {
 
   listEl.innerHTML = items
     .map((row) => {
-      const candidateName = candidateMap.get(String(row.candidate_id))?.name || "후보자 정보 없음";
+      const candidateName = candidateMap.get(String(row.candidate_id))?.name || "정치인 정보 없음";
       const electionLine = `${row.election_type || "선거"} · ${formatPresidentialElectionTitle(row.election_title)} · ${toDateLabel(row.election_date)}`;
       const partyLine = `${row.party || "-"} · ${row.result || "-"} · 기호 ${row.candidate_number ?? "-"}`;
       const categoryInfo = splitCategory(row.category);
@@ -602,7 +602,7 @@ function populateCandidateFilter() {
     ).values()
   ).sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
 
-  select.innerHTML = '<option value="">전체 후보</option>' + rows.map((row) => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.name)}</option>`).join("");
+  select.innerHTML = '<option value="">전체 정치인</option>' + rows.map((row) => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.name)}</option>`).join("");
   if (current && rows.some((row) => String(row.id) === String(current))) select.value = current;
 }
 
