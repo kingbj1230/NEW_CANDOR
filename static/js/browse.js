@@ -3,6 +3,12 @@ let cachedPromiseCards = [];
 let candidateMap = new Map();
 const PROMISE_CACHE_KEY = "promise_cards_cache_v20260325";
 const PROMISE_CACHE_TTL_MS = 90 * 1000;
+const POLITICIAN_CACHE_KEY = "politician_list_cache_v20261221";
+const POLITICIAN_CACHE_TTL_MS = 90 * 1000;
+// A slightly stale list is still useful for first paint while the network
+// refresh runs; older than this we fall back to the skeleton + network path.
+const POLITICIAN_CACHE_STALE_MS = 10 * 60 * 1000;
+let politicianFetchPromise = null;
 const PROMISE_LIST_STATE_KEY = "promise_list_state_v1";
 
 function debounce(fn, wait = 120) {
@@ -42,6 +48,41 @@ function writePromiseCardsCache(payload) {
   } catch (_err) {
     // Ignore cache write failures (quota/private mode).
   }
+}
+
+function readPoliticiansCache() {
+  try {
+    const raw = sessionStorage.getItem(POLITICIAN_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const savedAt = Number(parsed?.savedAt || 0);
+    const age = Date.now() - savedAt;
+    if (!savedAt || age < 0 || age > POLITICIAN_CACHE_STALE_MS) return null;
+    if (!Array.isArray(parsed?.politicians)) return null;
+    return {
+      politicians: parsed.politicians,
+      savedAt,
+      isFresh: age <= POLITICIAN_CACHE_TTL_MS,
+    };
+  } catch (_err) {
+    return null;
+  }
+}
+
+function writePoliticiansCache(politicians) {
+  try {
+    sessionStorage.setItem(POLITICIAN_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      politicians: Array.isArray(politicians) ? politicians : [],
+    }));
+  } catch (_err) {
+    // Ignore cache write failures (quota/private mode).
+  }
+}
+
+function applyPoliticians(rows) {
+  cachedPoliticians = Array.isArray(rows) ? rows : [];
+  candidateMap = new Map(cachedPoliticians.map((row) => [String(row.id), row]));
 }
 
 // 뒤로 가기로 목록에 돌아왔을 때 검색·필터·정렬·스크롤을 복원하기 위한 상태 저장.
@@ -606,9 +647,18 @@ function populateCategoryFilter() {
 }
 
 async function fetchPoliticians() {
-  const payload = await apiGet("/api/politicians");
-  cachedPoliticians = payload.politicians || [];
-  candidateMap = new Map(cachedPoliticians.map((row) => [String(row.id), row]));
+  if (politicianFetchPromise) return politicianFetchPromise;
+  politicianFetchPromise = (async () => {
+    const payload = await apiGet("/api/politicians");
+    applyPoliticians(payload.politicians || []);
+    writePoliticiansCache(cachedPoliticians);
+    return cachedPoliticians;
+  })();
+  try {
+    return await politicianFetchPromise;
+  } finally {
+    politicianFetchPromise = null;
+  }
 }
 
 async function fetchPromiseCards(forceRefresh = false) {
@@ -683,8 +733,17 @@ function bindPoliticianPage() {
     window.location.href = `/politicians/${encodeURIComponent(candidateId)}`;
   });
 
-  const refresh = async () => {
-    if (!cachedPoliticians.length) {
+  const refresh = async (forceNetwork = false) => {
+    // Stale-while-revalidate: paint the session cache immediately, then
+    // replace it with the network result. The politicians API can take
+    // seconds, so revisits should not sit on a skeleton.
+    const cached = forceNetwork ? null : readPoliticiansCache();
+    if (cached) {
+      applyPoliticians(cached.politicians);
+      populatePoliticianElectionFilter();
+      populatePoliticianPartyFilter();
+      renderFiltered();
+    } else if (!cachedPoliticians.length) {
       renderBrowseSkeleton("politicianList", "정치인 목록을 불러오는 중입니다...");
     }
     try {
@@ -694,14 +753,20 @@ function bindPoliticianPage() {
       renderFiltered();
       setBrowseMessage("정치인 목록을 불러왔습니다.", "success");
     } catch (error) {
-      if (!cachedPoliticians.length) {
-        renderPoliticians([]);
+      if (cached) {
+        // Keep the cached list on screen; a failed background refresh
+        // should not blank a usable page.
+        setBrowseMessage("저장된 정치인 목록을 표시 중입니다. 최신 정보를 불러오지 못했습니다.", "info");
+      } else {
+        if (!cachedPoliticians.length) {
+          renderPoliticians([]);
+        }
+        setBrowseMessage(error.message || "정치인 조회 실패", "error");
       }
-      setBrowseMessage(error.message || "정치인 조회 실패", "error");
     }
   };
 
-  refreshBtn?.addEventListener("click", refresh);
+  refreshBtn?.addEventListener("click", () => refresh(true));
   refresh();
 }
 
