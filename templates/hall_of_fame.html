@@ -5,12 +5,21 @@
 {% block main %}
 <section class="card shadow-sm border-0">
   <div class="card-body p-4 p-md-5">
-    <p class="text-primary fw-bold mb-2">커뮤니티 기여자 랭킹</p>
+    <p class="text-primary fw-bold mb-2">커뮤니티 기여자 랭킹 · 준비 중</p>
     <h1 class="h3 fw-bold mb-3">명예의 전당</h1>
-    <p class="lead mb-3">현재 집계중</p>
-    <p class="text-muted mb-0">
-      후보자·선거·공약 정보 등록 기여도를 바탕으로 순위를 표시할 예정입니다.
+    <p class="lead mb-3">기여자 순위는 아직 집계 중입니다.</p>
+    <p class="text-muted">
+      후보자·선거·공약 정보 등록과 이행 평가, 출처 연결 기여도를 바탕으로 순위를 표시할 예정입니다.
+      기여 데이터가 충분히 쌓이고 집계 기준이 확정되면 이 페이지에서 공개합니다.
     </p>
+    <p class="text-muted mb-4">
+      그때까지는 이행현황에서 후보별 평균 점수와 평가 진행 상황을 먼저 확인해 보세요.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/progress" class="btn btn-primary">이행현황 보기</a>
+      <a href="/politicians" class="btn btn-outline-primary">정치인 찾기</a>
+      <a href="/promises" class="btn btn-outline-secondary">공약 살펴보기</a>
+    </div>
   </div>
 </section>
 {% endblock %}

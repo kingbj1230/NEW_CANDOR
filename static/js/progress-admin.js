@@ -1,10 +1,12 @@
-﻿const messageEl = document.getElementById("progressOverviewMessage");
+const messageEl = document.getElementById("progressOverviewMessage");
 const loadingEl = document.getElementById("progressOverviewLoading");
 const loadingTextEl = document.getElementById("progressOverviewLoadingText");
 
 const electionTypeSelect = document.getElementById("overviewElectionType");
 const keywordInput = document.getElementById("overviewKeyword");
 const refreshBtn = document.getElementById("overviewRefreshBtn");
+const sortSelect = document.getElementById("overviewSort");
+const summaryEl = document.getElementById("overviewSummary");
 
 const listEl = document.getElementById("overviewList");
 const countLabelEl = document.getElementById("overviewCountLabel");
@@ -120,7 +122,7 @@ function renderList(filteredRows) {
         : '<div class="overview-avatar-empty">이미지</div>';
       const candidateId = normalizeCandidateId(row?.candidate_id);
       const detailHref = candidateId ? `/politicians/${encodeURIComponent(candidateId)}` : "#";
-      const detailLabel = candidateId ? "상세에서 평가 입력" : "상세 링크 없음";
+      const detailLabel = candidateId ? "상세 보기" : "상세 링크 없음";
 
       return `
         <article class="overview-item">
@@ -134,7 +136,7 @@ function renderList(filteredRows) {
             <div class="overview-bar" title="평균 이행률 ${escapeHtml(formatRate(avg))}">
               <span style="width:${percent}%;"></span>
             </div>
-            <div class="score">${hasAvg ? `${escapeHtml(formatRate(avg))}` : "미평가"}</div>
+            <div class="score">${hasAvg ? `${escapeHtml(formatRate(avg))}/5점` : "미평가"}</div>
             <a class="overview-link" href="${detailHref}" ${candidateId ? "" : 'aria-disabled="true" tabindex="-1"'}>${detailLabel}</a>
           </div>
         </article>
@@ -167,6 +169,28 @@ function applyFilters() {
     });
   }
 
+  const sortMode = String(sortSelect?.value || "recent");
+  if (sortMode === "evaluated") {
+    filtered.sort((a, b) => (Number(b?.evaluated_count) || 0) - (Number(a?.evaluated_count) || 0));
+  } else if (sortMode === "score") {
+    filtered.sort((a, b) => {
+      const av = Number(a?.avg_progress), bv = Number(b?.avg_progress);
+      if (!Number.isFinite(av) && !Number.isFinite(bv)) return 0;
+      if (!Number.isFinite(av)) return 1;
+      if (!Number.isFinite(bv)) return -1;
+      return bv - av;
+    });
+  }
+
+  if (summaryEl) {
+    const evaluatedRows = filtered.filter((row) => Number.isFinite(Number(row?.avg_progress)) && row?.avg_progress !== null);
+    const totalEvaluated = filtered.reduce((sum, row) => sum + (Number(row?.evaluated_count) || 0), 0);
+    const totalTargets = filtered.reduce((sum, row) => sum + (Number(row?.target_count) || 0), 0);
+    summaryEl.textContent = evaluatedRows.length
+      ? `평가가 있는 후보·선거 ${evaluatedRows.length}건 · 평가 항목 ${totalEvaluated}/${totalTargets}개`
+      : "아직 평가가 등록된 후보·선거가 없습니다.";
+  }
+
   renderList(filtered);
 }
 
@@ -193,6 +217,7 @@ function bindEvents() {
   electionTypeSelect?.addEventListener("change", applyFilters);
   keywordInput?.addEventListener("input", applyFilters);
   refreshBtn?.addEventListener("click", loadOverview);
+  sortSelect?.addEventListener("change", applyFilters);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
