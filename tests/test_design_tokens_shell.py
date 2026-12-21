@@ -14,8 +14,7 @@ class DesignTokensShellTests(unittest.TestCase):
     """Redesign phase A: design tokens + header/footer shell.
 
     Tokens live in design-tokens.css and are loaded before page
-    styles; the shell keeps the existing menu structure (hall of
-    fame 준비 중, locked 등록 chip) and stays office-neutral so
+    styles; the shell keeps the existing menu structure (hall of fame, locked 등록 chip) and stays office-neutral so
     국회의원 entries can slot in later without a shell change.
     """
 
@@ -52,7 +51,7 @@ class DesignTokensShellTests(unittest.TestCase):
     def test_shell_uses_tokens_and_keeps_menu_structure(self):
         self.assertIn("var(--candora-paper)", self.main_css)
         self.assertIn("var(--candora-font-serif)", self.main_css)
-        self.assertIn("명예의 전당 (준비 중)", self.layout)
+        self.assertIn("명예의 전당", self.layout)
         self.assertIn("app-nav-lock-chip", self.layout)
         self.assertIn("로그인 필요", self.layout)
         for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"'):
