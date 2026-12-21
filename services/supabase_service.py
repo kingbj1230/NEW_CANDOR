@@ -1,6 +1,50 @@
+import http.client
 import json
+import threading
 from urllib import error as urlerror
 from urllib import parse, request as urlrequest
+
+
+# urllib opens a new TCP/TLS connection per request. Reusing one connection
+# per host/thread keeps keep-alive between the several Supabase calls a single
+# API request makes (and between warm serverless invocations).
+_connection_local = threading.local()
+_SUPABASE_TIMEOUT_SECONDS = 10
+
+
+def _thread_connections():
+    connections = getattr(_connection_local, "connections", None)
+    if connections is None:
+        connections = {}
+        _connection_local.connections = connections
+    return connections
+
+
+def _get_connection(scheme, host, port, timeout):
+    connections = _thread_connections()
+    key = (scheme, host, port)
+    connection = connections.get(key)
+    if connection is None:
+        if scheme == "https":
+            connection = http.client.HTTPSConnection(host, port=port, timeout=timeout)
+        elif scheme == "http":
+            connection = http.client.HTTPConnection(host, port=port, timeout=timeout)
+        else:
+            raise RuntimeError(f"Supabase request failed (network): unsupported scheme {scheme}")
+        connections[key] = connection
+    return connection
+
+
+def _drop_connection(scheme, host, port):
+    connections = getattr(_connection_local, "connections", None)
+    if not connections:
+        return
+    connection = connections.pop((scheme, host, port), None)
+    if connection is not None:
+        try:
+            connection.close()
+        except Exception:
+            pass
 
 
 def build_supabase_headers(service_role_key, extra_headers=None):
@@ -34,21 +78,40 @@ def supabase_request(
     url = f"{str(rest_base or '').rstrip('/')}/{table}{query}"
     body = None if payload is None else json.dumps(payload).encode("utf-8")
 
-    req = urlrequest.Request(
-        url=url,
-        data=body,
-        headers=build_supabase_headers(service_role_key, extra_headers),
-        method=method,
-    )
-    try:
-        with urlrequest.urlopen(req, timeout=10) as resp:
-            raw = resp.read().decode("utf-8")
+    method_upper = str(method or "").upper()
+    headers = build_supabase_headers(service_role_key, extra_headers)
+    headers.setdefault("Connection", "keep-alive")
+
+    parsed = parse.urlparse(url)
+    scheme = str(parsed.scheme or "https").lower()
+    host = parsed.hostname or ""
+    port = parsed.port or (443 if scheme == "https" else 80)
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+
+    # A pooled connection may have been closed by the server while idle; GET/HEAD
+    # are safe to retry once on a fresh connection. Writes are not retried.
+    max_attempts = 2 if method_upper in {"GET", "HEAD"} else 1
+    last_error = None
+    for attempt in range(max_attempts):
+        connection = _get_connection(scheme, host, port, _SUPABASE_TIMEOUT_SECONDS)
+        try:
+            connection.request(method_upper, path, body=body, headers=headers)
+            response = connection.getresponse()
+            status = response.status
+            raw = response.read().decode("utf-8")
+            if status >= 400:
+                raise RuntimeError(f"Supabase request failed ({status}): {raw}")
             return json.loads(raw) if raw else None
-    except urlerror.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Supabase request failed ({exc.code}): {detail}") from exc
-    except urlerror.URLError as exc:
-        raise RuntimeError(f"Supabase request failed (network): {exc}") from exc
+        except RuntimeError:
+            raise
+        except (http.client.HTTPException, OSError) as exc:
+            last_error = exc
+            _drop_connection(scheme, host, port)
+            if attempt + 1 >= max_attempts:
+                raise RuntimeError(f"Supabase request failed (network): {exc}") from exc
+    raise RuntimeError(f"Supabase request failed (network): {last_error}") from last_error
 
 
 def supabase_insert_returning(table, payload, *, supabase_request_fn):

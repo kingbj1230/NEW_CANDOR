@@ -86,6 +86,9 @@ def apply_cache_policy(
     static_default_max_age_seconds,
     public_page_cache_max_age_seconds,
     public_page_cache_s_maxage_seconds,
+    public_api_cache_paths=(),
+    public_api_cache_s_maxage_seconds=0,
+    public_api_cache_swr_seconds=0,
 ):
     if str(method or "").upper() not in {"GET", "HEAD"} or int(status_code or 200) >= 400:
         set_no_store_cache_headers(response)
@@ -103,6 +106,29 @@ def apply_cache_policy(
         response.headers.pop("Pragma", None)
         response.headers.pop("Expires", None)
         append_vary(response, "Accept-Encoding")
+        return response
+
+    # Only anonymous public GETs of the selected public data APIs may be cached
+    # by shared caches (Vercel CDN). Admin/authenticated responses and every
+    # other /api/ endpoint keep the existing no-store policy.
+    normalized_path = str(path or "")
+    is_public_api_path = normalized_path in set(public_api_cache_paths or [])
+    if (
+        is_public_api_path
+        and not bool(has_user_session)
+        and int(public_api_cache_s_maxage_seconds or 0) > 0
+    ):
+        cache_parts = [
+            "public",
+            "max-age=0",
+            f"s-maxage={int(public_api_cache_s_maxage_seconds)}",
+        ]
+        if int(public_api_cache_swr_seconds or 0) > 0:
+            cache_parts.append(f"stale-while-revalidate={int(public_api_cache_swr_seconds)}")
+        response.headers["Cache-Control"] = ", ".join(cache_parts)
+        response.headers.pop("Pragma", None)
+        response.headers.pop("Expires", None)
+        append_vary(response, "Cookie")
         return response
 
     if is_sensitive_cache_path(path, sensitive_prefixes) or bool(has_user_session):

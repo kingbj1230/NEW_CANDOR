@@ -148,6 +148,16 @@ OPEN_REPORT_STATUS_CHOICES = {"접수", "검토중"}
 RESOLVED_REPORT_STATUS_MARKERS = {"resolved", "done", "closed", "처리완료", "완료", "해결", "종결"}
 REJECTED_REPORT_STATUS_MARKERS = {"rejected", "반려"}
 API_CACHE_TTL_SECONDS = max(0, _env_int("API_CACHE_TTL_SECONDS", 30))
+PUBLIC_API_CACHE_TTL_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_TTL_SECONDS", 60))
+PUBLIC_API_CACHE_S_MAXAGE_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_S_MAXAGE_SECONDS", 60))
+PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS = max(
+    0, _env_int("PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 300)
+)
+PUBLIC_API_CACHE_PATHS = (
+    "/api/politicians",
+    "/api/promises",
+    "/api/progress-overview",
+)
 _api_cache = {}
 AUTH_LOGIN_RATE_LIMIT_PER_MINUTE = max(1, _env_int("AUTH_LOGIN_RATE_LIMIT_PER_MINUTE", 30))
 REPORT_RATE_LIMIT_PER_MINUTE = max(1, _env_int("REPORT_RATE_LIMIT_PER_MINUTE", 20))
@@ -249,10 +259,16 @@ def _cache_get(key):
     return _cache_clone(value)
 
 
-def _cache_set(key, value):
+def _cache_set(key, value, ttl_seconds=None):
     if API_CACHE_TTL_SECONDS <= 0:
         return
-    expires_at = datetime.now(timezone.utc).timestamp() + API_CACHE_TTL_SECONDS
+    try:
+        ttl = API_CACHE_TTL_SECONDS if ttl_seconds is None else max(0, int(ttl_seconds))
+    except (TypeError, ValueError):
+        ttl = API_CACHE_TTL_SECONDS
+    if ttl <= 0:
+        return
+    expires_at = datetime.now(timezone.utc).timestamp() + ttl
     _api_cache[key] = (expires_at, _cache_clone(value))
 
 
@@ -339,6 +355,9 @@ def _apply_cache_policy(response):
         static_default_max_age_seconds=STATIC_DEFAULT_CACHE_MAX_AGE_SECONDS,
         public_page_cache_max_age_seconds=PUBLIC_PAGE_CACHE_MAX_AGE_SECONDS,
         public_page_cache_s_maxage_seconds=PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS,
+        public_api_cache_paths=PUBLIC_API_CACHE_PATHS,
+        public_api_cache_s_maxage_seconds=PUBLIC_API_CACHE_S_MAXAGE_SECONDS,
+        public_api_cache_swr_seconds=PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS,
     )
 
 
@@ -727,6 +746,13 @@ def _upsert_term_for_candidate_election(*, candidate_id, election_id, position, 
     )
 
 
+def _is_elected_flag(value):
+    if isinstance(value, bool):
+        return value
+    normalized = str(value or "").strip().lower()
+    return normalized in {"1", "true", "t", "yes", "y"}
+
+
 def _enrich_candidates_with_latest(rows):
     if not rows:
         return rows
@@ -743,6 +769,8 @@ def _enrich_candidates_with_latest(rows):
             "limit": "5000",
         },
         select_candidates=[
+            "id,candidate_id,election_id,party,result,is_elect,created_at",
+            "id,candidate_id,election_id,party,result,is_elect",
             "id,candidate_id,election_id,party,result,created_at",
             "id,candidate_id,election_id,party,result",
             "id,candidate_id,election_id,party,created_at",
@@ -801,6 +829,14 @@ def _enrich_candidates_with_latest(rows):
         if key and key not in latest_term_by_candidate:
             latest_term_by_candidate[key] = row
 
+    ever_elected_ids = set()
+    for row in candidate_elections:
+        candidate_key = str(row.get("candidate_id") or "")
+        if not candidate_key:
+            continue
+        if _is_elected_result(row.get("result")) or _is_elected_flag(row.get("is_elect")):
+            ever_elected_ids.add(candidate_key)
+
     for row in rows:
         cid = str(row.get("id"))
         latest_link = latest_link_by_candidate.get(cid) or {}
@@ -810,6 +846,7 @@ def _enrich_candidates_with_latest(rows):
 
         row["party"] = latest_link.get("party")
         row["result"] = latest_link.get("result")
+        row["ever_elected"] = cid in ever_elected_ids
         row["position"] = latest_term.get("position")
         row["term_start"] = latest_term.get("term_start")
         row["term_end"] = latest_term.get("term_end")
