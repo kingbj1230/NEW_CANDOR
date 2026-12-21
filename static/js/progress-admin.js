@@ -13,7 +13,15 @@ const countLabelEl = document.getElementById("overviewCountLabel");
 
 let loadingCount = 0;
 let overviewRows = [];
+let overviewFetchPromise = null;
 const OVERVIEW_FETCH_LIMIT = 200;
+const OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221";
+const OVERVIEW_CACHE_TTL_MS = 90 * 1000;
+// A slightly stale overview is still useful for first paint while the
+// network refresh runs; older than this we fall back to skeleton + network.
+// /api/progress-overview can take 17-21s on a server cache miss, so a
+// revisit should never sit on a blank list when we already have rows.
+const OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000;
 
 function setMessage(text, type = "info") {
   if (!messageEl) return;
@@ -31,6 +39,48 @@ function setLoading(isLoading, text = "처리 중입니다...") {
   }
   loadingCount = Math.max(0, loadingCount - 1);
   if (loadingCount === 0) loadingEl.hidden = true;
+}
+
+function readOverviewCache() {
+  try {
+    const raw = sessionStorage.getItem(OVERVIEW_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const savedAt = Number(parsed?.savedAt || 0);
+    const age = Date.now() - savedAt;
+    if (!savedAt || age < 0 || age > OVERVIEW_CACHE_STALE_MS) return null;
+    if (!Array.isArray(parsed?.rows)) return null;
+    return {
+      rows: parsed.rows,
+      savedAt,
+      isFresh: age <= OVERVIEW_CACHE_TTL_MS,
+    };
+  } catch (_err) {
+    return null;
+  }
+}
+
+function writeOverviewCache(rows) {
+  try {
+    sessionStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      rows: Array.isArray(rows) ? rows : [],
+    }));
+  } catch (_err) {
+    // Ignore cache write failures (quota/private mode).
+  }
+}
+
+function renderOverviewSkeleton() {
+  if (!listEl) return;
+  if (countLabelEl) countLabelEl.textContent = "불러오는 중";
+  const card = `
+    <article class="overview-skeleton-card" aria-hidden="true">
+      <div class="overview-skeleton-line short"></div>
+      <div class="overview-skeleton-line long"></div>
+      <div class="overview-skeleton-line mid"></div>
+    </article>`;
+  listEl.innerHTML = card.repeat(4);
 }
 
 async function apiGet(url) {
@@ -204,11 +254,46 @@ function applyFilters() {
   renderList(filtered);
 }
 
-async function loadOverview() {
-  setLoading(true, "이행현황을 불러오는 중입니다...");
-  try {
+function fetchOverview() {
+  if (overviewFetchPromise) return overviewFetchPromise;
+  overviewFetchPromise = (async () => {
     const payload = await apiGet(`/api/progress-overview?limit=${OVERVIEW_FETCH_LIMIT}&offset=0`);
-    overviewRows = payload.rows || [];
+    return payload;
+  })().finally(() => {
+    overviewFetchPromise = null;
+  });
+  return overviewFetchPromise;
+}
+
+async function loadOverview(forceNetwork = false) {
+  // Stale-while-revalidate, same pattern as the politician list: paint the
+  // session cache immediately, then replace it with the network result.
+  // A fresh cache (e.g. just warmed by nav-intent prefetch) skips the
+  // network entirely; manual refresh always bypasses the cache.
+  const cached = forceNetwork ? null : readOverviewCache();
+  if (cached) {
+    overviewRows = cached.rows;
+    renderElectionTypeOptions();
+    applyFilters();
+    if (cached.isFresh) {
+      setMessage("이행현황을 불러왔습니다.", "success");
+      return;
+    }
+    setMessage("저장된 이행현황을 표시 중입니다. 최신 정보를 확인하고 있습니다.", "info");
+  } else if (!overviewRows.length) {
+    renderOverviewSkeleton();
+    setMessage("이행현황을 불러오는 중입니다...", "info");
+  }
+
+  try {
+    const payload = await fetchOverview();
+    if (payload.warning && cached) {
+      // Partial data should not replace a usable cached list.
+      setMessage("이행현황 일부를 불러오지 못해 저장된 목록을 표시 중입니다.", "info");
+      return;
+    }
+    overviewRows = Array.isArray(payload.rows) ? payload.rows : [];
+    if (!payload.warning) writeOverviewCache(overviewRows);
     renderElectionTypeOptions();
     applyFilters();
     if (payload.warning) {
@@ -217,22 +302,32 @@ async function loadOverview() {
       setMessage("이행현황을 불러왔습니다.", "success");
     }
   } catch (error) {
-    setMessage(error.message || "이행현황 조회 실패", "error");
-  } finally {
-    setLoading(false);
+    if (cached || overviewRows.length) {
+      // Keep the cached list on screen; a failed background refresh
+      // should not blank a usable page.
+      setMessage("저장된 이행현황을 표시 중입니다. 최신 정보를 불러오지 못했습니다.", "info");
+    } else {
+      if (listEl) {
+        listEl.innerHTML = '<article class="overview-item empty">이행현황을 불러오지 못했습니다.</article>';
+      }
+      if (countLabelEl) countLabelEl.textContent = "0건";
+      setMessage(error.message || "이행현황 조회 실패", "error");
+    }
   }
 }
 
 function bindEvents() {
   electionTypeSelect?.addEventListener("change", applyFilters);
   keywordInput?.addEventListener("input", applyFilters);
-  refreshBtn?.addEventListener("click", loadOverview);
+  refreshBtn?.addEventListener("click", () => loadOverview(true));
   sortSelect?.addEventListener("change", applyFilters);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  if (window.location.pathname !== "/progress") return;
+// This script is included at the end of the progress page body, so the
+// elements above already exist. Start immediately instead of waiting for
+// DOMContentLoaded: on a server cache miss the API can take 17-21s, and
+// every head start counts.
+if (window.location.pathname === "/progress") {
   bindEvents();
-  setMessage("이행현황을 준비하는 중입니다...", "info");
   loadOverview();
-});
+}
