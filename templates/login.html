@@ -1,9 +1,9 @@
 ﻿{% extends "layout.html" %}
 
-{% block title %}Login{% endblock %}
+{% block title %}로그인{% endblock %}
 
 {% block head %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css', v='20261221r1') }}">
 {% endblock %}
 
 {% block page_scripts %}
@@ -23,7 +23,7 @@
                 </div>
                 <span>또는 이메일로 간편하게 가입하세요</span>
                 <input type="text" id="signupName" name="name" placeholder="이름" autocomplete="name">
-                <input type="email" id="signupEmail" name="email" placeholder="이메일" autocomplete="email" required>
+                <input type="email" inputmode="email" id="signupEmail" name="email" placeholder="이메일" autocomplete="email" required>
                 <div class="password-field">
                     <input type="password" id="signupPassword" name="new-password" placeholder="비밀번호" autocomplete="new-password" required>
                     <button type="button" class="password-toggle-btn" data-toggle-password="signupPassword" aria-label="비밀번호 보기" aria-pressed="false">보기</button>
@@ -43,7 +43,7 @@
                     <button type="button" class="google-auth-btn" data-google-auth="signin">Google로 로그인</button>
                 </div>
                 <span>또는 가입한 계정으로 로그인하세요</span>
-                <input type="email" id="loginEmail" name="username" placeholder="이메일" autocomplete="username" required>
+                <input type="email" inputmode="email" id="loginEmail" name="username" placeholder="이메일" autocomplete="username" required>
                 <div class="password-field">
                     <input type="password" id="loginPassword" name="password" placeholder="비밀번호" autocomplete="current-password" required>
                     <button type="button" class="password-toggle-btn" data-toggle-password="loginPassword" aria-label="비밀번호 보기" aria-pressed="false">보기</button>
