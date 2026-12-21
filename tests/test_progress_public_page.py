@@ -63,7 +63,7 @@ class ProgressPublicPageTests(unittest.TestCase):
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed js needs a fresh ?v= value.
         self.assertIn("css/progress.css', v='20261221r6'", self.tpl)
-        self.assertIn("js/progress-admin.js', v='20261221r7'", self.tpl)
+        self.assertIn("js/progress-admin.js', v='20261221r8'", self.tpl)
 
 
 if __name__ == "__main__":

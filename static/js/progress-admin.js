@@ -247,8 +247,8 @@ function applyFilters() {
     const totalEvaluated = filtered.reduce((sum, row) => sum + (Number(row?.evaluated_count) || 0), 0);
     const totalTargets = filtered.reduce((sum, row) => sum + (Number(row?.target_count) || 0), 0);
     summaryEl.textContent = evaluatedRows.length
-      ? `평가가 있는 후보·선거 ${evaluatedRows.length}건 · 평가 항목 ${totalEvaluated}/${totalTargets}개`
-      : "아직 평가가 등록된 후보·선거가 없습니다.";
+      ? `평가가 있는 정치인·선거 ${evaluatedRows.length}건 · 평가 항목 ${totalEvaluated}/${totalTargets}개`
+      : "아직 평가가 등록된 정치인·선거가 없습니다.";
   }
 
   renderList(filtered);
