@@ -48,10 +48,22 @@ class ProgressPublicPageTests(unittest.TestCase):
         self.assertIn('href="/progress"', self.hall)
         self.assertIn("명예의 전당 (준비 중)", self.layout)
 
+    def test_unevaluated_rows_show_label_not_zero_score(self):
+        # avg_progress is null for unevaluated rows and Number(null) is 0,
+        # so deriving "has average" from the average alone rendered
+        # unevaluated cards as "0/5점". The evaluated count decides.
+        self.assertIn("function hasEvaluation(row)", self.js)
+        self.assertIn("evaluatedCount <= 0", self.js)
+        self.assertIn("const hasAvg = hasEvaluation(row);", self.js)
+        self.assertNotIn("const hasAvg = Number.isFinite(avg);", self.js)
+        # A genuine zero score (evaluated items exist, average 0) must
+        # still render as 0/5점, so the score branch stays average-based.
+        self.assertIn('hasAvg ? `${escapeHtml(formatRate(avg))}/5점` : "미평가"', self.js)
+
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed js needs a fresh ?v= value.
         self.assertIn("css/progress.css', v='20261221r5'", self.tpl)
-        self.assertIn("js/progress-admin.js', v='20261221r5'", self.tpl)
+        self.assertIn("js/progress-admin.js', v='20261221r6'", self.tpl)
 
 
 if __name__ == "__main__":

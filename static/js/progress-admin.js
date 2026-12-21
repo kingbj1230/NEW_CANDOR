@@ -84,6 +84,16 @@ function toPercent(rate) {
   return Math.max(0, Math.min(100, (n / 5) * 100));
 }
 
+function hasEvaluation(row) {
+  // avg_progress is null when nothing was evaluated, and Number(null)
+  // is 0, so the average alone cannot tell "unevaluated" apart from a
+  // genuine zero score. The evaluated item count can.
+  const evaluatedCount = Number(row?.evaluated_count);
+  if (!Number.isFinite(evaluatedCount) || evaluatedCount <= 0) return false;
+  const avg = row?.avg_progress;
+  return avg !== null && avg !== undefined && avg !== "" && Number.isFinite(Number(avg));
+}
+
 function renderElectionTypeOptions() {
   if (!electionTypeSelect) return;
   const current = electionTypeSelect.value;
@@ -114,9 +124,9 @@ function renderList(filteredRows) {
 
   listEl.innerHTML = filteredRows
     .map((row) => {
-      const avg = Number(row?.avg_progress);
-      const percent = toPercent(avg);
-      const hasAvg = Number.isFinite(avg);
+      const hasAvg = hasEvaluation(row);
+      const avg = hasAvg ? Number(row?.avg_progress) : null;
+      const percent = hasAvg ? toPercent(avg) : 0;
       const imageMarkup = row?.candidate_image
         ? `<img src="${escapeHtml(row.candidate_image)}" alt="${escapeHtml(row?.candidate_name || "정치인")}">`
         : '<div class="overview-avatar-empty">이미지</div>';
@@ -133,7 +143,7 @@ function renderList(filteredRows) {
             <p>${escapeHtml(row?.party || "-")} · ${escapeHtml(row?.result || "-")} · 평가 ${escapeHtml(String(row?.evaluated_count || 0))}/${escapeHtml(String(row?.target_count || 0))}</p>
           </div>
           <div class="overview-side">
-            <div class="overview-bar" title="평균 이행률 ${escapeHtml(formatRate(avg))}">
+            <div class="overview-bar" title="${hasAvg ? `평균 이행률 ${escapeHtml(formatRate(avg))}/5점` : "미평가"}">
               <span style="width:${percent}%;"></span>
             </div>
             <div class="score">${hasAvg ? `${escapeHtml(formatRate(avg))}/5점` : "미평가"}</div>
@@ -174,16 +184,16 @@ function applyFilters() {
     filtered.sort((a, b) => (Number(b?.evaluated_count) || 0) - (Number(a?.evaluated_count) || 0));
   } else if (sortMode === "score") {
     filtered.sort((a, b) => {
-      const av = Number(a?.avg_progress), bv = Number(b?.avg_progress);
-      if (!Number.isFinite(av) && !Number.isFinite(bv)) return 0;
-      if (!Number.isFinite(av)) return 1;
-      if (!Number.isFinite(bv)) return -1;
-      return bv - av;
+      const aHas = hasEvaluation(a), bHas = hasEvaluation(b);
+      if (!aHas && !bHas) return 0;
+      if (!aHas) return 1;
+      if (!bHas) return -1;
+      return Number(b.avg_progress) - Number(a.avg_progress);
     });
   }
 
   if (summaryEl) {
-    const evaluatedRows = filtered.filter((row) => Number.isFinite(Number(row?.avg_progress)) && row?.avg_progress !== null);
+    const evaluatedRows = filtered.filter((row) => hasEvaluation(row));
     const totalEvaluated = filtered.reduce((sum, row) => sum + (Number(row?.evaluated_count) || 0), 0);
     const totalTargets = filtered.reduce((sum, row) => sum + (Number(row?.target_count) || 0), 0);
     summaryEl.textContent = evaluatedRows.length
