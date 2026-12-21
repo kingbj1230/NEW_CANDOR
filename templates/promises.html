@@ -11,7 +11,7 @@
     <div class="browse-hero promise-hero">
         <p class="promise-hero-eyebrow">공약 탐색</p>
         <h1>주제와 상태로 공약을 좁혀 보세요</h1>
-        <p>직책 · 선거 · 정당 · 주제 순으로 좁히고, 이행 점수 구간으로 걸러 볼 수 있습니다. 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.</p>
+        <p>기본으로 당선된 정치인의 공약만 표시합니다. 선거를 선택하면 해당 선거 후보 전체의 공약을 볼 수 있습니다. 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.</p>
     </div>
 
     <div id="browseMessage" class="browse-message" aria-live="polite"></div>
@@ -20,6 +20,13 @@
         <div class="filter-field wide">
             <label for="promiseSearchInput">검색</label>
             <input id="promiseSearchInput" type="search" placeholder="정치인 이름, 공약 제목 검색">
+        </div>
+        <div class="filter-field">
+            <label for="promiseScopeFilter">표시 범위</label>
+            <select id="promiseScopeFilter">
+                <option value="winners" selected>당선자만</option>
+                <option value="all">전체 보기</option>
+            </select>
         </div>
         <div class="filter-field" id="promiseOfficeField" hidden>
             <label for="promiseOfficeFilter">직책</label>
@@ -86,7 +93,7 @@
         </div>
     </div>
     <p id="promiseResultCount" class="promise-result-count" aria-live="polite"></p>
-    <p class="promise-explore-hint">기본으로 최근 선거 공약부터 10개가 표시되고, 더보기로 10개씩 더 볼 수 있습니다. 행을 누르면 해당 공약이 펼쳐진 정치인 상세 페이지로 이동합니다.</p>
+    <p class="promise-explore-hint">기본으로 당선자 공약이 최근 선거순으로 10개씩 표시되고, 더보기로 더 볼 수 있습니다. 낙선한 후보의 공약은 선거를 선택하거나 &lsquo;전체 보기&rsquo;로 확인할 수 있습니다. 행을 누르면 해당 공약이 펼쳐진 정치인 상세 페이지로 이동합니다.</p>
     <p class="promise-explore-hint">주제는 분야 분류를 묶은 것이라 한 공약이 여러 주제에 함께 셀 수 있어, 주제별 건수 합계는 전체 공약 수보다 클 수 있습니다. 정치인·선거 필터에는 등록된 공약이 있는 대상만 표시되므로 홈의 전체 정치인·선거 수와 다를 수 있습니다.</p>
     <p class="promise-explore-hint promise-status-note">목록 데이터에서는 아직 미평가와 0점이 구분되지 않아, 0점은 &lsquo;2점 미만&rsquo; 구간에 포함됩니다. 미평가 여부는 공약 상세에서 확인할 수 있습니다.</p>
 
@@ -107,5 +114,5 @@
     </div>
 </section>
 
-<script src="{{ url_for('static', filename='js/browse.js', v='20261221r9') }}"></script>
+<script src="{{ url_for('static', filename='js/browse.js', v='20261221r10') }}"></script>
 {% endblock %}

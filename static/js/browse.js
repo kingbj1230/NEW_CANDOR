@@ -9,6 +9,82 @@ const POLITICIAN_CACHE_TTL_MS = 90 * 1000;
 // refresh runs; older than this we fall back to the skeleton + network path.
 const POLITICIAN_CACHE_STALE_MS = 10 * 60 * 1000;
 let politicianFetchPromise = null;
+// Candidate-election rows from /api/progress-overview. The politicians
+// API itself carries no result/election_type, so this is what lets an
+// election selection show every candidate who ran in that election
+// (not only those whose most recent election it was), and confirms
+// who has ever won. Shared cache key with the progress/home pages.
+const OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221";
+const OVERVIEW_CACHE_TTL_MS = 90 * 1000;
+const OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000;
+let cachedOverviewRows = [];
+let overviewFetchPromise = null;
+
+// Winners first: the default exposure is people who were elected and
+// whose pledges can actually be tracked for fulfillment. Losing
+// candidates stay reachable through an election selection or the
+// explicit 전체 보기 scope, never fully hidden. The same rule is
+// office-agnostic (대통령/국회의원 alike) because it keys off the
+// election result, not the office.
+function isWinnerResultValue(value) {
+  if (value === true) return true;
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["1", "true", "t", "yes", "y", "win", "winner", "elected"].includes(normalized)) return true;
+  return normalized.includes("당선");
+}
+
+function politicianIsWinner(row) {
+  const id = String(row?.id || "");
+  if (cachedOverviewRows.length && id) {
+    return cachedOverviewRows.some(
+      (entry) => String(entry?.candidate_id || "") === id && isWinnerResultValue(entry?.result)
+    );
+  }
+  // Before the overview rows arrive, an office/term on the politician
+  // record itself is the winner signal (e.g. position 대통령).
+  return Boolean(String(row?.position || "").trim() || row?.term_start);
+}
+
+function readOverviewCache() {
+  try {
+    const raw = sessionStorage.getItem(OVERVIEW_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const savedAt = Number(parsed?.savedAt || 0);
+    const age = Date.now() - savedAt;
+    if (!savedAt || age < 0 || age > OVERVIEW_CACHE_STALE_MS) return null;
+    if (!Array.isArray(parsed?.rows)) return null;
+    return { rows: parsed.rows, isFresh: age <= OVERVIEW_CACHE_TTL_MS };
+  } catch (_err) {
+    return null;
+  }
+}
+
+function writeOverviewCache(rows) {
+  try {
+    sessionStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify({
+      savedAt: Date.now(),
+      rows: Array.isArray(rows) ? rows : [],
+    }));
+  } catch (_err) {
+    // Ignore cache write failures (quota/private mode).
+  }
+}
+
+async function fetchOverviewRows() {
+  if (overviewFetchPromise) return overviewFetchPromise;
+  overviewFetchPromise = (async () => {
+    const payload = await apiGet("/api/progress-overview?limit=200&offset=0");
+    cachedOverviewRows = Array.isArray(payload?.rows) ? payload.rows : [];
+    writeOverviewCache(cachedOverviewRows);
+    return cachedOverviewRows;
+  })();
+  try {
+    return await overviewFetchPromise;
+  } finally {
+    overviewFetchPromise = null;
+  }
+}
 const PROMISE_LIST_STATE_KEY = "promise_list_state_v1";
 const PROMISE_PAGE_SIZE = 10;
 let promiseVisibleCount = PROMISE_PAGE_SIZE;
@@ -154,6 +230,7 @@ function savePromiseListState() {
       category: document.getElementById("promiseCategoryFilter")?.value || "",
       status: document.getElementById("promiseStatusFilter")?.value || "",
       sort: document.getElementById("promiseSortSelect")?.value || "recent",
+      scope: document.getElementById("promiseScopeFilter")?.value || "winners",
       visibleCount: promiseVisibleCount,
       scrollY: window.scrollY || 0,
       savedAt: Date.now(),
@@ -192,6 +269,7 @@ function restorePromiseListState() {
     setValue("promiseCategoryFilter", savedTopic);
     setValue("promiseStatusFilter", state.status || "");
     setValue("promiseSortSelect", state.sort || "recent");
+    setValue("promiseScopeFilter", state.scope || "winners");
     const savedVisible = Number(state.visibleCount);
     promiseVisibleCount = Number.isFinite(savedVisible) && savedVisible > PROMISE_PAGE_SIZE
       ? Math.ceil(savedVisible / PROMISE_PAGE_SIZE) * PROMISE_PAGE_SIZE
@@ -526,6 +604,7 @@ function getPoliticianFilterValues() {
     election: document.getElementById("politicianElectionFilter")?.value || "",
     party: document.getElementById("politicianPartyFilter")?.value || "",
     sort: document.getElementById("politicianSortSelect")?.value || "name",
+    scope: document.getElementById("politicianScopeFilter")?.value || "winners",
   };
 }
 
@@ -546,16 +625,30 @@ function sortPoliticians(rows, sortMode = "name") {
 }
 
 function filterPoliticians() {
-  const { keyword, election, party, sort } = getPoliticianFilterValues();
+  const { keyword, election, party, sort, scope } = getPoliticianFilterValues();
+  // Selecting an election shows everyone who ran in it, winners and
+  // losers alike. The overview rows carry every candidate-election
+  // link; until they load, fall back to the latest-election label.
+  const electionCandidateIds = election && cachedOverviewRows.length
+    ? new Set(
+        cachedOverviewRows
+          .filter((row) => String(row?.election_title || "").trim() === election)
+          .map((row) => String(row?.candidate_id || ""))
+      )
+    : null;
   const filtered = cachedPoliticians.filter((c) => {
     const keywordMatched = !keyword || [c.name, c.party, getPublicPositionLabel(c)]
       .some((v) => String(v || "").toLowerCase().includes(keyword));
-    // party / election_title come from each politician's most recent
-    // election link (see apply_candidate_latest_fields), so these filters
-    // are "latest election" filters, not current-party filters.
-    const electionMatched = !election || politicianElectionLabel(c) === election;
+    // party comes from each politician's most recent election link
+    // (see apply_candidate_latest_fields), so it is a "latest
+    // election" filter, not a current-party filter.
+    const electionMatched = !election
+      || (electionCandidateIds ? electionCandidateIds.has(String(c.id || "")) : politicianElectionLabel(c) === election);
     const partyMatched = !party || String(c.party || "").trim() === party;
-    return keywordMatched && electionMatched && partyMatched;
+    // Default scope is winners only; an election selection or the
+    // 전체 보기 scope lifts that restriction.
+    const scopeMatched = Boolean(election) || scope === "all" || politicianIsWinner(c);
+    return keywordMatched && electionMatched && partyMatched && scopeMatched;
   });
   return sortPoliticians(filtered, sort);
 }
@@ -570,17 +663,22 @@ function populatePoliticianElectionFilter() {
   const select = document.getElementById("politicianElectionFilter");
   if (!select) return;
   const current = select.value;
-  const rows = Array.from(
-    new Map(
-      cachedPoliticians
-        .map((row) => {
-          const label = politicianElectionLabel(row);
-          if (!label || label === "선거 정보 없음") return null;
-          return [label, { label, year: politicianElectionYear(row) }];
-        })
-        .filter(Boolean)
-    ).values()
-  ).sort((a, b) => b.year - a.year || a.label.localeCompare(b.label, "ko"));
+  const byLabel = new Map();
+  cachedPoliticians.forEach((row) => {
+    const label = politicianElectionLabel(row);
+    if (!label || label === "선거 정보 없음") return;
+    byLabel.set(label, { label, year: politicianElectionYear(row) });
+  });
+  // Elections whose candidates all ran again later would be missing
+  // from the latest-election labels; the overview rows list them all.
+  cachedOverviewRows.forEach((row) => {
+    const label = String(row?.election_title || "").trim();
+    if (!label || byLabel.has(label)) return;
+    const year = Number(String(row?.election_date || "").slice(0, 4));
+    byLabel.set(label, { label, year: Number.isFinite(year) ? year : 0 });
+  });
+  const rows = Array.from(byLabel.values())
+    .sort((a, b) => b.year - a.year || a.label.localeCompare(b.label, "ko"));
   select.innerHTML = '<option value="">전체 선거</option>' + rows.map((row) => `<option value="${escapeHtml(row.label)}">${escapeHtml(row.label)}</option>`).join("");
   if (current && rows.some((row) => row.label === current)) select.value = current;
 }
@@ -606,6 +704,7 @@ function getPromiseFilterValues() {
     category: document.getElementById("promiseCategoryFilter")?.value || "",
     status: document.getElementById("promiseStatusFilter")?.value || "",
     sort: document.getElementById("promiseSortSelect")?.value || "recent",
+    scope: document.getElementById("promiseScopeFilter")?.value || "winners",
   };
 }
 
@@ -662,7 +761,7 @@ function sortPromiseCards(rows, sortMode = "recent") {
 }
 
 function filterPromiseCards() {
-  const { keyword, candidateId, office, electionId, party, category, status, sort } = getPromiseFilterValues();
+  const { keyword, candidateId, office, electionId, party, category, status, sort, scope } = getPromiseFilterValues();
   const filtered = cachedPromiseCards.filter((row) => {
     const candidateName = candidateMap.get(String(row.candidate_id))?.name || "";
     const keywordMatched = !keyword || [row.promise_title, candidateName].some((v) => String(v || "").toLowerCase().includes(keyword));
@@ -672,7 +771,12 @@ function filterPromiseCards() {
     const partyMatched = !party || String(row.party || "").trim() === party;
     const categoryMatched = !category || promiseMatchesTopic(row, category);
     const statusMatched = promiseMatchesStatus(row, status);
-    return keywordMatched && candidateMatched && officeMatched && electionMatched && partyMatched && categoryMatched && statusMatched;
+    // Default scope is winners' pledges only. Selecting an election
+    // (everyone who ran in it) or a specific politician, or choosing
+    // 전체 보기, lifts that restriction.
+    const scopeMatched = scope === "all" || Boolean(electionId) || Boolean(candidateId)
+      || isWinnerResultValue(row.result);
+    return keywordMatched && candidateMatched && officeMatched && electionMatched && partyMatched && categoryMatched && statusMatched && scopeMatched;
   });
 
   return sortPromiseCards(filtered, sort);
@@ -760,11 +864,17 @@ function populateCategoryFilter() {
   const current = select.value;
 
   // Only topic groups that actually match pledges are offered, with the
-  // same counts the home topic entry shows.
+  // same counts the home topic entry shows. Counts follow the current
+  // scope (winners by default, everyone once an election/politician is
+  // picked or 전체 보기 is chosen) so the dropdown never disagrees
+  // with the filtered result.
+  const { candidateId, electionId, scope } = getPromiseFilterValues();
+  const inScope = (row) => scope === "all" || Boolean(electionId) || Boolean(candidateId)
+    || isWinnerResultValue(row.result);
   const groups = PROMISE_TOPIC_GROUPS
     .map((group) => ({
       label: group.label,
-      count: cachedPromiseCards.filter((row) => promiseMatchesTopic(row, group.label)).length,
+      count: cachedPromiseCards.filter((row) => inScope(row) && promiseMatchesTopic(row, group.label)).length,
     }))
     .filter((group) => group.count > 0);
 
@@ -809,6 +919,7 @@ function bindPoliticianPage() {
   const election = document.getElementById("politicianElectionFilter");
   const party = document.getElementById("politicianPartyFilter");
   const sort = document.getElementById("politicianSortSelect");
+  const scope = document.getElementById("politicianScopeFilter");
   const resetBtn = document.getElementById("politicianFilterResetBtn");
   const refreshBtn = document.getElementById("refreshPoliticiansBtn");
   const listEl = document.getElementById("politicianList");
@@ -827,11 +938,13 @@ function bindPoliticianPage() {
   election?.addEventListener("change", onFilterChange);
   party?.addEventListener("change", onFilterChange);
   sort?.addEventListener("change", onFilterChange);
+  scope?.addEventListener("change", onFilterChange);
   resetBtn?.addEventListener("click", () => {
     if (input) input.value = "";
     if (election) election.value = "";
     if (party) party.value = "";
     if (sort) sort.value = "name";
+    if (scope) scope.value = "winners";
     renderFiltered();
     setBrowseMessage("검색 조건을 초기화했습니다.", "info");
   });
@@ -862,6 +975,26 @@ function bindPoliticianPage() {
     }
     window.location.href = `/politicians/${encodeURIComponent(candidateId)}`;
   });
+
+  // Overview rows power the election -> all-candidates view and the
+  // winner check. Paint from cache when present and refresh in the
+  // background; the list itself never waits on this slower API.
+  const loadOverview = async () => {
+    const cachedOverview = readOverviewCache();
+    if (cachedOverview) {
+      cachedOverviewRows = cachedOverview.rows;
+      populatePoliticianElectionFilter();
+      renderFiltered();
+      if (cachedOverview.isFresh) return;
+    }
+    try {
+      await fetchOverviewRows();
+      populatePoliticianElectionFilter();
+      renderFiltered();
+    } catch (_err) {
+      // Election view falls back to latest-election labels.
+    }
+  };
 
   const refresh = async (forceNetwork = false) => {
     // Stale-while-revalidate: paint the session cache immediately, then
@@ -898,6 +1031,7 @@ function bindPoliticianPage() {
 
   refreshBtn?.addEventListener("click", () => refresh(true));
   refresh();
+  loadOverview();
 }
 
 function bindPromisePage() {
@@ -909,6 +1043,7 @@ function bindPromisePage() {
   const category = document.getElementById("promiseCategoryFilter");
   const status = document.getElementById("promiseStatusFilter");
   const sort = document.getElementById("promiseSortSelect");
+  const scope = document.getElementById("promiseScopeFilter");
   const resetBtn = document.getElementById("promiseFilterResetBtn");
   const moreBtn = document.getElementById("promiseMoreBtn");
   const listEl = document.getElementById("promiseList");
@@ -933,6 +1068,8 @@ function bindPromisePage() {
   // (e.g. the "필터를 초기화했습니다" message) and restarts paging.
   const onFilterChange = () => {
     clearBrowseMessage();
+    // Topic counts follow the scope, so rebuild them before rendering.
+    populateCategoryFilter();
     renderFiltered(true);
   };
   input?.addEventListener("input", debounce(onFilterChange, 120));
@@ -943,6 +1080,7 @@ function bindPromisePage() {
   category?.addEventListener("change", onFilterChange);
   status?.addEventListener("change", onFilterChange);
   sort?.addEventListener("change", onFilterChange);
+  scope?.addEventListener("change", onFilterChange);
   moreBtn?.addEventListener("click", () => {
     promiseVisibleCount += PROMISE_PAGE_SIZE;
     renderFiltered();
@@ -956,8 +1094,10 @@ function bindPromisePage() {
     if (category) category.value = "";
     if (status) status.value = "";
     if (sort) sort.value = "recent";
+    if (scope) scope.value = "winners";
+    populateCategoryFilter();
     renderFiltered(true);
-    setBrowseMessage("검색 조건을 초기화했습니다. 최근 선거 공약부터 표시합니다.", "info");
+    setBrowseMessage("검색 조건을 초기화했습니다. 당선자 공약부터 표시합니다.", "info");
   });
 
   listEl?.addEventListener("click", async (event) => {
@@ -1036,6 +1176,7 @@ function bindPromisePage() {
         if (party) party.value = "";
         if (status) status.value = "";
         if (sort) sort.value = "recent";
+        if (scope) scope.value = "winners";
         category.value = topicParam;
         promiseVisibleCount = PROMISE_PAGE_SIZE;
       }
@@ -1043,7 +1184,7 @@ function bindPromisePage() {
       if (restoredState && navType === "back_forward" && Number(restoredState.scrollY) > 0) {
         window.requestAnimationFrame(() => window.scrollTo(0, Number(restoredState.scrollY)));
       }
-      setBrowseMessage("최근 선거 공약부터 표시됩니다. 검색과 필터로 좁혀 보세요.", "info");
+      setBrowseMessage("기본으로 당선된 정치인의 공약만 표시합니다. 선거를 선택하면 해당 선거 후보 전체의 공약을 볼 수 있습니다.", "info");
     } catch (error) {
       if (!cachedPromiseCards.length) {
         renderPromises([]);
