@@ -355,6 +355,8 @@ class PublicApiCacheTests(unittest.TestCase):
         self.assertIn("public", resp.headers.get("Cache-Control", ""))
         self.assertIn("s-maxage=60", resp.headers.get("Cache-Control", ""))
         self.assertIn("stale-while-revalidate=300", resp.headers.get("Cache-Control", ""))
+        # Vercel CDN will not store a response that varies on Cookie.
+        self.assertNotIn("Cookie", resp.headers.get("Vary", ""))
 
         call_count_after_first = len(calls)
         with patch.object(app_module, "_supabase_request", side_effect=fake):
