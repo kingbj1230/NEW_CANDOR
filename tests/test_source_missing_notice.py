@@ -42,7 +42,7 @@ class SourceMissingNoticeTests(unittest.TestCase):
         self.assertIn('target="_blank" rel="noopener noreferrer"', self.js)
 
     def test_pledge_sources_empty_state_is_visible(self):
-        self.assertIn("출처 보기 (없음)", self.js)
+        self.assertIn("출처·평가 근거 (없음)", self.js)
         self.assertIn("pledge-sources-empty is-missing", self.js)
         self.assertIn(".pledge-sources-empty.is-missing", self.css)
 
@@ -51,11 +51,11 @@ class SourceMissingNoticeTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed css/js need a fresh ?v= value.
-        self.assertIn("css/browse.css', v='20261221r5'", self.detail_tpl)
-        self.assertIn("js/politicianDetail.js', v='20261221r3'", self.detail_tpl)
+        self.assertIn("css/browse.css', v='20261221r6'", self.detail_tpl)
+        self.assertIn("js/politicianDetail.js', v='20261221r4'", self.detail_tpl)
         for page in ("politicians.html", "promises.html"):
             tpl = _read(os.path.join("templates", page))
-            self.assertIn("css/browse.css', v='20261221r5'", tpl)
+            self.assertIn("css/browse.css', v='20261221r6'", tpl)
 
 
 if __name__ == "__main__":

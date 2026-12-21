@@ -4,14 +4,14 @@
 
 {% block head %}
 <link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r5') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r6') }}">
 {% endblock %}
 
 {% block main %}
 <section class="browse-shell politician-page">
     <div class="browse-hero">
-        <h1>정치인 상세페이지</h1>
-        <p>선거별 공약 구조와 이행률을 확인할 수 있습니다.</p>
+        <h1>정치인 상세</h1>
+        <p>선거별 공약과 세부 항목별 이행 점수, 평가 근거 출처를 확인할 수 있습니다. 점수는 법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.</p>
     </div>
 
     <div id="browseMessage" class="browse-message" aria-live="polite"></div>
@@ -235,5 +235,5 @@
     window.POLITICIAN_DETAIL_ID = {{ candidate_id | tojson }};
 </script>
 <script src="{{ url_for('static', filename='js/politician-detail-tree.js', v='20260325r6') }}"></script>
-<script src="{{ url_for('static', filename='js/politicianDetail.js', v='20261221r3') }}"></script>
+<script src="{{ url_for('static', filename='js/politicianDetail.js', v='20261221r4') }}"></script>
 {% endblock %}
