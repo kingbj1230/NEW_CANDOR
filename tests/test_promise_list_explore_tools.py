@@ -51,11 +51,11 @@ class PromiseListExploreToolsTest(unittest.TestCase):
         # Versioned static assets are cached immutably for a year; changing
         # browse.js / browse.css without bumping ?v= leaves visitors on
         # the old files.
-        self.assertIn("css/browse.css', v='20261221r6'", self.promises)
-        self.assertIn("js/browse.js', v='20261221r8'", self.promises)
-        self.assertIn("css/browse.css', v='20261221r6'", self.politicians)
-        self.assertIn("js/browse.js', v='20261221r8'", self.politicians)
-        self.assertIn("css/browse.css', v='20261221r6'", self.detail)
+        self.assertIn("css/browse.css', v='20261221r7'", self.promises)
+        self.assertIn("js/browse.js', v='20261221r9'", self.promises)
+        self.assertIn("css/browse.css', v='20261221r7'", self.politicians)
+        self.assertIn("js/browse.js', v='20261221r9'", self.politicians)
+        self.assertIn("css/browse.css', v='20261221r7'", self.detail)
         self.assertIn(".promise-result-count", self.css)
 
 

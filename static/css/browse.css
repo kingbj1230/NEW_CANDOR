@@ -2624,3 +2624,33 @@
     font-size: 1.25rem;
   }
 }
+
+.promise-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0 8px;
+}
+
+.promise-page .promise-more-button {
+  border: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  color: var(--candora-ink, #1c1917);
+  font-weight: 700;
+  min-height: 44px;
+  padding: 10px 28px;
+  cursor: pointer;
+}
+
+.promise-page .promise-more-button:hover {
+  background: var(--candora-paper, #faf7f1);
+}
+
+.promise-page .promise-more-button:focus-visible {
+  outline: 2px solid var(--candora-accent, #8c2f1b);
+  outline-offset: 1px;
+}
+
+.promise-more-button[hidden] {
+  display: none;
+}

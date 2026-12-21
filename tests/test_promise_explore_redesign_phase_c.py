@@ -59,7 +59,7 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         # Home count uses the same category-keyword predicate and hands
         # the topic over in the URL, not as a title keyword search.
         self.assertIn("category.indexOf(keyword)", self.home_js)
-        self.assertIn('"/promises?topic="', self.home_js)
+        self.assertIn("/promises?topic=", self.home_js)
         self.assertNotIn("data-home-topic", self.home_js)
         self.assertIn('get("topic")', self.browse_js)
         # Topic options show the same counts as the home entry.
@@ -93,8 +93,8 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         self.assertIn("최근 선거 공약부터 10개", self.promises)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("css/browse.css', v='20261221r6'", self.promises)
-        self.assertIn("js/browse.js', v='20261221r8'", self.promises)
+        self.assertIn("css/browse.css', v='20261221r7'", self.promises)
+        self.assertIn("js/browse.js', v='20261221r9'", self.promises)
 
 
 if __name__ == "__main__":
