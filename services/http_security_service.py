@@ -128,7 +128,11 @@ def apply_cache_policy(
         response.headers["Cache-Control"] = ", ".join(cache_parts)
         response.headers.pop("Pragma", None)
         response.headers.pop("Expires", None)
-        append_vary(response, "Cookie")
+        # Do not add Vary: Cookie here. Vercel's CDN refuses to store responses
+        # whose Vary names Cookie (x-vercel-cache: MISS vary_key_denied:cookie),
+        # so the public CDN cache would never be used. Authenticated/admin
+        # requests still receive no-store from the branch below when they
+        # reach the origin.
         return response
 
     if is_sensitive_cache_path(path, sensitive_prefixes) or bool(has_user_session):
