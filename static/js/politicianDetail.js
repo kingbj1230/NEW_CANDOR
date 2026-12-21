@@ -1,4 +1,4 @@
-﻿let isAdmin = false;
+let isAdmin = false;
 let candidateData = null;
 let pledgeData = [];
 let electionSections = [];
@@ -8,6 +8,29 @@ let pledgeDetailInFlight = new Map();
 let pledgeDetailNetworkLoaded = new Set();
 let isLoggedIn = false;
 const detailTreeUtils = window.PoliticianDetailTreeUtils || {};
+// 공약 목록 카드에서 넘어올 때 ?ce=<candidate_election_id>&pledge=<pledge_id>가 붙는다.
+// 해당 선거 섹션과 공약을 펼쳐서 맥락을 잃지 않게 한다.
+const detailUrlParams = new URLSearchParams(window.location.search || "");
+const targetCandidateElectionId = String(detailUrlParams.get("ce") || "").trim();
+const targetPledgeId = String(detailUrlParams.get("pledge") || "").trim();
+let targetPledgeScrolled = false;
+
+function isTargetPledge(pledge) {
+  return Boolean(targetPledgeId) && normalizePledgeId(pledge?.id) === normalizePledgeId(targetPledgeId);
+}
+
+function scrollToTargetPledge() {
+  if (!targetPledgeId || targetPledgeScrolled) return;
+  const listEl = document.getElementById("politicianPledgeList");
+  const card = Array.from(listEl?.querySelectorAll("details.pledge-section") || []).find(
+    (node) => normalizePledgeId(node.getAttribute("data-pledge-id")) === normalizePledgeId(targetPledgeId)
+  );
+  if (!card) return;
+  targetPledgeScrolled = true;
+  window.requestAnimationFrame(() => {
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+}
 const detailPerfLogEnabled = Boolean(window.APP_CONTEXT?.debugMode)
   || ["localhost", "127.0.0.1", "::1"].includes(String(window.location.hostname || "").toLowerCase())
   || String(window.location.hostname || "").toLowerCase().endsWith(".local");
@@ -1335,8 +1358,9 @@ function renderPledgeCard(pledge) {
   const nodeCountLabel = detailLoaded
     ? (nodeCount > 0 ? `노드 ${nodeCount}개` : "노드 없음")
     : "상세 로딩 전";
+  const isOpen = isTargetPledge(pledge) ? " open" : "";
   return `
-    <details class="pledge-section" data-pledge-id="${safePledgeId}" data-detail-loaded="${detailLoaded ? "1" : "0"}">
+    <details class="pledge-section"${isOpen} data-pledge-id="${safePledgeId}" data-detail-loaded="${detailLoaded ? "1" : "0"}">
       <summary class="pledge-summary">
         <div class="pledge-summary-main">
           <span class="pledge-summary-title">${escapeHtml(sortLabel)} ${escapeHtml(pledge?.title || "제목 없음")}</span>
@@ -1380,7 +1404,12 @@ function renderElectionSection(section, index) {
     return String(a?.created_at || "").localeCompare(String(b?.created_at || ""));
   });
   const pledgeCount = pledges.length;
-  const isOpen = index === 0 ? " open" : "";
+  const hasTarget = Boolean(targetPledgeId || targetCandidateElectionId);
+  const sectionMatchesTarget = hasTarget && (
+    (targetCandidateElectionId && String(section?.candidate_election_id || "").trim() === targetCandidateElectionId)
+    || pledges.some((pledge) => isTargetPledge(pledge))
+  );
+  const isOpen = (hasTarget ? sectionMatchesTarget : index === 0) ? " open" : "";
 
   return `
     <details class="election-section"${isOpen}>
@@ -2089,6 +2118,7 @@ document.addEventListener("DOMContentLoaded", () => {
     .then(() => detectAdmin())
     .then(() => {
       renderDetail();
+      scrollToTargetPledge();
       setDetailLoadingState(false);
       const suffix = isLoggedIn
         ? " 각 항목 오른쪽 점수 바를 눌러 평가를 확인하고 필요하면 수정할 수 있습니다."
