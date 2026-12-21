@@ -41,7 +41,7 @@ class DesignTokensShellTests(unittest.TestCase):
 
     def test_layout_loads_tokens_before_main_and_bumps_version(self):
         self.assertIn("css/design-tokens.css', v='20261221r1'", self.layout)
-        self.assertIn("css/main.css', v='20261221r3'", self.layout)
+        self.assertIn("css/main.css', v='20261222r1'", self.layout)
         self.assertLess(
             self.layout.index("design-tokens.css"),
             self.layout.index("css/main.css"),
@@ -60,7 +60,7 @@ class DesignTokensShellTests(unittest.TestCase):
     def test_static_pages_share_tokens_and_shell(self):
         for page in (self.about, self.privacy, self.contact):
             self.assertIn("../css/design-tokens.css?v=20261221r1", page)
-            self.assertIn("../css/static-pages.css?v=20261221r2", page)
+            self.assertIn("../css/static-pages.css?v=20261222r1", page)
             self.assertIn("Noto+Serif+KR", page)
         self.assertIn("var(--candora-paper)", self.static_css)
         self.assertIn("var(--candora-font-serif)", self.static_css)

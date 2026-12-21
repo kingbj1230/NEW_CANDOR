@@ -5,6 +5,17 @@ body {
   color: var(--candora-ink);
 }
 
+/* 키보드 포커스 표시: 모든 링크·버튼·입력에서 보이게 유지한다. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--candora-accent);
+  outline-offset: 2px;
+}
+
 .app-nav {
   position: sticky;
   top: 0;
@@ -32,6 +43,9 @@ body {
 .app-nav-primary .nav-link {
   margin-right: 0.25rem;
   padding: 0.6rem 0.7rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   border-bottom: 2px solid transparent;
   font-weight: 700;
   color: var(--candora-ink-soft);
@@ -218,6 +232,10 @@ body {
 .app-footer a {
   color: var(--candora-muted);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.15rem;
 }
 
 .app-footer a:hover {
@@ -234,7 +252,7 @@ body {
   background: var(--candora-paper-raised);
   color: var(--candora-ink-soft);
   border-radius: 999px;
-  height: 40px;
+  height: 44px;
   padding: 0 0.95rem;
   font-size: 0.84rem;
   font-weight: 700;
@@ -292,6 +310,8 @@ body {
   border-radius: 0.55rem;
   font-size: 0.8rem;
   padding: 0.3rem 0.55rem;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .feedback-sub {
@@ -320,7 +340,9 @@ body {
   border: 1px solid #cbd5e1;
   border-radius: 0.62rem;
   padding: 0.5rem 0.58rem;
-  font-size: 0.9rem;
+  /* 16px 미만이면 iOS가 입력 시 화면을 자동 확대한다. */
+  font-size: 16px;
+  min-height: 44px;
   background: #fff;
   color: #0f172a;
 }
@@ -341,6 +363,7 @@ body {
   border-radius: 0.62rem;
   border: 1px solid transparent;
   padding: 0.45rem 0.76rem;
+  min-height: 44px;
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -366,7 +389,7 @@ body {
   .feedback-fab {
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    height: 36px;
+    height: 44px;
     padding: 0 0.78rem;
     font-size: 0.8rem;
   }

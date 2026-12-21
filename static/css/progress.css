@@ -195,7 +195,9 @@
 .field select,
 .actions-inline button {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
+  /* 16px 미만이면 iOS가 입력 시 화면을 자동 확대한다. */
+  font-size: 16px;
   border: 1px solid #cfdbf1;
   border-radius: 11px;
   background: #f8fbff;
@@ -343,6 +345,9 @@
   font-size: 0.78rem;
   font-weight: 800;
   padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .overview-link:hover {
