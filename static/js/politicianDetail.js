@@ -743,8 +743,26 @@ function todayDateKey() {
   return `${year}-${month}-${day}`;
 }
 
+function officeLabelFromElectionType(electionType) {
+  const type = String(electionType || "").trim();
+  if (type.includes("국회") || type.includes("총선")) return "국회의원";
+  if (type.includes("대통령")) return "대통령";
+  return "";
+}
+
+function districtSlotLabel(row) {
+  // 국회의원 확장 슬롯: 지역구/비례대표 데이터가 있을 때만 표시한다.
+  // candidate_elections에 지역구 컬럼이 생기기 전에는 빈 값이라 숨겨진다.
+  const district = String(row?.district || row?.region || row?.constituency || "").trim();
+  if (district) return district;
+  const proportional = row?.proportional_representation ?? row?.is_proportional ?? row?.proportional;
+  if (proportional === true || String(proportional || "").trim() === "비례대표") return "비례대표";
+  return "";
+}
+
 function getPublicPositionLabel(row) {
   const rawPosition = String(row?.position || "").trim();
+  if (rawPosition.includes("국회의원")) return "국회의원";
   if (!rawPosition.includes("대통령")) return "";
 
   const today = todayDateKey();
@@ -962,7 +980,7 @@ function renderPledgeTree(pledge) {
         candidateElectionId: pledge?.candidate_election_id,
       }),
       escapeHtmlFn: escapeHtml,
-      showScoreBadge: true,
+      showScoreBadge: false,
     });
   }
   const fallback = (pledge?.raw_text || "").trim();
@@ -1297,22 +1315,92 @@ function collectPledgeSources(pledge) {
   return results;
 }
 
-function renderPledgeSources(pledge) {
+function collectScoreTargetNodes(pledge) {
+  const goals = Array.isArray(pledge?.goals) ? pledge.goals : [];
+  if (!goals.length || typeof detailTreeUtils.collectExecutionProgressTargetIds !== "function") return [];
+  const targetIds = detailTreeUtils.collectExecutionProgressTargetIds(goals);
+  const found = [];
+  const walk = (node, pathParts) => {
+    if (!node || typeof node !== "object") return;
+    const text = String(node?.text || node?.content || node?.title || "").trim();
+    const nextPath = text ? [...pathParts, text] : pathParts;
+    if (node?.id !== undefined && node?.id !== null && targetIds.has(String(node.id))) {
+      found.push({ node, nodePath: nextPath.join(" > ") });
+    }
+    readTreeChildren(node).forEach((child) => walk(child, nextPath));
+  };
+  goals.forEach((goal) => walk(goal, []));
+  return found;
+}
+
+function renderScoreSummaryBox(pledge) {
+  // 피클 리뷰 반영: 법률소비자연맹 방식 0~5점 단일 점수를 세부
+  // 이행항목별로 매긴 평균이다.
+  const criteriaNote = "법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.";
   if (!isPledgeDetailLoaded(pledge)) {
     return `
-      <details class="pledge-sources-block">
-        <summary>출처 보기</summary>
+      <aside class="pledge-score-box" aria-label="세부 항목별 점수">
+        <h4>세부 항목별 점수</h4>
+        <p class="pledge-score-box-note">${criteriaNote}</p>
+        <p class="pledge-score-box-empty">공약을 펼치면 세부 항목 점수를 불러옵니다.</p>
+      </aside>
+    `;
+  }
+  const targets = collectScoreTargetNodes(pledge);
+  if (!targets.length) {
+    return `
+      <aside class="pledge-score-box" aria-label="세부 항목별 점수">
+        <h4>세부 항목별 점수</h4>
+        <p class="pledge-score-box-note">${criteriaNote}</p>
+        <p class="pledge-score-box-empty">평가 대상 세부 항목이 아직 등록되지 않았습니다.</p>
+      </aside>
+    `;
+  }
+  const evaluated = targets.filter(({ node }) => isEvaluationCompleted(node)
+    && Number.isFinite(toScoreValue(node?.progress_rate)));
+  const average = evaluated.length
+    ? evaluated.reduce((acc, { node }) => acc + toScoreValue(node.progress_rate), 0) / evaluated.length
+    : null;
+  const averageLabel = average === null ? "미평가" : `${formatScoreText(Math.round(average * 10) / 10)}/5점`;
+  const rows = targets.map(({ node, nodePath }) => `
+    <li class="pledge-score-row">
+      <span class="pledge-score-row-text">${escapeHtml(String(node?.text || node?.content || node?.title || "세부 항목"))}</span>
+      ${renderScoreBadge(node, {
+        nodePath,
+        pledgeId: pledge?.id,
+        pledgeTitle: pledge?.title,
+        candidateElectionId: pledge?.candidate_election_id,
+      })}
+    </li>
+  `).join("");
+  return `
+    <aside class="pledge-score-box" aria-label="세부 항목별 점수">
+      <h4>세부 항목별 점수</h4>
+      <p class="pledge-score-average"><strong>${escapeHtml(averageLabel)}</strong><span>평가 ${evaluated.length}/${targets.length}개 항목</span></p>
+      <p class="pledge-score-box-note">${criteriaNote}</p>
+      <ul class="pledge-score-list">${rows}</ul>
+    </aside>
+  `;
+}
+
+function renderPledgeSources(pledge) {
+  // 타임라인 테이블이 DB에 없어 연도별 타임라인 대신 출처·평가 근거
+  // 목록으로 보여준다 (피클 리뷰 반영).
+  if (!isPledgeDetailLoaded(pledge)) {
+    return `
+      <section class="pledge-sources-block" aria-label="출처·평가 근거">
+        <h4>출처·평가 근거</h4>
         <p class="pledge-sources-empty">상세 정보를 불러오면 출처를 확인할 수 있습니다.</p>
-      </details>
+      </section>
     `;
   }
   const rows = collectPledgeSources(pledge);
   if (!rows.length) {
     return `
-      <details class="pledge-sources-block">
-        <summary>출처 보기 (없음)</summary>
+      <section class="pledge-sources-block" aria-label="출처·평가 근거">
+        <h4>출처·평가 근거 (없음)</h4>
         <p class="pledge-sources-empty is-missing">등록된 출처가 없습니다. 공약 원문·평가 근거 출처가 아직 연결되지 않았습니다.</p>
-      </details>
+      </section>
     `;
   }
 
@@ -1333,10 +1421,10 @@ function renderPledgeSources(pledge) {
     .join("");
 
   return `
-    <details class="pledge-sources-block">
-      <summary>출처 보기 (${rows.length})</summary>
+    <section class="pledge-sources-block" aria-label="출처·평가 근거">
+      <h4>출처·평가 근거 (${rows.length})</h4>
       <ul class="pledge-sources-list">${items}</ul>
-    </details>
+    </section>
   `;
 }
 
@@ -1372,18 +1460,25 @@ function renderPledgeCard(pledge) {
         </div>
       </summary>
       <div class="pledge-section-body">
-        <article class="promise-card no-avatar">
-          <div class="promise-content">
+        <article class="promise-card no-avatar pledge-article">
+          <header class="pledge-article-head">
+            <p class="pledge-article-kicker">${escapeHtml(pledge?.category || "미분류")}</p>
             <h3 class="promise-name">${escapeHtml(sortLabel)} ${escapeHtml(pledge?.title || "제목 없음")}</h3>
             <div class="promise-meta">
               <span class="category">${escapeHtml(pledge?.category || "미분류")}</span>
-              <small>${createdAt} 생성</small>
+              <small>${createdAt} 등록</small>
+              <small>${escapeHtml(nodeCountLabel)}</small>
             </div>
-            ${renderPledgeTree(pledge)}
-            ${adminControlsForPledge(pledge)}
-            ${reportControlForPledge(pledge?.id)}
-            ${renderPledgeSources(pledge)}
+          </header>
+          <div class="pledge-article-grid">
+            <div class="pledge-article-main">
+              ${renderPledgeTree(pledge)}
+              ${renderPledgeSources(pledge)}
+            </div>
+            ${renderScoreSummaryBox(pledge)}
           </div>
+          ${adminControlsForPledge(pledge)}
+          ${reportControlForPledge(pledge?.id)}
         </article>
       </div>
     </details>
@@ -1398,6 +1493,8 @@ function renderElectionSection(section, index) {
   const party = section?.party || "-";
   const result = section?.result || "-";
   const candidateNumber = section?.candidate_number ?? "-";
+  const officeLabel = officeLabelFromElectionType(electionType);
+  const districtLabel = districtSlotLabel(section) || districtSlotLabel(election);
   const pledges = (Array.isArray(section?.pledges) ? section.pledges : []).slice().sort((a, b) => {
     const bySort = toSortOrderValue(a?.sort_order) - toSortOrderValue(b?.sort_order);
     if (bySort !== 0) return bySort;
@@ -1419,6 +1516,8 @@ function renderElectionSection(section, index) {
           <p>${escapeHtml(electionType)} · ${escapeHtml(electionDate)}</p>
         </div>
         <div class="election-summary-meta">
+          ${officeLabel ? `<span>${escapeHtml(officeLabel)}</span>` : ""}
+          ${districtLabel ? `<span>${escapeHtml(districtLabel)}</span>` : ""}
           <span>${escapeHtml(party)}</span>
           <span>${escapeHtml(result)}</span>
           <span>기호 ${escapeHtml(candidateNumber)}</span>
@@ -1447,6 +1546,10 @@ function renderDetail() {
   const roleMeta = publicPosition
     ? `<span><strong>${escapeHtml(publicPosition)}</strong> 최근 직책</span>`
     : "";
+  const profileDistrict = districtSlotLabel(candidateData);
+  const districtMeta = profileDistrict
+    ? `<span><strong>${escapeHtml(profileDistrict)}</strong> 지역구·비례대표</span>`
+    : "";
 
   profileEl.innerHTML = `
     <div class="politician-profile-head">
@@ -1461,6 +1564,7 @@ function renderDetail() {
       <span><strong>${escapeHtml(candidateData?.election_year || "-")}</strong> 최근 선거연도</span>
       <span><strong>${escapeHtml(candidateData?.party || "-")}</strong> 최근 정당</span>
       ${roleMeta}
+      ${districtMeta}
     </div>
     ${adminControlsForCandidate()}
     ${reportControlForCandidate()}

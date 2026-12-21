@@ -2298,3 +2298,329 @@
   .promise-page .promise-row .promise-meta { grid-area: meta; }
   .promise-page .promise-row .promise-progress-row { grid-area: score; min-width: 84px; }
 }
+
+/* Redesign phase D: article-style pledge detail.
+   Paper/ink/ruled tokens from phase A; score box on the right on
+   desktop, stacked below the article body on mobile. Office scope
+   (대통령/국회의원) stays a data slot, not a theme. */
+.politician-page .browse-hero h1 {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  letter-spacing: -0.01em;
+}
+
+.politician-page .detail-loading-card,
+.politician-page .politician-detail {
+  border: 1px solid var(--candora-rule);
+  border-top: 3px double var(--candora-rule-strong);
+  border-radius: var(--candora-radius);
+  background: var(--candora-paper-raised);
+  box-shadow: none;
+}
+
+.politician-page .politician-profile {
+  border: 0;
+  border-bottom: 1px solid var(--candora-rule);
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 2px 16px;
+}
+
+.politician-page .politician-profile-head img,
+.politician-page .profile-empty-image {
+  border-radius: var(--candora-radius);
+  border-color: var(--candora-rule);
+  background: var(--candora-paper);
+}
+
+.politician-page .politician-profile-head h3 {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.7rem;
+}
+
+.politician-page .politician-profile-head p,
+.politician-page .politician-profile-meta span {
+  color: var(--candora-muted);
+}
+
+.politician-page .politician-profile-meta {
+  border-top: 1px solid var(--candora-rule);
+}
+
+.politician-page .politician-profile-meta strong {
+  color: var(--candora-ink);
+}
+
+.politician-page .politician-pledges-head h3 {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.25rem;
+}
+
+.politician-page .politician-pledges-head span {
+  border-radius: var(--candora-radius);
+  border-color: var(--candora-rule);
+  background: transparent;
+  color: var(--candora-accent);
+}
+
+.politician-page .election-section {
+  border: 1px solid var(--candora-rule);
+  border-radius: var(--candora-radius);
+  background: var(--candora-paper-raised);
+  box-shadow: none;
+}
+
+.politician-page .election-section:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--candora-muted);
+}
+
+.politician-page .election-summary-main h4 {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.15rem;
+}
+
+.politician-page .election-summary-main p {
+  color: var(--candora-muted);
+}
+
+.politician-page .election-summary-meta span,
+.politician-page .election-summary-meta strong,
+.politician-page .election-count-badge {
+  border-radius: var(--candora-radius);
+  border-color: var(--candora-rule);
+  background: transparent;
+  color: var(--candora-ink-soft);
+}
+
+.politician-page .election-section[open] .election-summary {
+  background: var(--candora-paper);
+  border-bottom: 1px solid var(--candora-rule);
+}
+
+.politician-page .pledge-section {
+  border-color: var(--candora-rule);
+  border-radius: var(--candora-radius);
+  background: var(--candora-paper-raised);
+}
+
+.politician-page .pledge-summary {
+  background: transparent;
+}
+
+.politician-page .pledge-summary-title {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.02rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.politician-page .pledge-summary-sub {
+  color: var(--candora-muted);
+}
+
+.politician-page .pledge-summary-info,
+.politician-page .pledge-summary-count {
+  border-radius: var(--candora-radius);
+  border-color: var(--candora-rule);
+  background: transparent;
+  color: var(--candora-ink-soft);
+}
+
+.politician-page .pledge-section[open] .pledge-summary {
+  border-bottom: 1px solid var(--candora-rule);
+}
+
+.politician-page .pledge-section-body {
+  background: transparent;
+}
+
+.politician-page .pledge-article-head {
+  border-bottom: 3px double var(--candora-rule-strong);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.politician-page .pledge-article-kicker {
+  margin: 0 0 4px;
+  color: var(--candora-accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.politician-page .pledge-article .promise-name {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.45rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.politician-page .pledge-article-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.politician-page .pledge-article-main {
+  min-width: 0;
+}
+
+.politician-page .pledge-tree {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.politician-page .top-goal-summary .level-text {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1.08rem;
+}
+
+.politician-page .top-goal-summary .level-text::before {
+  content: "";
+}
+
+.politician-page .top-goal-accordion + .top-goal-accordion {
+  border-top: 1px solid var(--candora-rule);
+  padding-top: 12px;
+}
+
+.politician-page .level-text {
+  color: var(--candora-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.politician-page .pledge-score-box {
+  border: 1px solid var(--candora-rule);
+  border-top: 3px double var(--candora-rule-strong);
+  border-radius: var(--candora-radius);
+  background: var(--candora-paper);
+  padding: 12px 14px;
+  position: sticky;
+  top: 12px;
+}
+
+.politician-page .pledge-score-box h4 {
+  margin: 0 0 8px;
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1rem;
+}
+
+.politician-page .pledge-score-average {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.politician-page .pledge-score-average strong {
+  font-family: var(--candora-font-serif);
+  color: var(--candora-accent);
+  font-size: 1.6rem;
+}
+
+.politician-page .pledge-score-average span,
+.politician-page .pledge-score-box-note,
+.politician-page .pledge-score-box-empty {
+  color: var(--candora-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.politician-page .pledge-score-box-note {
+  margin: 0 0 10px;
+  border-bottom: 1px solid var(--candora-rule);
+  padding-bottom: 10px;
+}
+
+.politician-page .pledge-score-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.politician-page .pledge-score-row {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.politician-page .pledge-score-row + .pledge-score-row {
+  border-top: 1px solid var(--candora-rule);
+  padding-top: 10px;
+}
+
+.politician-page .pledge-score-row-text {
+  color: var(--candora-ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.politician-page .pledge-score-row .score-input-trigger,
+.politician-page .pledge-score-row .score-readonly {
+  width: 100%;
+  border-color: var(--candora-rule);
+  border-radius: var(--candora-radius);
+  background: var(--candora-paper-raised);
+}
+
+.politician-page .pledge-sources-block {
+  margin-top: 18px;
+  border: 0;
+  border-top: 1px solid var(--candora-rule);
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 0 0;
+}
+
+.politician-page .pledge-sources-block h4 {
+  margin: 0 0 8px;
+  font-family: var(--candora-font-serif);
+  color: var(--candora-ink);
+  font-size: 1rem;
+}
+
+.politician-page .pledge-sources-list {
+  padding-left: 18px;
+}
+
+.politician-page .pledge-sources-list a {
+  color: var(--candora-accent);
+}
+
+.politician-page .pledge-sources-list span {
+  color: var(--candora-ink-soft);
+}
+
+.politician-page .pledge-sources-list small {
+  color: var(--candora-muted);
+}
+
+@media (max-width: 860px) {
+  .politician-page .pledge-article-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .politician-page .pledge-score-box {
+    position: static;
+  }
+
+  .politician-page .pledge-article .promise-name {
+    font-size: 1.25rem;
+  }
+}
