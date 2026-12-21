@@ -28,6 +28,9 @@ class TrustAndTerminologyTests(unittest.TestCase):
         cls.promises = _read(os.path.join("templates", "promises.html"))
         cls.politicians = _read(os.path.join("templates", "politicians.html"))
         cls.progress = _read(os.path.join("templates", "progress.html"))
+        cls.home = _read(os.path.join("templates", "index.html"))
+        cls.hall = _read(os.path.join("templates", "hall_of_fame.html"))
+        cls.progress_js = _read(os.path.join("static", "js", "progress-admin.js"))
         cls.browse_js = _read(os.path.join("static", "js", "browse.js"))
         cls.detail_js = _read(os.path.join("static", "js", "politicianDetail.js"))
 
@@ -60,6 +63,19 @@ class TrustAndTerminologyTests(unittest.TestCase):
         self.assertIn("전체 정치인", self.browse_js)
         self.assertIn("정치인 정보 없음", self.browse_js)
         self.assertIn("정치인·선거별 이행현황", self.progress)
+        # Home / hall / progress summary use 정치인 too; registration
+        # wording (후보자 등록) intentionally stays.
+        self.assertIn("정치인, 선거, 공약 구조", self.home)
+        self.assertIn("정치인 상세까지", self.home)
+        self.assertIn("검색어 + 정치인 + 선거", self.home)
+        self.assertIn("정치인과 선거 확인", self.home)
+        self.assertIn("후보자 등록", self.home)
+        self.assertNotIn("후보 상세", self.home)
+        self.assertNotIn("후보와 선거", self.home)
+        self.assertIn("정치인별 평균 점수", self.hall)
+        self.assertNotIn("후보별 평균 점수", self.hall)
+        self.assertIn("평가가 있는 정치인·선거", self.progress_js)
+        self.assertNotIn("후보·선거", self.progress_js)
 
     def test_internal_node_wording_replaced(self):
         self.assertIn("세부 항목 ${nodeCount}개", self.detail_js)
