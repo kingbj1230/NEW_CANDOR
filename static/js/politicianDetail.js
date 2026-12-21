@@ -1141,7 +1141,11 @@ function fillProgressDetailModal(button, entry) {
     const summaryParts = [];
     if (evaluator) summaryParts.push(`평가 주체: ${evaluator}`);
     if (evaluationDate && evaluationDate !== "-") summaryParts.push(`기준일: ${evaluationDate}`);
-    progressDetailSummaryEl.textContent = summaryParts.length ? summaryParts.join(" · ") : UNEVALUATED_LABEL;
+    // The score chip already shows the unevaluated label; repeating it in
+    // the summary line duplicates the same message, so hide the line when
+    // there is no evaluator/date to add.
+    progressDetailSummaryEl.textContent = summaryParts.join(" · ");
+    progressDetailSummaryEl.hidden = summaryParts.length === 0;
   }
 
   if (progressDetailReasonEl) {
@@ -1336,7 +1340,7 @@ function collectScoreTargetNodes(pledge) {
 function renderScoreSummaryBox(pledge) {
   // 피클 리뷰 반영: 법률소비자연맹 방식 0~5점 단일 점수를 세부
   // 이행항목별로 매긴 평균이다.
-  const criteriaNote = "법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.";
+  const criteriaNote = "법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다. 평가는 이행방법의 말단 항목만 대상으로 하므로, 공약 헤더의 전체 구성 항목 수와 다를 수 있습니다.";
   if (!isPledgeDetailLoaded(pledge)) {
     return `
       <aside class="pledge-score-box" aria-label="세부 항목별 점수">
@@ -1376,7 +1380,7 @@ function renderScoreSummaryBox(pledge) {
   return `
     <aside class="pledge-score-box" aria-label="세부 항목별 점수">
       <h4>세부 항목별 점수</h4>
-      <p class="pledge-score-average"><strong>${escapeHtml(averageLabel)}</strong><span>평가 ${evaluated.length}/${targets.length}개 항목</span></p>
+      <p class="pledge-score-average"><strong>${escapeHtml(averageLabel)}</strong><span>평가 대상 ${targets.length}개 중 ${evaluated.length}개 평가</span></p>
       <p class="pledge-score-box-note">${criteriaNote}</p>
       <ul class="pledge-score-list">${rows}</ul>
     </aside>
@@ -1444,7 +1448,7 @@ function renderPledgeCard(pledge) {
   const sortLabel = sortOrder > 0 ? `#${sortOrder}` : "#-";
   const nodeCount = countTreeNodes(pledge?.goals || []);
   const nodeCountLabel = detailLoaded
-    ? (nodeCount > 0 ? `세부 항목 ${nodeCount}개` : "세부 항목 없음")
+    ? (nodeCount > 0 ? `전체 구성 항목 ${nodeCount}개` : "구성 항목 없음")
     : "상세 로딩 전";
   const isOpen = isTargetPledge(pledge) ? " open" : "";
   return `
