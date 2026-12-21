@@ -1,6 +1,7 @@
 from routes_bootstrap import bind_core, build_pledge_patch_payload, runtime_error_response
 from routes.admin_common import FOREIGN_KEY_DELETE_ERROR, NETWORK_DELETE_ERROR, _unlink_reports_from_pledge
 from services import pledge_source_service as _pledge_source_service
+from services import progress_aggregate_service as _progress_aggregate_service
 
 bind_core(globals())
 
@@ -488,17 +489,6 @@ def promises_page():
     return render_template("promises.html")
 
 
-_PROMISE_STATS_PLEDGE_PAGE_SIZE = 1000
-_PROMISE_STATS_PLEDGE_MAX_PAGES = 50
-# PostgREST embeds the pledge tree and its latest progress rows in one request.
-# db-max-rows caps each embedded resource per parent row (1000), which is well
-# above any single pledge's node count.
-_PROMISE_STATS_EMBED_SELECT = (
-    "id,pledge_nodes("
-    "id,pledge_id,parent_id,content,"
-    "progress:pledge_node_progress(id,pledge_node_id,progress_rate,evaluation_date,created_at)"
-    ")"
-)
 _PROMISE_STATS_NODE_SELECT = "id,pledge_id,parent_id,content"
 _PROMISE_STATS_PROGRESS_SELECT = "id,pledge_node_id,progress_rate,evaluation_date,created_at"
 
@@ -559,43 +549,11 @@ def _fetch_rows_with_offset_pages(table_name, query_params, *, page_size=1000, m
     return rows
 
 
-def _fetch_pledge_progress_snapshot_embedded():
-    nodes_by_pledge = {}
-    progress_rows = []
-    offset = 0
-    for _ in range(_PROMISE_STATS_PLEDGE_MAX_PAGES):
-        rows = _supabase_request(
-            "GET",
-            "pledges",
-            query_params={
-                "select": _PROMISE_STATS_EMBED_SELECT,
-                "order": "id.asc",
-                "limit": str(_PROMISE_STATS_PLEDGE_PAGE_SIZE),
-                "offset": str(offset),
-            },
-        ) or []
-        if isinstance(rows, dict):
-            rows = [rows]
-        if not rows:
-            break
-        for pledge_row in rows:
-            pledge_id = str(pledge_row.get("id") or "")
-            if not pledge_id:
-                continue
-            for embedded_node in _as_dict_rows(pledge_row.get("pledge_nodes")):
-                node_row = dict(embedded_node)
-                embedded_progress = node_row.pop("progress", None)
-                if node_row.get("pledge_id") in (None, ""):
-                    node_row["pledge_id"] = pledge_id
-                nodes_by_pledge.setdefault(pledge_id, []).append(node_row)
-                for embedded_progress_row in _as_dict_rows(embedded_progress):
-                    progress_row = dict(embedded_progress_row)
-                    if progress_row.get("pledge_node_id") in (None, ""):
-                        progress_row["pledge_node_id"] = node_row.get("id")
-                    progress_rows.append(progress_row)
-        if len(rows) < _PROMISE_STATS_PLEDGE_PAGE_SIZE:
-            break
-        offset += len(rows)
+def _fetch_pledge_progress_snapshot_embedded(candidate_election_ids=None):
+    _pledge_rows, nodes_by_pledge, progress_rows = _progress_aggregate_service.fetch_embedded_progress_snapshot(
+        _supabase_request,
+        candidate_election_ids,
+    )
     return nodes_by_pledge, progress_rows
 
 
@@ -654,14 +612,14 @@ def _zero_pledge_progress_stats(pledge_ids):
     return stats
 
 
-def _build_pledge_progress_stats(pledge_ids):
+def _build_pledge_progress_stats(pledge_ids, candidate_election_ids=None):
     stats = _zero_pledge_progress_stats(pledge_ids)
     if not stats:
         return stats
 
     try:
         try:
-            nodes_by_pledge, progress_rows = _fetch_pledge_progress_snapshot_embedded()
+            nodes_by_pledge, progress_rows = _fetch_pledge_progress_snapshot_embedded(candidate_election_ids)
         except RuntimeError as exc:
             if not _is_embed_unavailable_error(exc):
                 raise
@@ -774,7 +732,12 @@ def api_promises():
             if not is_admin:
                 pledges = [p for p in pledges if str(p.get("status") or "active") != "hidden"]
 
-            progress_stats_by_pledge = _build_pledge_progress_stats([p.get("id") for p in pledges])
+            progress_stats_by_pledge = _build_pledge_progress_stats(
+                [p.get("id") for p in pledges],
+                candidate_election_ids=[
+                    p.get("candidate_election_id") for p in pledges if p.get("candidate_election_id") is not None
+                ],
+            )
 
             def _progress_from_fulfillment(value):
                 try:
@@ -830,7 +793,11 @@ def api_promises():
                 ),
                 reverse=True,
             )
-            _cache_set(cache_key, {"candidates": candidates, "cards": cards})
+            _cache_set(
+                cache_key,
+                {"candidates": candidates, "cards": cards},
+                ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS,
+            )
         except RuntimeError as exc:
             app.logger.exception("api_promises lightweight load failed: %s", exc)
             candidates = []

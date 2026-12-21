@@ -453,6 +453,11 @@ def politician_detail_page(candidate_id):
 
 @app.route("/api/politicians", methods=["GET"])
 def api_politicians():
+    cache_key = "api_politicians:public"
+    cached = _cache_get(cache_key)
+    if cached:
+        return jsonify(cached)
+
     rows = _supabase_request(
         "GET",
         "candidates",
@@ -463,8 +468,9 @@ def api_politicians():
         },
     ) or []
     rows = _enrich_candidates_with_latest(rows)
-
-    return jsonify({"politicians": sanitize_public_payload(rows)})
+    payload = {"politicians": sanitize_public_payload(rows)}
+    _cache_set(cache_key, payload, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+    return jsonify(payload)
 
 @app.route("/api/politicians/<candidate_id>", methods=["GET"])
 def api_politician_detail(candidate_id):

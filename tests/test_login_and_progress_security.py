@@ -61,12 +61,16 @@ class ProgressOverviewSelectTests(unittest.TestCase):
             if table == "elections":
                 return [{"id": "e-1", "election_type": "대통령", "title": 21, "election_date": "2025-06-03"}]
             if table == "pledges":
+                select_text = str(query_params.get("select") or "")
+                if "pledge_nodes" in select_text:
+                    captured_selects.append(select_text)
                 return [
                     {
                         "id": "p-1",
                         "candidate_election_id": "ce-1",
                         "status": "active",
                         "created_at": "2026-01-01T00:00:00Z",
+                        "pledge_nodes": [],
                     }
                 ]
             if table == "pledge_nodes":

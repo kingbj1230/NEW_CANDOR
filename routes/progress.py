@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from routes_bootstrap import bind_core, runtime_error_response
+from services import progress_aggregate_service as _progress_aggregate_service
 
 bind_core(globals())
 
@@ -19,6 +22,11 @@ def _db_progress_rate_to_score(rate_value):
 PROGRESS_OVERVIEW_DEFAULT_LIMIT = 200
 PROGRESS_OVERVIEW_MAX_LIMIT = 500
 PROGRESS_OVERVIEW_IN_CHUNK_SIZE = 180
+# Supabase PostgREST caps every response at db-max-rows (1000), so every
+# chunked query must page with limit/offset to avoid silently truncating rows.
+PROGRESS_OVERVIEW_PAGE_SIZE = 1000
+PROGRESS_OVERVIEW_MAX_PAGES = 200
+PROGRESS_OVERVIEW_CHUNK_FETCH_WORKERS = 4
 
 
 def _unique_string_values(values):
@@ -40,10 +48,36 @@ def _chunk_values(values, chunk_size):
         yield rows[idx: idx + size]
 
 
+def _fetch_rows_with_offset_pages(table, query_params, *, page_size=PROGRESS_OVERVIEW_PAGE_SIZE):
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(PROGRESS_OVERVIEW_MAX_PAGES):
+        params = dict(query_params or {})
+        params["limit"] = str(size)
+        params["offset"] = str(offset)
+        page = _supabase_request("GET", table, query_params=params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
+
 def _supabase_fetch_in_chunks(table, in_column, ids, *, select, limit_per_chunk="5000", order=None):
     deduped_ids = _unique_string_values(ids)
     if not deduped_ids:
         return []
+
+    try:
+        requested_page_size = int(limit_per_chunk)
+    except (TypeError, ValueError):
+        requested_page_size = PROGRESS_OVERVIEW_PAGE_SIZE
+    page_size = max(1, min(PROGRESS_OVERVIEW_PAGE_SIZE, requested_page_size))
 
     rows = []
     for chunk in _chunk_values(deduped_ids, PROGRESS_OVERVIEW_IN_CHUNK_SIZE):
@@ -53,12 +87,63 @@ def _supabase_fetch_in_chunks(table, in_column, ids, *, select, limit_per_chunk=
         query_params = {
             "select": select,
             in_column: in_filter,
-            "limit": str(limit_per_chunk),
         }
         if order:
             query_params["order"] = order
-        rows.extend(_supabase_request("GET", table, query_params=query_params) or [])
+        rows.extend(_fetch_rows_with_offset_pages(table, query_params, page_size=page_size))
     return rows
+
+
+def _supabase_fetch_in_chunks_parallel(
+    table,
+    in_column,
+    ids,
+    *,
+    select,
+    order=None,
+    page_size=PROGRESS_OVERVIEW_PAGE_SIZE,
+    max_workers=PROGRESS_OVERVIEW_CHUNK_FETCH_WORKERS,
+):
+    deduped_ids = _unique_string_values(ids)
+    if not deduped_ids:
+        return []
+
+    chunks = list(_chunk_values(deduped_ids, PROGRESS_OVERVIEW_IN_CHUNK_SIZE))
+
+    def _fetch_chunk(chunk):
+        in_filter = _to_in_filter(chunk)
+        if not in_filter:
+            return []
+        query_params = {"select": select, in_column: in_filter}
+        if order:
+            query_params["order"] = order
+        return _fetch_rows_with_offset_pages(table, query_params, page_size=page_size)
+
+    if len(chunks) == 1:
+        return _fetch_chunk(chunks[0])
+
+    workers = max(1, min(int(max_workers or 1), len(chunks)))
+    rows = []
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(_fetch_chunk, chunk) for chunk in chunks]
+        for future in futures:
+            rows.extend(future.result() or [])
+    return rows
+
+
+def _is_progress_embed_unavailable_error(exc):
+    message = str(exc or "").lower()
+    markers = (
+        "relationship",
+        "could not find",
+        "embed",
+        "schema cache",
+        "failed to parse select",
+        "does not exist",
+        "pgrst200",
+        "pgrst204",
+    )
+    return any(marker in message for marker in markers)
 
 
 def _build_overview_base_rows(candidate_elections, candidate_map, election_map, election_type_filter):
@@ -96,18 +181,12 @@ def _build_overview_base_rows(candidate_elections, candidate_map, election_map, 
     )
 
 
-def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_admin):
-    stats_by_candidate_election = {}
-    ce_ids = _unique_string_values(candidate_election_ids)
-    if not ce_ids:
-        return stats_by_candidate_election
-
-    pledges = _supabase_fetch_in_chunks(
+def _fetch_progress_snapshot_fallback(ce_ids, *, is_admin):
+    pledges = _supabase_fetch_in_chunks_parallel(
         "pledges",
         "candidate_election_id",
         ce_ids,
         select="id,candidate_election_id,status,created_at",
-        limit_per_chunk="10000",
         order="created_at.desc",
     )
     pledges = [row for row in pledges if str(row.get("status") or "active") != "deleted"]
@@ -116,40 +195,70 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
 
     pledge_ids = _unique_string_values([row.get("id") for row in pledges if row.get("id") is not None])
     if not pledge_ids:
-        return stats_by_candidate_election
+        return pledges, {}, []
 
-    node_rows = _supabase_fetch_in_chunks(
+    node_rows = _supabase_fetch_in_chunks_parallel(
         "pledge_nodes",
         "pledge_id",
         pledge_ids,
         select="id,pledge_id,node_type,name,content,level,sort_order,parent_id,created_at",
-        limit_per_chunk="50000",
     )
-    node_ids = _unique_string_values([row.get("id") for row in node_rows if row.get("id") is not None])
-
-    progress_rows = []
-    if node_ids:
-        progress_rows = _supabase_fetch_in_chunks(
-            "pledge_node_progress",
-            "pledge_node_id",
-            node_ids,
-            select="id,pledge_node_id,progress_rate,evaluation_date,created_at",
-            limit_per_chunk="100000",
-        )
-    latest_progress_by_node = _latest_progress_row_map(progress_rows)
-
     nodes_by_pledge = {}
     for row in node_rows:
-        key = str(row.get("pledge_id"))
+        key = str(row.get("pledge_id") or "")
         if not key:
             continue
         nodes_by_pledge.setdefault(key, []).append(row)
 
+    node_ids = _unique_string_values([row.get("id") for row in node_rows if row.get("id") is not None])
+    progress_rows = []
+    if node_ids:
+        progress_rows = _supabase_fetch_in_chunks_parallel(
+            "pledge_node_progress",
+            "pledge_node_id",
+            node_ids,
+            select="id,pledge_node_id,progress_rate,evaluation_date,created_at",
+        )
+    return pledges, nodes_by_pledge, progress_rows
+
+
+def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_admin):
+    stats_by_candidate_election = {}
+    ce_ids = _unique_string_values(candidate_election_ids)
+    if not ce_ids:
+        return stats_by_candidate_election
+
+    try:
+        try:
+            pledge_rows, nodes_by_pledge, progress_rows = _progress_aggregate_service.fetch_embedded_progress_snapshot(
+                _supabase_request,
+                ce_ids,
+                max_workers=PROGRESS_OVERVIEW_CHUNK_FETCH_WORKERS,
+            )
+        except RuntimeError as exc:
+            if not _is_progress_embed_unavailable_error(exc):
+                raise
+            app.logger.warning("progress overview embed unavailable; using paginated fallback: %s", exc)
+            pledge_rows, nodes_by_pledge, progress_rows = _fetch_progress_snapshot_fallback(ce_ids, is_admin=is_admin)
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        app.logger.warning("progress overview stats snapshot failed: %s", exc)
+        return stats_by_candidate_election
+
+    pledges = [row for row in (pledge_rows or []) if str(row.get("status") or "active") != "deleted"]
+    if not is_admin:
+        pledges = [row for row in pledges if str(row.get("status") or "active") != "hidden"]
+    if not pledges:
+        return stats_by_candidate_election
+
+    latest_progress_by_node = _latest_progress_row_map(progress_rows)
+    requested_ce_ids = set(ce_ids)
     for pledge in pledges:
-        ce_key = str(pledge.get("candidate_election_id"))
-        if not ce_key:
+        ce_key = str(pledge.get("candidate_election_id") or "")
+        if not ce_key or ce_key not in requested_ce_ids:
             continue
-        context = _build_progress_node_context(nodes_by_pledge.get(str(pledge.get("id")), []))
+        context = _build_progress_node_context(nodes_by_pledge.get(str(pledge.get("id"))) or [])
         targets = context.get("progress_targets") or []
         stat = stats_by_candidate_election.setdefault(
             ce_key,
@@ -321,7 +430,11 @@ def api_progress_overview():
             row["evaluated_count"] = int(stat.get("evaluated_count") or 0)
             row["avg_progress"] = avg_progress
 
-        _cache_set(cache_key, {"rows": paged_rows, "total": total})
+        _cache_set(
+            cache_key,
+            {"rows": paged_rows, "total": total},
+            ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS,
+        )
         return jsonify({"rows": paged_rows, "total": total, "limit": limit, "offset": offset})
     except RuntimeError as exc:
         app.logger.exception("progress overview fetch failed: %s", exc)
