@@ -1,5 +1,7 @@
 import re
 
+from services.public_privacy_service import mask_evaluator_value
+
 
 # Supabase/PostgREST rejects requests whose header/URL grows past ~25KB
 # (PGRSTX00 "Request headers too large"), which happens at roughly 558 UUIDs
@@ -333,7 +335,7 @@ def attach_pledge_tree_rows(
                     "progress_rate": progress_row.get("progress_rate"),
                     "status": progress_row.get("status"),
                     "reason": progress_row.get("reason"),
-                    "evaluator": progress_row.get("evaluator"),
+                    "evaluator": mask_evaluator_value(progress_row.get("evaluator")),
                     "evaluation_date": progress_row.get("evaluation_date"),
                     "created_at": progress_row.get("created_at"),
                     "sources": progress_sources_by_progress.get(str(progress_id), []),
@@ -350,7 +352,7 @@ def attach_pledge_tree_rows(
             "progress_rate": (latest or {}).get("progress_rate"),
             "progress_status": (latest or {}).get("status"),
             "progress_reason": (latest or {}).get("reason"),
-            "progress_evaluator": (latest or {}).get("evaluator"),
+            "progress_evaluator": mask_evaluator_value((latest or {}).get("evaluator")),
             "progress_evaluation_date": (latest or {}).get("evaluation_date"),
             "progress_updated_at": (latest or {}).get("updated_at"),
             "progress_sources": latest_sources,

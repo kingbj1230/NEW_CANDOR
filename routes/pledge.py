@@ -487,6 +487,214 @@ def pledge_page():
 def promises_page():
     return render_template("promises.html")
 
+
+_PROMISE_STATS_PLEDGE_PAGE_SIZE = 1000
+_PROMISE_STATS_PLEDGE_MAX_PAGES = 50
+# PostgREST embeds the pledge tree and its latest progress rows in one request.
+# db-max-rows caps each embedded resource per parent row (1000), which is well
+# above any single pledge's node count.
+_PROMISE_STATS_EMBED_SELECT = (
+    "id,pledge_nodes("
+    "id,pledge_id,parent_id,content,"
+    "progress:pledge_node_progress(id,pledge_node_id,progress_rate,evaluation_date,created_at)"
+    ")"
+)
+_PROMISE_STATS_NODE_SELECT = "id,pledge_id,parent_id,content"
+_PROMISE_STATS_PROGRESS_SELECT = "id,pledge_node_id,progress_rate,evaluation_date,created_at"
+
+
+def _promise_progress_rate_to_score(rate_value):
+    try:
+        rate = float(rate_value)
+    except (TypeError, ValueError):
+        return None
+    if rate < 0:
+        return None
+    score = (rate / 20.0) if rate > 5 else rate
+    if score < 0 or score > 5:
+        return None
+    return round(score, 2)
+
+
+def _as_dict_rows(value):
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    if isinstance(value, dict):
+        return [value]
+    return []
+
+
+def _is_embed_unavailable_error(exc):
+    message = str(exc or "").lower()
+    markers = (
+        "relationship",
+        "could not find",
+        "embed",
+        "schema cache",
+        "failed to parse select",
+        "does not exist",
+        "pgrst200",
+        "pgrst204",
+    )
+    return any(marker in message for marker in markers)
+
+
+def _fetch_rows_with_offset_pages(table_name, query_params, *, page_size=1000, max_pages=200):
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(max_pages):
+        params = dict(query_params or {})
+        params["limit"] = str(size)
+        params["offset"] = str(offset)
+        page = _supabase_request("GET", table_name, query_params=params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
+
+def _fetch_pledge_progress_snapshot_embedded():
+    nodes_by_pledge = {}
+    progress_rows = []
+    offset = 0
+    for _ in range(_PROMISE_STATS_PLEDGE_MAX_PAGES):
+        rows = _supabase_request(
+            "GET",
+            "pledges",
+            query_params={
+                "select": _PROMISE_STATS_EMBED_SELECT,
+                "order": "id.asc",
+                "limit": str(_PROMISE_STATS_PLEDGE_PAGE_SIZE),
+                "offset": str(offset),
+            },
+        ) or []
+        if isinstance(rows, dict):
+            rows = [rows]
+        if not rows:
+            break
+        for pledge_row in rows:
+            pledge_id = str(pledge_row.get("id") or "")
+            if not pledge_id:
+                continue
+            for embedded_node in _as_dict_rows(pledge_row.get("pledge_nodes")):
+                node_row = dict(embedded_node)
+                embedded_progress = node_row.pop("progress", None)
+                if node_row.get("pledge_id") in (None, ""):
+                    node_row["pledge_id"] = pledge_id
+                nodes_by_pledge.setdefault(pledge_id, []).append(node_row)
+                for embedded_progress_row in _as_dict_rows(embedded_progress):
+                    progress_row = dict(embedded_progress_row)
+                    if progress_row.get("pledge_node_id") in (None, ""):
+                        progress_row["pledge_node_id"] = node_row.get("id")
+                    progress_rows.append(progress_row)
+        if len(rows) < _PROMISE_STATS_PLEDGE_PAGE_SIZE:
+            break
+        offset += len(rows)
+    return nodes_by_pledge, progress_rows
+
+
+def _fetch_pledge_progress_snapshot_fallback(pledge_ids):
+    nodes_by_pledge = {}
+    for chunk in _chunk_ids_for_in_filter(pledge_ids):
+        in_filter = _to_in_filter(chunk)
+        if not in_filter:
+            continue
+        node_rows = _fetch_rows_with_offset_pages(
+            "pledge_nodes",
+            {
+                "select": _PROMISE_STATS_NODE_SELECT,
+                "pledge_id": in_filter,
+                "order": "id.asc",
+            },
+        )
+        for node_row in node_rows:
+            pledge_id = str(node_row.get("pledge_id") or "")
+            if not pledge_id:
+                continue
+            nodes_by_pledge.setdefault(pledge_id, []).append(dict(node_row))
+
+    target_node_ids = []
+    for node_rows in nodes_by_pledge.values():
+        context = _build_progress_node_context(node_rows)
+        for target in context.get("progress_targets") or []:
+            target_id = target.get("id")
+            if target_id is not None:
+                target_node_ids.append(target_id)
+
+    progress_rows = []
+    for chunk in _chunk_ids_for_in_filter(target_node_ids):
+        in_filter = _to_in_filter(chunk)
+        if not in_filter:
+            continue
+        progress_rows.extend(
+            _fetch_rows_with_offset_pages(
+                "pledge_node_progress",
+                {
+                    "select": _PROMISE_STATS_PROGRESS_SELECT,
+                    "pledge_node_id": in_filter,
+                    "order": "id.asc",
+                },
+            )
+        )
+    return nodes_by_pledge, progress_rows
+
+
+def _zero_pledge_progress_stats(pledge_ids):
+    stats = {}
+    for pledge_id in pledge_ids or []:
+        if pledge_id is None:
+            continue
+        stats[str(pledge_id)] = {"target_count": 0, "evaluated_count": 0}
+    return stats
+
+
+def _build_pledge_progress_stats(pledge_ids):
+    stats = _zero_pledge_progress_stats(pledge_ids)
+    if not stats:
+        return stats
+
+    try:
+        try:
+            nodes_by_pledge, progress_rows = _fetch_pledge_progress_snapshot_embedded()
+        except RuntimeError as exc:
+            if not _is_embed_unavailable_error(exc):
+                raise
+            app.logger.warning("api_promises progress embed unavailable; using paginated fallback: %s", exc)
+            nodes_by_pledge, progress_rows = _fetch_pledge_progress_snapshot_fallback(list(stats.keys()))
+
+        latest_progress_by_node = _latest_progress_row_map(progress_rows)
+        for pledge_id, stat in stats.items():
+            node_rows = nodes_by_pledge.get(pledge_id) or []
+            if not node_rows:
+                continue
+            context = _build_progress_node_context(node_rows)
+            target_ids = [
+                target.get("id")
+                for target in (context.get("progress_targets") or [])
+                if target.get("id") is not None
+            ]
+            stat["target_count"] = len(target_ids)
+            evaluated = 0
+            for target_id in target_ids:
+                latest = latest_progress_by_node.get(str(target_id))
+                if not latest:
+                    continue
+                if _promise_progress_rate_to_score(latest.get("progress_rate")) is None:
+                    continue
+                evaluated += 1
+            stat["evaluated_count"] = evaluated
+        return stats
+    except Exception as exc:
+        app.logger.warning("api_promises progress stats failed; using zero counts: %s", exc)
+        return _zero_pledge_progress_stats(pledge_ids)
+
+
 @app.route("/api/promises", methods=["GET"])
 def api_promises():
     limit, offset = _pagination_params(default_limit=None, max_limit=500)
@@ -566,6 +774,8 @@ def api_promises():
             if not is_admin:
                 pledges = [p for p in pledges if str(p.get("status") or "active") != "hidden"]
 
+            progress_stats_by_pledge = _build_pledge_progress_stats([p.get("id") for p in pledges])
+
             def _progress_from_fulfillment(value):
                 try:
                     rate = float(value)
@@ -583,6 +793,7 @@ def api_promises():
 
                 category = str(pledge.get("category") or "").strip() or "미분류"
                 content = f"{category} 분야 공약입니다. 상세 내용은 후보 상세 페이지에서 확인할 수 있습니다."
+                pledge_progress_stat = progress_stats_by_pledge.get(str(pledge.get("id"))) or {}
 
                 cards.append(
                     {
@@ -594,6 +805,8 @@ def api_promises():
                         "promise_title": pledge_title,
                         "content": content,
                         "progress_rate": _progress_from_fulfillment(pledge.get("fulfillment_rate")),
+                        "evaluated_count": int(pledge_progress_stat.get("evaluated_count") or 0),
+                        "target_count": int(pledge_progress_stat.get("target_count") or 0),
                         "category": pledge.get("category"),
                         "election_id": pledge.get("election_id"),
                         "election_type": pledge.get("election_type"),

@@ -3,6 +3,7 @@ import time
 from threading import Lock
 
 from services import candidate_detail_service as _candidate_detail_service
+from services.public_privacy_service import sanitize_public_payload
 from routes_bootstrap import bind_core, runtime_error_response
 
 bind_core(globals())
@@ -463,7 +464,7 @@ def api_politicians():
     ) or []
     rows = _enrich_candidates_with_latest(rows)
 
-    return jsonify({"politicians": rows})
+    return jsonify({"politicians": sanitize_public_payload(rows)})
 
 @app.route("/api/politicians/<candidate_id>", methods=["GET"])
 def api_politician_detail(candidate_id):
@@ -720,6 +721,7 @@ def api_politician_detail(candidate_id):
     }
     if detail_warnings:
         payload["warning"] = f"partial_data:{','.join(detail_warnings)}"
+    payload = sanitize_public_payload(payload)
     response = jsonify(payload)
     payload_bytes = None
     if DEBUG_MODE:
@@ -875,6 +877,7 @@ def api_politician_pledge_detail(candidate_id, pledge_id):
     if warning:
         payload["warning"] = warning
 
+    payload = sanitize_public_payload(payload)
     response = jsonify(payload)
     payload_bytes = None
     if DEBUG_MODE:

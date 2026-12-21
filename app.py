@@ -743,6 +743,8 @@ def _enrich_candidates_with_latest(rows):
             "limit": "5000",
         },
         select_candidates=[
+            "id,candidate_id,election_id,party,result,created_at",
+            "id,candidate_id,election_id,party,result",
             "id,candidate_id,election_id,party,created_at",
             "id,candidate_id,election_id,party",
             "id,candidate_id,election_id",
@@ -807,6 +809,7 @@ def _enrich_candidates_with_latest(rows):
         election_info = election_map.get(str(election_id)) or {}
 
         row["party"] = latest_link.get("party")
+        row["result"] = latest_link.get("result")
         row["position"] = latest_term.get("position")
         row["term_start"] = latest_term.get("term_start")
         row["term_end"] = latest_term.get("term_end")
