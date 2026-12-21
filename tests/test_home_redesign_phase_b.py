@@ -77,8 +77,9 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
 
     def test_topic_entry_hands_keyword_to_promise_list(self):
         self.assertIn('id="homeTopics"', self.index)
-        self.assertIn("data-home-topic", self.home_js)
-        self.assertIn("promise_list_state_v1", self.home_js)
+        # Phase C: the topic travels via ?topic= so the list applies
+        # the same predicate the home count used.
+        self.assertIn('"/promises?topic="', self.home_js)
 
     def test_existing_home_links_and_admin_panel_kept(self):
         for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"',
@@ -87,7 +88,7 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("css/index.css', v='20261221r2'", self.index)
-        self.assertIn("js/home.js', v='20261221r1'", self.index)
+        self.assertIn("js/home.js', v='20261221r2'", self.index)
         self.assertIn("var(--candora-paper,", self.index_css)
         self.assertIn("var(--candora-font-serif,", self.index_css)
 

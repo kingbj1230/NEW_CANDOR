@@ -62,7 +62,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         # Versioned static assets are cached immutably for a year; changing
         # browse.js without bumping ?v= leaves visitors on the old file.
         for tpl in (self.politicians, self.promises):
-            self.assertIn("js/browse.js', v='20261221r7'", tpl)
+            self.assertIn("js/browse.js', v='20261221r8'", tpl)
 
 
 if __name__ == "__main__":

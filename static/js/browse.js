@@ -11,6 +11,60 @@ const POLITICIAN_CACHE_STALE_MS = 10 * 60 * 1000;
 let politicianFetchPromise = null;
 const PROMISE_LIST_STATE_KEY = "promise_list_state_v1";
 
+// Topic groups are a UI mapping over the existing (overlapping) field
+// categories; taxonomy consolidation is a data-side task. Keep in sync
+// with TOPIC_GROUPS in home.js: the home topic count and this list
+// filter must use the exact same category-keyword predicate so the
+// number on the home matches the filtered result count here.
+const PROMISE_TOPIC_GROUPS = [
+  { label: "경제 · 재정", keywords: ["재정", "경제"] },
+  { label: "복지 · 보건", keywords: ["복지", "보건"] },
+  { label: "교육", keywords: ["교육"] },
+  { label: "국방 · 외교 · 통일", keywords: ["국방", "통일", "외교"] },
+  { label: "정치 · 행정 · 사법", keywords: ["정치", "행정", "사법"] },
+  { label: "산업 · 과학기술", keywords: ["산업", "과학", "정보통신"] },
+  { label: "노동", keywords: ["노동"] },
+  { label: "건설 · 교통 · 주거", keywords: ["건설", "교통", "주거"] },
+  { label: "환경 · 기후", keywords: ["환경", "기후"] },
+  { label: "농림 · 수산", keywords: ["농림", "수산", "농민"] },
+];
+
+function promiseTopicGroup(label) {
+  return PROMISE_TOPIC_GROUPS.find((group) => group.label === label) || null;
+}
+
+function promiseMatchesTopic(row, label) {
+  const group = promiseTopicGroup(label);
+  if (!group) return true;
+  const category = String(row?.category || "");
+  return group.keywords.some((keyword) => category.includes(keyword));
+}
+
+// Office axis for the filter hierarchy (직책 → 선거 → 지역구 → 정당 →
+// 주제 → 상태). Derived from election_type so 국회의원 data slots in
+// without a structure change once it arrives.
+function promiseOfficeLabel(row) {
+  const type = String(row?.election_type || "").trim();
+  if (type.includes("국회") || type.includes("총선")) return "국회의원";
+  if (type.includes("대통령")) return "대통령";
+  return type;
+}
+
+// Score bands for the status filter. The list API does not yet say
+// whether a pledge was evaluated (evaluated_count is pending), so a
+// real 0 and an unevaluated pledge cannot be told apart here; the UI
+// says so next to the filter instead of pretending otherwise.
+function promiseMatchesStatus(row, status) {
+  if (!status) return true;
+  const score = Number(row?.progress_rate);
+  if (!Number.isFinite(score)) return false;
+  if (status === "high") return score >= 4;
+  if (status === "mid-high") return score >= 3 && score < 4;
+  if (status === "mid-low") return score >= 2 && score < 3;
+  if (status === "low") return score < 2;
+  return true;
+}
+
 function debounce(fn, wait = 120) {
   let timer = null;
   return (...args) => {
@@ -92,8 +146,11 @@ function savePromiseListState() {
     const state = {
       keyword: document.getElementById("promiseSearchInput")?.value || "",
       candidateId: document.getElementById("promiseCandidateFilter")?.value || "",
+      office: document.getElementById("promiseOfficeFilter")?.value || "",
       electionId: document.getElementById("promiseElectionFilter")?.value || "",
+      party: document.getElementById("promisePartyFilter")?.value || "",
       category: document.getElementById("promiseCategoryFilter")?.value || "",
+      status: document.getElementById("promiseStatusFilter")?.value || "",
       sort: document.getElementById("promiseSortSelect")?.value || "recent",
       scrollY: window.scrollY || 0,
       savedAt: Date.now(),
@@ -119,8 +176,18 @@ function restorePromiseListState() {
     };
     setValue("promiseSearchInput", state.keyword || "");
     setValue("promiseCandidateFilter", state.candidateId || "");
+    setValue("promiseOfficeFilter", state.office || "");
     setValue("promiseElectionFilter", state.electionId || "");
-    setValue("promiseCategoryFilter", state.category || "");
+    setValue("promisePartyFilter", state.party || "");
+    // Older saved states hold a raw category instead of a topic group;
+    // map it to the group that contains it so back-navigation still
+    // restores a comparable filter.
+    const savedTopic = promiseTopicGroup(state.category)
+      ? state.category
+      : (PROMISE_TOPIC_GROUPS.find((group) =>
+          group.keywords.some((keyword) => String(state.category || "").includes(keyword)))?.label || "");
+    setValue("promiseCategoryFilter", savedTopic);
+    setValue("promiseStatusFilter", state.status || "");
     setValue("promiseSortSelect", state.sort || "recent");
     return state;
   } catch (_err) {
@@ -367,18 +434,19 @@ function renderPromises(items) {
   if (!listEl) return;
 
   if (!items.length) {
-    listEl.innerHTML = '<p class="empty">조건에 맞는 공약이 없습니다.</p>';
+    listEl.innerHTML = '<p class="empty">조건에 맞는 공약이 없습니다. 필터를 초기화하거나 조건을 넓혀 보세요.</p>';
     return;
   }
 
   listEl.innerHTML = items
     .map((row) => {
       const candidateName = candidateMap.get(String(row.candidate_id))?.name || "정치인 정보 없음";
-      const electionLine = `${row.election_type || "선거"} · ${formatPresidentialElectionTitle(row.election_title)} · ${toDateLabel(row.election_date)}`;
-      const partyLine = `${row.party || "-"} · ${row.result || "-"} · 기호 ${row.candidate_number ?? "-"}`;
+      const office = promiseOfficeLabel(row);
+      const electionLine = `${formatPresidentialElectionTitle(row.election_title)} · ${toDateLabel(row.election_date)}`;
+      const partyLine = [office, row.party, row.result].map((v) => String(v || "").trim()).filter(Boolean).join(" · ");
       const categoryInfo = splitCategory(row.category);
       const progressValue = progressText(row.progress_rate);
-      const progressTitle = progressValue === "미평가" ? "미평가" : `이행률 ${progressValue}`;
+      const progressTitle = progressValue === "미평가" ? "미평가" : `이행 점수 ${progressValue} (세부 이행항목별 점수의 평균)`;
       const progressWidth = progressPercent(row.progress_rate);
       const content = promiseSummaryText(row);
       const candidateId = escapeHtml(normalizeCandidateId(row.candidate_id));
@@ -388,7 +456,7 @@ function renderPromises(items) {
 
       return `
       <article
-        class="promise-card clickable no-avatar"
+        class="promise-card promise-row clickable no-avatar"
         data-candidate-id="${candidateId}"
         data-candidate-election-id="${candidateElectionId}"
         data-pledge-id="${pledgeId}"
@@ -396,26 +464,25 @@ function renderPromises(items) {
         tabindex="0"
         aria-label="${ariaName}"
       >
-        <div class="promise-content">
-          <p class="bio">${escapeHtml(candidateName)}</p>
+        <div class="promise-row-main">
           <h3 class="promise-name">${escapeHtml(row.promise_title || "제목 없음")}</h3>
-          <p class="bio">${escapeHtml(electionLine)}</p>
-          <p class="bio">${escapeHtml(partyLine)}</p>
           ${content ? `<p class="promise-summary">${escapeHtml(content)}</p>` : ""}
-
-          <div class="promise-progress-row" title="${escapeHtml(progressTitle)}">
-            <div class="promise-progress-track"><span style="width:${progressWidth}%;"></span></div>
-            <span class="promise-progress-value">${escapeHtml(progressValue)}</span>
-          </div>
-
-          <div class="promise-meta">
-            <span class="category">${escapeHtml(categoryInfo.primary)}</span>
-            ${categoryInfo.secondary ? `<span class="category-sub">${escapeHtml(categoryInfo.secondary)}</span>` : ""}
-          </div>
-
           <div class="card-actions-row">
-            <button type="button" class="report-btn" data-action="report-pledge" data-id="${pledgeId}">신고</button>
+            <button type="button" class="report-btn report-btn-quiet" data-action="report-pledge" data-id="${pledgeId}">정보 신고</button>
           </div>
+        </div>
+        <div class="promise-row-who">
+          <p class="promise-row-candidate">${escapeHtml(candidateName)}</p>
+          <p class="bio">${escapeHtml(electionLine)}</p>
+          <p class="bio">${escapeHtml(partyLine || "-")}</p>
+        </div>
+        <div class="promise-meta">
+          <span class="category">${escapeHtml(categoryInfo.primary)}</span>
+          ${categoryInfo.secondary ? `<span class="category-sub">${escapeHtml(categoryInfo.secondary)}</span>` : ""}
+        </div>
+        <div class="promise-progress-row" title="${escapeHtml(progressTitle)}">
+          <span class="promise-progress-value">${escapeHtml(progressValue)}</span>
+          <div class="promise-progress-track"><span style="width:${progressWidth}%;"></span></div>
         </div>
       </article>
     `;
@@ -512,15 +579,18 @@ function getPromiseFilterValues() {
   return {
     keyword: document.getElementById("promiseSearchInput")?.value.trim().toLowerCase() || "",
     candidateId: document.getElementById("promiseCandidateFilter")?.value || "",
+    office: document.getElementById("promiseOfficeFilter")?.value || "",
     electionId: document.getElementById("promiseElectionFilter")?.value || "",
+    party: document.getElementById("promisePartyFilter")?.value || "",
     category: document.getElementById("promiseCategoryFilter")?.value || "",
+    status: document.getElementById("promiseStatusFilter")?.value || "",
     sort: document.getElementById("promiseSortSelect")?.value || "recent",
   };
 }
 
 function hasActivePromiseFilters() {
   const v = getPromiseFilterValues();
-  return Boolean(v.keyword || v.candidateId || v.electionId || v.category);
+  return Boolean(v.keyword || v.candidateId || v.office || v.electionId || v.party || v.category || v.status);
 }
 
 function promiseCandidateName(row) {
@@ -541,6 +611,13 @@ function sortPromiseCards(rows, sortMode = "recent") {
     const dateB = String(b.election_date || "");
     if (sortMode === "oldest") {
       const byDate = dateA.localeCompare(dateB);
+      if (byDate !== 0) return byDate;
+    } else if (sortMode === "score-desc" || sortMode === "score-asc") {
+      const scoreA = Number(a.progress_rate);
+      const scoreB = Number(b.progress_rate);
+      const byScore = sortMode === "score-desc" ? scoreB - scoreA : scoreA - scoreB;
+      if (Number.isFinite(byScore) && byScore !== 0) return byScore;
+      const byDate = dateB.localeCompare(dateA);
       if (byDate !== 0) return byDate;
     } else if (sortMode === "candidate") {
       const byCandidate = promiseCandidateName(a).localeCompare(promiseCandidateName(b), "ko");
@@ -564,15 +641,17 @@ function sortPromiseCards(rows, sortMode = "recent") {
 }
 
 function filterPromiseCards() {
-  const { keyword, candidateId, electionId, category, sort } = getPromiseFilterValues();
+  const { keyword, candidateId, office, electionId, party, category, status, sort } = getPromiseFilterValues();
   const filtered = cachedPromiseCards.filter((row) => {
     const candidateName = candidateMap.get(String(row.candidate_id))?.name || "";
-    const categoryInfo = splitCategory(row.category);
     const keywordMatched = !keyword || [row.promise_title, candidateName].some((v) => String(v || "").toLowerCase().includes(keyword));
     const candidateMatched = !candidateId || String(row.candidate_id || "") === String(candidateId);
+    const officeMatched = !office || promiseOfficeLabel(row) === office;
     const electionMatched = !electionId || String(row.election_id || "") === String(electionId);
-    const categoryMatched = !category || String(categoryInfo.primary || "") === category;
-    return keywordMatched && candidateMatched && electionMatched && categoryMatched;
+    const partyMatched = !party || String(row.party || "").trim() === party;
+    const categoryMatched = !category || promiseMatchesTopic(row, category);
+    const statusMatched = promiseMatchesStatus(row, status);
+    return keywordMatched && candidateMatched && officeMatched && electionMatched && partyMatched && categoryMatched && statusMatched;
   });
 
   return sortPromiseCards(filtered, sort);
@@ -628,22 +707,48 @@ function populateElectionFilter() {
   if (current && rows.some((row) => String(row.id) === String(current))) select.value = current;
 }
 
+function populateOfficeFilter() {
+  const select = document.getElementById("promiseOfficeFilter");
+  const field = document.getElementById("promiseOfficeField");
+  if (!select) return;
+  const current = select.value;
+  const offices = Array.from(
+    new Set(cachedPromiseCards.map((row) => promiseOfficeLabel(row)).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "ko"));
+  select.innerHTML = '<option value="">전체 직책</option>' + offices.map((office) => `<option value="${escapeHtml(office)}">${escapeHtml(office)}</option>`).join("");
+  if (current && offices.includes(current)) select.value = current;
+  // The axis is in place for 국회의원 expansion; show it once the data
+  // actually carries an office value.
+  if (field) field.hidden = offices.length === 0;
+}
+
+function populatePartyFilter() {
+  const select = document.getElementById("promisePartyFilter");
+  if (!select) return;
+  const current = select.value;
+  const parties = Array.from(
+    new Set(cachedPromiseCards.map((row) => String(row.party || "").trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "ko"));
+  select.innerHTML = '<option value="">전체 정당</option>' + parties.map((party) => `<option value="${escapeHtml(party)}">${escapeHtml(party)}</option>`).join("");
+  if (current && parties.includes(current)) select.value = current;
+}
+
 function populateCategoryFilter() {
   const select = document.getElementById("promiseCategoryFilter");
   if (!select) return;
   const current = select.value;
 
-  const categories = Array.from(
-    new Set(
-      cachedPromiseCards
-        .map((row) => splitCategory(row.category).primary)
-        .map((v) => String(v || "").trim())
-        .filter(Boolean)
-    )
-  ).sort((a, b) => a.localeCompare(b, "ko"));
+  // Only topic groups that actually match pledges are offered, with the
+  // same counts the home topic entry shows.
+  const groups = PROMISE_TOPIC_GROUPS
+    .map((group) => ({
+      label: group.label,
+      count: cachedPromiseCards.filter((row) => promiseMatchesTopic(row, group.label)).length,
+    }))
+    .filter((group) => group.count > 0);
 
-  select.innerHTML = '<option value="">전체 카테고리</option>' + categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-  if (current && categories.includes(current)) select.value = current;
+  select.innerHTML = '<option value="">전체 주제</option>' + groups.map((group) => `<option value="${escapeHtml(group.label)}">${escapeHtml(group.label)} (${group.count}건)</option>`).join("");
+  if (current && groups.some((group) => group.label === current)) select.value = current;
 }
 
 async function fetchPoliticians() {
@@ -773,8 +878,11 @@ function bindPoliticianPage() {
 function bindPromisePage() {
   const input = document.getElementById("promiseSearchInput");
   const candidate = document.getElementById("promiseCandidateFilter");
+  const office = document.getElementById("promiseOfficeFilter");
   const election = document.getElementById("promiseElectionFilter");
+  const party = document.getElementById("promisePartyFilter");
   const category = document.getElementById("promiseCategoryFilter");
+  const status = document.getElementById("promiseStatusFilter");
   const sort = document.getElementById("promiseSortSelect");
   const resetBtn = document.getElementById("promiseFilterResetBtn");
   const listEl = document.getElementById("promiseList");
@@ -789,14 +897,20 @@ function bindPromisePage() {
 
   input?.addEventListener("input", debounce(renderFiltered, 120));
   candidate?.addEventListener("change", renderFiltered);
+  office?.addEventListener("change", renderFiltered);
   election?.addEventListener("change", renderFiltered);
+  party?.addEventListener("change", renderFiltered);
   category?.addEventListener("change", renderFiltered);
+  status?.addEventListener("change", renderFiltered);
   sort?.addEventListener("change", renderFiltered);
   resetBtn?.addEventListener("click", () => {
     if (input) input.value = "";
     if (candidate) candidate.value = "";
+    if (office) office.value = "";
     if (election) election.value = "";
+    if (party) party.value = "";
     if (category) category.value = "";
+    if (status) status.value = "";
     if (sort) sort.value = "recent";
     renderFiltered();
     setBrowseMessage("검색 조건을 초기화했습니다. 최근 선거 공약부터 표시합니다.", "info");
@@ -810,7 +924,9 @@ function bindPromisePage() {
         await reportTarget({ pledgeId: reportButton.getAttribute("data-id") });
         await fetchPromiseCards(true);
         populateCandidateFilter();
+        populateOfficeFilter();
         populateElectionFilter();
+        populatePartyFilter();
         populateCategoryFilter();
         renderFiltered();
         setBrowseMessage("신고가 접수되었고 숨김 처리되었습니다.", "success");
@@ -855,9 +971,17 @@ function bindPromisePage() {
     try {
       await fetchPromiseCards();
       populateCandidateFilter();
+      populateOfficeFilter();
       populateElectionFilter();
+      populatePartyFilter();
       populateCategoryFilter();
       const restoredState = restorePromiseListState();
+      // A topic handed over from the home (?topic=주제) wins over the
+      // restored list state so the home count matches this result.
+      const topicParam = new URLSearchParams(window.location.search).get("topic") || "";
+      if (topicParam && promiseTopicGroup(topicParam) && category) {
+        category.value = topicParam;
+      }
       renderFiltered();
       const navType = performance.getEntriesByType?.("navigation")?.[0]?.type;
       if (restoredState && navType === "back_forward" && Number(restoredState.scrollY) > 0) {

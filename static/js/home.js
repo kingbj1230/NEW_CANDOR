@@ -45,7 +45,8 @@
 
   // Topic groups are a UI mapping over the existing (overlapping) field
   // categories; the taxonomy consolidation itself is a data-side task.
-  // `search` is the keyword handed to the promise list.
+  // Keep in sync with PROMISE_TOPIC_GROUPS in browse.js: the home
+  // count and the list filter must use the same predicate.
   var TOPIC_GROUPS = [
     { label: "경제 · 재정", search: "경제", keywords: ["재정", "경제"] },
     { label: "복지 · 보건", search: "복지", keywords: ["복지", "보건"] },
@@ -270,7 +271,7 @@
           return category.indexOf(keyword) !== -1;
         });
       }).length;
-      return { label: group.label, search: group.search, count: count };
+      return { label: group.label, count: count };
     })
       .filter(function (group) { return group.count > 0; })
       .sort(function (a, b) { return b.count - a.count; })
@@ -282,7 +283,10 @@
     container.innerHTML = counts
       .map(function (group) {
         return (
-          '<a class="home-topic" href="/promises" data-home-topic="' + escapeHtml(group.search) + '">' +
+          // The topic label travels in the URL and the promise list
+          // applies the exact same category-keyword predicate used for
+          // this count, so the number here matches the list result.
+          '<a class="home-topic" href="/promises?topic=' + encodeURIComponent(group.label) + '">' +
           "<span>" + escapeHtml(group.label) + "</span>" +
           "<strong>" + group.count.toLocaleString("ko-KR") + "건</strong>" +
           "</a>"
@@ -291,32 +295,8 @@
       .join("");
   }
 
-  function bindTopicLinks() {
-    document.addEventListener("click", function (event) {
-      var link = event.target.closest?.("[data-home-topic]");
-      if (!link) return;
-      try {
-        sessionStorage.setItem(
-          "promise_list_state_v1",
-          JSON.stringify({
-            keyword: link.getAttribute("data-home-topic") || "",
-            candidateId: "",
-            electionId: "",
-            category: "",
-            sort: "recent",
-            scrollY: 0,
-            savedAt: Date.now(),
-          })
-        );
-      } catch (_err) {
-        // Storage failure just means the list opens unfiltered.
-      }
-    });
-  }
-
   function init() {
     if (!document.getElementById("homeMetrics")) return;
-    bindTopicLinks();
 
     loadSource("progress", function (data) {
       state.progress = data;
