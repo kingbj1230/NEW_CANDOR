@@ -7,9 +7,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/static-pages.css">
+  <link rel="stylesheet" href="../css/static-pages.css?v=20261221r1">
 </head>
 <body>
+  <header class="site-nav">
+    <a class="site-nav-brand" href="/">Candora</a>
+    <nav class="site-nav-links" aria-label="주요 메뉴">
+      <a href="/promises">공약 살펴보기</a>
+      <a href="/politicians">정치인</a>
+      <a href="/progress">이행현황</a>
+    </nav>
+  </header>
   <main class="page-shell">
     <article class="page-card">
       <span class="page-tag">ABOUT</span>
@@ -45,13 +53,51 @@
         </ul>
       </section>
 
+
+      <section>
+        <h2>운영 주체</h2>
+        <p>
+          Candora는 서비스 운영자가 데이터 등록·검수와 신고 처리를 맡아 운영합니다.
+          데이터 수정 요청이나 운영 관련 문의는 <a href="contact.html">문의 페이지</a>의
+          문의 메일로 보내주세요.
+        </p>
+      </section>
+
+      <section id="evaluation-criteria">
+        <h2>이행 평가 기준</h2>
+        <p>
+          이행 점수는 세부 항목마다 <strong>5점 만점</strong>으로 평가합니다.
+          중간 단계는 0.5점 단위로 구분합니다.
+        </p>
+        <ul>
+          <li><strong>5점</strong> — 완료되었거나 기한 내 완료가 확실하고, 목표가 충족된 경우</li>
+          <li><strong>4점</strong> — 예산과 세부 일정이 확정되어 진행 중이거나, 정책 시행으로 사실상 이행된 경우</li>
+          <li><strong>3점</strong> — 추진 중이지만 계획 축소·변경이 있거나, 법안 통과 등 제도 단계에 머문 경우</li>
+          <li><strong>2점</strong> — 논의·협의 또는 법안 발의 단계로, 구체적인 집행 계획이 아직 없는 경우</li>
+          <li><strong>1점</strong> — 실질 이행으로 보기 어렵거나 상징적인 활동 수준에 머문 경우</li>
+          <li><strong>0점</strong> — 착수되지 않았거나 중단·무산되어 이행이 불가능한 경우</li>
+        </ul>
+        <p>
+          아직 평가하지 않은 항목은 0점이 아니라 <strong>미평가</strong>로 표시합니다.
+          평가에는 근거 출처를 함께 연결하며, 출처가 없는 평가는 그 사실이 화면에 표시됩니다.
+        </p>
+        <p>상태 표시는 다음 뜻으로 사용합니다.</p>
+        <ul>
+          <li><strong>계획</strong> — 아직 착수 전이거나 계획 단계</li>
+          <li><strong>진행 중</strong> — 실행이 진행되고 있는 상태</li>
+          <li><strong>부분 완료</strong> — 일부만 완료된 상태</li>
+          <li><strong>완료</strong> — 이행이 완료된 상태</li>
+          <li><strong>실패·중단</strong> — 무산되었거나 추진이 중단된 상태</li>
+        </ul>
+      </section>
+
       <section class="notice-box" aria-label="베타 안내">
         <h2>베타 서비스 안내</h2>
         <p>현재 베타 서비스에서는 대통령 후보자 정보를 우선 제공합니다.</p>
         <p>국회의원 및 기타 직책 정보는 추후 순차적으로 추가될 예정입니다.</p>
       </section>
 
-      <p class="meta">최종 업데이트: 2026-03-25</p>
+      <p class="meta">최종 업데이트: 2026-12-21</p>
       <p class="bottom-link"><a href="/">메인으로 돌아가기</a></p>
     </article>
   </main>

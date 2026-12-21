@@ -1,0 +1,75 @@
+import os
+import unittest
+
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _read(rel_path):
+    with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8-sig") as fh:
+        return fh.read()
+
+
+class TrustAndTerminologyTests(unittest.TestCase):
+    """P2 trust/terminology polish.
+
+    The about page must explain who operates the service and how pledges
+    are scored, static pages keep the main navigation, and public labels
+    use 정치인/세부 항목 instead of 후보/노드 internal wording.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.about = _read(os.path.join("static", "pages", "about.html"))
+        cls.privacy = _read(os.path.join("static", "pages", "privacy.html"))
+        cls.contact = _read(os.path.join("static", "pages", "contact.html"))
+        cls.static_css = _read(os.path.join("static", "css", "static-pages.css"))
+        cls.layout = _read(os.path.join("templates", "layout.html"))
+        cls.promises = _read(os.path.join("templates", "promises.html"))
+        cls.politicians = _read(os.path.join("templates", "politicians.html"))
+        cls.progress = _read(os.path.join("templates", "progress.html"))
+        cls.browse_js = _read(os.path.join("static", "js", "browse.js"))
+        cls.detail_js = _read(os.path.join("static", "js", "politicianDetail.js"))
+
+    def test_about_explains_operator_and_evaluation_criteria(self):
+        self.assertIn("운영 주체", self.about)
+        self.assertIn('id="evaluation-criteria"', self.about)
+        self.assertIn("5점 만점", self.about)
+        self.assertIn("미평가", self.about)
+        for status in ("계획", "진행 중", "부분 완료", "완료", "실패·중단"):
+            self.assertIn(status, self.about)
+
+    def test_static_pages_keep_main_navigation(self):
+        for page in (self.about, self.privacy, self.contact):
+            self.assertIn('class="site-nav"', page)
+            self.assertIn('href="/promises"', page)
+            self.assertIn('href="/politicians"', page)
+            self.assertIn('href="/progress"', page)
+            self.assertIn("static-pages.css?v=20261221r1", page)
+        self.assertIn(".site-nav", self.static_css)
+
+    def test_progress_links_to_evaluation_criteria(self):
+        self.assertIn("/static/pages/about.html#evaluation-criteria", self.progress)
+        self.assertIn("평가 기준 보기", self.progress)
+
+    def test_public_labels_use_politician_not_candidate(self):
+        self.assertIn("전체 정치인", self.promises)
+        self.assertIn("정치인 이름순", self.promises)
+        self.assertNotIn("전체 후보", self.promises)
+        self.assertNotIn("후보 이름순", self.promises)
+        self.assertIn("전체 정치인", self.browse_js)
+        self.assertIn("정치인 정보 없음", self.browse_js)
+        self.assertIn("정치인·선거별 이행현황", self.progress)
+
+    def test_internal_node_wording_replaced(self):
+        self.assertIn("세부 항목 ${nodeCount}개", self.detail_js)
+        self.assertNotIn("노드 ${nodeCount}개", self.detail_js)
+        self.assertNotIn('"노드 없음"', self.detail_js)
+
+    def test_locked_registration_menu_explains_login(self):
+        self.assertIn("app-nav-lock-chip", self.layout)
+        self.assertIn("로그인 필요", self.layout)
+
+
+if __name__ == "__main__":
+    unittest.main()
