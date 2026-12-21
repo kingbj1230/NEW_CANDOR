@@ -151,6 +151,21 @@
   cursor: pointer;
 }
 
+.politician-controls-grid {
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(130px, 1fr)) auto;
+}
+
+.politician-controls-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.politician-controls-actions button {
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .politician-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -165,6 +180,7 @@
   padding: 16px 16px 14px;
   box-shadow: 0 14px 26px rgba(18, 35, 70, 0.09);
   transition: transform 0.22s ease, box-shadow 0.22s ease;
+  cursor: pointer;
 }
 
 .politician-card:hover {
@@ -198,15 +214,17 @@
 }
 
 .action-chip {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
   background: #f5f6f8;
   border: 1px solid #eceff4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .action-primary {
@@ -1996,4 +2014,30 @@
   padding: 7px 11px;
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+.politician-card .card-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.report-btn-quiet {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-height: 40px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.report-btn-quiet:hover,
+.report-btn-quiet:focus-visible {
+  color: #be123c;
+  background: #fff1f2;
 }
