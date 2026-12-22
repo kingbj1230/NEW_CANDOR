@@ -345,6 +345,30 @@ class PledgeHistorySlimTests(_FakeSupabaseMixin, unittest.TestCase):
         self.assertEqual(pledge.get("evaluated_count"), 2)
         self.assertEqual(pledge.get("target_count"), 2)
 
+    def test_history_latest_drops_duplicate_alias_keys_but_keeps_children(self):
+        default = self._get(progress_rows=self._multi_history_progress_rows()).get_json() or {}
+        app_module._api_cache.clear()
+        slim = self._get("?history=latest", progress_rows=self._multi_history_progress_rows()).get_json() or {}
+
+        default_goal = default["pledge"]["goals"][0]
+        default_strategy = default_goal["children"][0]
+        self.assertIn("promises", default_goal)
+        self.assertIn("items", default_strategy)
+
+        slim_goal = slim["pledge"]["goals"][0]
+        slim_strategy = slim_goal["children"][0]
+        self.assertNotIn("promises", slim_goal)
+        self.assertNotIn("items", slim_strategy)
+        # children still carries the full tree in the same order.
+        self.assertEqual(
+            [child["id"] for child in slim_goal["children"]],
+            [child["id"] for child in default_goal["children"]],
+        )
+        self.assertEqual(
+            [child["id"] for child in slim_strategy["children"]],
+            [child["id"] for child in default_strategy["children"]],
+        )
+
     def test_history_compact_alias_and_unknown_value(self):
         rows = self._multi_history_progress_rows()
         compact = self._get("?history=compact", progress_rows=rows)
@@ -370,7 +394,7 @@ class PledgeHistorySlimTests(_FakeSupabaseMixin, unittest.TestCase):
         full_bytes = len(json.dumps(default.get_json(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         slim_bytes = len(json.dumps(latest.get_json(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         self.assertLess(slim_bytes, full_bytes)
-        self.assertLess(slim_bytes, full_bytes * 0.6)
+        self.assertLess(slim_bytes, full_bytes * 0.5)
 
     def test_history_latest_keeps_cdn_cache_headers(self):
         default = self._get(progress_rows=self._multi_history_progress_rows())

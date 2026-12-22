@@ -125,8 +125,11 @@ def attach_pledge_tree_rows(
         return pledges
 
     # Optional slim mode (?history=latest): keep only the newest N entries of
-    # each node's progress_history (already sorted newest first) and expose
-    # progress_history_count with the original count. Default is unchanged.
+    # each node's progress_history (already sorted newest first), expose
+    # progress_history_count with the original count, and drop the legacy
+    # duplicate alias keys (promises/items) that repeat the same children
+    # subtrees (they accounted for most of a big pledge's payload). Default
+    # is unchanged.
     history_limit = None
     if progress_history_limit is not None:
         try:
@@ -429,13 +432,16 @@ def attach_pledge_tree_rows(
         payload["children"] = child_payloads
 
         # Backward compatibility for endpoints still reading 3-level keys.
-        node_level = safe_int(node_row.get("level"), 0)
-        node_type = str(node_row.get("node_type") or "").strip().lower()
-        node_name = str(node_row.get("name") or "").strip().lower()
-        if node_level <= 1 or node_type == "goal" or node_name == "goal":
-            payload["promises"] = child_payloads
-        elif node_level == 2 or node_type in {"strategy", "promise"} or node_name == "promise":
-            payload["items"] = child_payloads
+        # Slim mode omits these duplicate aliases: `children` above always
+        # carries the same list and the site's readers prefer it.
+        if history_limit is None:
+            node_level = safe_int(node_row.get("level"), 0)
+            node_type = str(node_row.get("node_type") or "").strip().lower()
+            node_name = str(node_row.get("name") or "").strip().lower()
+            if node_level <= 1 or node_type == "goal" or node_name == "goal":
+                payload["promises"] = child_payloads
+            elif node_level == 2 or node_type in {"strategy", "promise"} or node_name == "promise":
+                payload["items"] = child_payloads
         return payload
 
     goals_by_pledge = {}
