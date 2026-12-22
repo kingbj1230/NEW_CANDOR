@@ -49,7 +49,7 @@ class MobileAccessibilityPolishTests(unittest.TestCase):
     def test_korean_toggler_label_and_versions(self):
         self.assertIn('aria-label="메뉴 열기/닫기"', self.layout)
         self.assertIn("css/main.css', v='20261222r7'", self.layout)
-        self.assertIn("css/progress.css', v='20261222r3'", self.progress_tpl)
+        self.assertIn("css/progress.css', v='20261222r4'", self.progress_tpl)
         for page in ("about", "privacy", "contact", "terms"):
             html = _read(os.path.join("static", "pages", f"{page}.html"))
             self.assertIn("../css/static-pages.css?v=20261222r1", html)
