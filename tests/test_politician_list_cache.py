@@ -20,7 +20,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         cls.promises = _read("templates", "promises.html")
 
     def test_politician_session_cache_like_promise_cache(self):
-        self.assertIn('POLITICIAN_CACHE_KEY = "politician_list_cache_v20261221"', self.browse)
+        self.assertIn('POLITICIAN_CACHE_KEY = "politician_list_cache_v20261222"', self.browse)
         self.assertIn("POLITICIAN_CACHE_TTL_MS = 90 * 1000", self.browse)
         self.assertIn("function readPoliticiansCache", self.browse)
         self.assertIn("function writePoliticiansCache", self.browse)
@@ -51,8 +51,8 @@ class PoliticianListCacheTest(unittest.TestCase):
         self.assertIn("js/list-prefetch.js', v='20261221r2'", self.layout)
         self.assertIn('"/politicians"', self.prefetch)
         self.assertIn('"/promises"', self.prefetch)
-        self.assertIn('"politician_list_cache_v20261221"', self.prefetch)
-        self.assertIn('"promise_cards_cache_v20260325"', self.prefetch)
+        self.assertIn('"politician_list_cache_v20261222"', self.prefetch)
+        self.assertIn('"promise_cards_cache_v20261222"', self.prefetch)
         for event in ("mouseover", "focusin", "touchstart"):
             self.assertIn(f'"{event}"', self.prefetch)
         # No idle prefetch of the heavy list APIs.
@@ -62,7 +62,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         # Versioned static assets are cached immutably for a year; changing
         # browse.js without bumping ?v= leaves visitors on the old file.
         for tpl in (self.politicians, self.promises):
-            self.assertIn("js/browse.js', v='20261221r11'", tpl)
+            self.assertIn("js/browse.js', v='20261222r12'", tpl)
 
 
 if __name__ == "__main__":

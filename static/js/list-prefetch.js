@@ -7,7 +7,7 @@
   var TARGETS = {
     "/politicians": {
       api: "/api/politicians",
-      cacheKey: "politician_list_cache_v20261221",
+      cacheKey: "politician_list_cache_v20261222",
       build: function (payload) {
         return { politicians: Array.isArray(payload?.politicians) ? payload.politicians : [] };
       },
@@ -21,7 +21,7 @@
     },
     "/promises": {
       api: "/api/promises",
-      cacheKey: "promise_cards_cache_v20260325",
+      cacheKey: "promise_cards_cache_v20261222",
       build: function (payload) {
         return {
           candidates: Array.isArray(payload?.candidates) ? payload.candidates : [],

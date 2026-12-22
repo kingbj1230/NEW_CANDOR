@@ -63,8 +63,8 @@ class WinnersFirstExposureTests(unittest.TestCase):
         self.assertIn("당선자 공약 수", self.index)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("js/browse.js', v='20261221r11'", self.politicians)
-        self.assertIn("js/browse.js', v='20261221r11'", self.promises)
+        self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
+        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
         self.assertIn("js/home.js', v='20261221r4'", self.index)
 
 

@@ -1,19 +1,19 @@
 let cachedPoliticians = [];
 let cachedPromiseCards = [];
 let candidateMap = new Map();
-const PROMISE_CACHE_KEY = "promise_cards_cache_v20260325";
+const PROMISE_CACHE_KEY = "promise_cards_cache_v20261222";
 const PROMISE_CACHE_TTL_MS = 90 * 1000;
-const POLITICIAN_CACHE_KEY = "politician_list_cache_v20261221";
+const POLITICIAN_CACHE_KEY = "politician_list_cache_v20261222";
 const POLITICIAN_CACHE_TTL_MS = 90 * 1000;
 // A slightly stale list is still useful for first paint while the network
 // refresh runs; older than this we fall back to the skeleton + network path.
 const POLITICIAN_CACHE_STALE_MS = 10 * 60 * 1000;
 let politicianFetchPromise = null;
-// Candidate-election rows from /api/progress-overview. The politicians
-// API itself carries no result/election_type, so this is what lets an
-// election selection show every candidate who ran in that election
-// (not only those whose most recent election it was), and confirms
-// who has ever won. Shared cache key with the progress/home pages.
+// Candidate-election rows from /api/progress-overview. Winner status
+// now comes from /api/politicians ever_elected; these rows are only
+// what lets an election selection show every candidate who ran in
+// that election (not only those whose most recent election it was).
+// Shared cache key with the progress/home pages.
 const OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221";
 const OVERVIEW_CACHE_TTL_MS = 90 * 1000;
 const OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000;
@@ -34,15 +34,20 @@ function isWinnerResultValue(value) {
 }
 
 function politicianIsWinner(row) {
-  const id = String(row?.id || "");
-  if (cachedOverviewRows.length && id) {
-    return cachedOverviewRows.some(
-      (entry) => String(entry?.candidate_id || "") === id && isWinnerResultValue(entry?.result)
-    );
+  // ever_elected is the authoritative "won at least once" signal from
+  // /api/politicians. result alone is only the most recent election,
+  // which would hide past winners who lost their latest race.
+  if (typeof row?.ever_elected === "boolean") return row.ever_elected;
+  if (row?.ever_elected !== undefined && row?.ever_elected !== null) {
+    return isWinnerResultValue(row.ever_elected);
   }
-  // Before the overview rows arrive, an office/term on the politician
-  // record itself is the winner signal (e.g. position 대통령).
+  // Older cached payloads without the field: office/term fallback.
   return Boolean(String(row?.position || "").trim() || row?.term_start);
+}
+
+function promiseIsEvaluated(row) {
+  const count = Number(row?.evaluated_count);
+  return Number.isFinite(count) && count > 0;
 }
 
 function readOverviewCache() {
@@ -128,12 +133,13 @@ function promiseOfficeLabel(row) {
   return type;
 }
 
-// Score bands for the status filter. The list API does not yet say
-// whether a pledge was evaluated (evaluated_count is pending), so a
-// real 0 and an unevaluated pledge cannot be told apart here; the UI
-// says so next to the filter instead of pretending otherwise.
+// Score bands for the status filter. evaluated_count separates a
+// genuinely evaluated 0 from an unevaluated pledge: unevaluated rows
+// match only the 미평가 band, never a numeric band.
 function promiseMatchesStatus(row, status) {
   if (!status) return true;
+  if (status === "unevaluated") return !promiseIsEvaluated(row);
+  if (!promiseIsEvaluated(row)) return false;
   const score = Number(row?.progress_rate);
   if (!Number.isFinite(score)) return false;
   if (status === "high") return score >= 4;
@@ -544,9 +550,12 @@ function renderPromises(items) {
       const electionLine = `${formatPresidentialElectionTitle(row.election_title)} · ${toDateLabel(row.election_date)}`;
       const partyLine = [office, row.party, row.result].map((v) => String(v || "").trim()).filter(Boolean).join(" · ");
       const categoryInfo = splitCategory(row.category);
-      const progressValue = progressText(row.progress_rate);
-      const progressTitle = progressValue === "미평가" ? "미평가" : `이행 점수 ${progressValue} (세부 이행항목별 점수의 평균)`;
-      const progressWidth = progressPercent(row.progress_rate);
+      const evaluated = promiseIsEvaluated(row);
+      const progressValue = evaluated ? progressText(row.progress_rate) : "미평가";
+      const progressTitle = evaluated
+        ? `이행 점수 ${progressValue} (세부 이행항목별 점수의 평균, 평가 ${Number(row.evaluated_count) || 0}/${Number(row.target_count) || 0}개 항목)`
+        : "아직 평가되지 않은 공약입니다. 0점과 다릅니다.";
+      const progressWidth = evaluated ? progressPercent(row.progress_rate) : 0;
       const content = promiseSummaryText(row);
       const candidateId = escapeHtml(normalizeCandidateId(row.candidate_id));
       const candidateElectionId = escapeHtml(row.candidate_election_id || "");
@@ -747,6 +756,9 @@ function sortPromiseCards(rows, sortMode = "recent") {
       const byDate = dateA.localeCompare(dateB);
       if (byDate !== 0) return byDate;
     } else if (sortMode === "score-desc" || sortMode === "score-asc") {
+      const evalA = promiseIsEvaluated(a);
+      const evalB = promiseIsEvaluated(b);
+      if (evalA !== evalB) return evalA ? -1 : 1;
       const scoreA = Number(a.progress_rate);
       const scoreB = Number(b.progress_rate);
       const byScore = sortMode === "score-desc" ? scoreB - scoreA : scoreA - scoreB;
