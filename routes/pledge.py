@@ -1103,8 +1103,9 @@ def api_promise_detail(pledge_id):
     """Public detail for one pledge by its own id (no politician_id needed).
 
     ?history=latest (alias: compact) keeps only the newest progress_history
-    entry per node and adds progress_history_count; the default response is
-    unchanged.
+    entry per node, adds progress_history_count, and drops the duplicate legacy
+    alias keys promises/items (children keeps the full tree); the default
+    response is unchanged.
     """
     pledge_id = str(pledge_id or "").strip()
     if not _is_valid_pledge_detail_id(pledge_id):
