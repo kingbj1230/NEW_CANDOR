@@ -1,0 +1,52 @@
+"""Stage-2 restructure: per-pledge URL, initial HTML, admin design tokens."""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class PledgeDetailPageTest(unittest.TestCase):
+    def test_route_and_sitemap_winner_pledges(self):
+        pages = read("routes/pages.py")
+        self.assertIn('@app.route("/promises/<pledge_id>")', pages)
+        self.assertIn("_sitemap_winner_pledge_ids", pages)
+        self.assertIn("/promises/{quote(pledge_id", pages)
+
+    def test_detail_page_uses_single_pledge_api_and_unevaluated_rule(self):
+        js = read("static/js/pledge-detail.js")
+        self.assertIn('"/api/promises/" + encodeURIComponent(pledgeId)', js)
+        self.assertIn("evaluatedCount > 0", js)
+        self.assertIn("미평가", js)
+        self.assertIn("링크 복사", js)
+        template = read("templates/pledge_detail.html")
+        self.assertIn("pledge-detail.js", template)
+        self.assertIn("0점과 구분", template)
+
+    def test_cards_link_to_pledge_detail_and_compact_list(self):
+        browse = read("static/js/browse.js")
+        self.assertIn("/api/promises?fields=compact", browse)
+        self.assertIn("`/promises/${encodeURIComponent(pledgeId)}`", browse)
+        detail = read("static/js/politicianDetail.js")
+        self.assertIn("공약 고유 링크", detail)
+
+    def test_initial_html_and_canonical(self):
+        self.assertIn('rel="canonical"', read("templates/layout.html"))
+        index = read("templates/index.html")
+        self.assertIn("현 대통령의 공약 등록 현황", index)
+        self.assertIn("주제별 당선자 공약 수", index)
+
+    def test_admin_css_uses_tokens(self):
+        for path in ("static/css/pledge.css", "static/css/candidate.css"):
+            css = read(path)
+            self.assertIn("var(--candora-accent)", css)
+            self.assertNotIn("linear-gradient", css)
+        self.assertIn("20261222r2", read("templates/pledge.html"))
+        self.assertIn("20261222r2", read("templates/candidate.html"))
+
+
+if __name__ == "__main__":
+    unittest.main()
