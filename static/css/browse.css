@@ -2654,3 +2654,59 @@
 .promise-more-button[hidden] {
   display: none;
 }
+
+/* ============================================================
+   Final audit follow-up: politician list/detail token layer.
+   The old blue/rounded/shadow base above stays for layout only;
+   surfaces below consume design tokens like the rest of the site.
+   ============================================================ */
+.politician-page {
+  font-family: var(--candora-font-sans, "Noto Sans KR", sans-serif);
+  color: var(--candora-ink, #1c1917);
+}
+.politician-page .browse-hero {
+  background: transparent;
+  border: none;
+  border-top: 3px solid var(--candora-rule-strong, #1c1917);
+  border-bottom: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 0;
+  padding: 20px 2px 18px;
+  color: var(--candora-ink, #1c1917);
+}
+.politician-page .browse-hero h1 {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+}
+.politician-page .browse-hero p { color: var(--candora-ink-soft, #3f3a35); }
+.politician-page .browse-skeleton-card,
+.politician-page .politician-card {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  box-shadow: none;
+}
+.politician-page .politician-card:hover {
+  transform: none;
+  border-color: var(--candora-rule-strong, #1c1917);
+  box-shadow: none;
+}
+.politician-page .politician-card img {
+  border-radius: var(--candora-radius, 2px);
+  border-color: var(--candora-rule, #ddd3c2);
+  background: var(--candora-paper, #faf7f1);
+}
+.politician-page .politician-card h3 {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  color: var(--candora-ink, #1c1917);
+}
+.politician-page .politician-card .bio { color: var(--candora-ink-soft, #3f3a35); }
+.politician-page .action-chip {
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper, #faf7f1);
+  border-color: var(--candora-rule, #ddd3c2);
+  color: var(--candora-ink-soft, #3f3a35);
+}
+.politician-page .action-primary { color: var(--candora-accent, #8c2f1b); }
+.politician-page .politician-stats { border-top-color: var(--candora-rule, #ddd3c2); }
+.politician-page .politician-stats span { color: var(--candora-muted, #6f675c); }
+.politician-page .politician-stats strong { color: var(--candora-ink, #1c1917); }
+.politician-page .browse-loading-label { color: var(--candora-muted, #6f675c); }

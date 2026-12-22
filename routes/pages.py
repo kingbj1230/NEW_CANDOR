@@ -131,6 +131,16 @@ def _sitemap_winner_pledge_ids():
 def healthz():
     return jsonify({"ok": True, "time": _now_iso()}), 200
 
+@app.get("/og-candora.png")
+def og_candora_png():
+    """OG share image as PNG (some crawlers ignore SVG og:images)."""
+    from services.og_image import OG_CANDORA_PNG
+
+    response = Response(OG_CANDORA_PNG, mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.route("/")
 def index():
     return render_template("index.html")

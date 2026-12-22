@@ -13,9 +13,9 @@
     <meta property="og:url" content="{{ request.base_url }}">
     <link rel="canonical" href="{{ request.base_url }}">
     <meta name="theme-color" content="#faf7f1">
-    <meta property="og:image" content="{{ request.url_root }}static/images/og-candora.svg">
+    <meta property="og:image" content="{{ request.url_root }}og-candora.png">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:image" content="{{ request.url_root }}static/images/og-candora.svg">
+    <meta name="twitter:image" content="{{ request.url_root }}og-candora.png">
     <meta name="twitter:title" content="Candora {{ self.title()|trim }}">
     <meta name="twitter:description" content="{{ self.description()|trim }}">
 
@@ -26,7 +26,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/design-tokens.css', v='20261221r1') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v='20261222r4') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v='20261222r5') }}">
     {% block head %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css', v='20261222r4') }}">
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
@@ -80,6 +80,12 @@
                         </a>
                     </li>
                 </ul>
+
+                <form id="siteSearchForm" class="site-search" role="search" autocomplete="off">
+                    <label class="visually-hidden" for="siteSearchInput">통합 검색</label>
+                    <input id="siteSearchInput" class="site-search-input" type="search" placeholder="정치인 · 공약 · 선거 검색" aria-label="정치인, 공약, 선거 통합 검색">
+                    <div id="siteSearchResults" class="site-search-results" hidden></div>
+                </form>
 
                 <div class="ms-lg-auto d-flex flex-column flex-lg-row align-items-lg-center gap-2 app-nav-actions">
                     <div class="dropdown" data-auth-nav="in"{% if not session.get("user_id") %} hidden{% endif %}>
@@ -177,6 +183,7 @@
     <script defer src="{{ url_for('static', filename='js/userAuth.js', v='20261222r6') }}"></script>
     {% block page_scripts %}{% endblock %}
     <script defer src="{{ url_for('static', filename='js/feedback-widget.js', v='20260313r2') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/site-search.js', v='20261222r1') }}"></script>
     <script defer src="{{ url_for('static', filename='js/list-prefetch.js', v='20261222r4') }}"></script>
 </body>
 </html>
