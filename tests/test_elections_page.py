@@ -37,13 +37,27 @@ class ElectionsPageTest(unittest.TestCase):
         self.assertIn("선거 확인", self.tpl)
         self.assertIn("제1대부터 제21대까지", self.tpl)
         self.assertIn("css/elections.css', v='20261222r1'", self.tpl)
-        self.assertIn("js/elections.js', v='20261222r1'", self.tpl)
+        self.assertIn("js/elections.js', v='20261222r2'", self.tpl)
 
     def test_elections_js_grouping_and_detail_link(self):
         self.assertIn("/api/progress-overview?limit=200&offset=0", self.js)
         self.assertIn("?ce=", self.js)
         self.assertIn("미평가", self.js)
         self.assertIn("공약 기록 없음", self.js)
+
+    def test_elections_sorted_newest_first_candidates_by_number(self):
+        # Elections: newest (제21대) first.
+        self.assertIn(
+            'String(b.head.election_date || "").localeCompare(String(a.head.election_date || ""))',
+            self.js,
+        )
+        # Candidates: ballot number ascending, missing numbers last, winner badge kept.
+        self.assertIn("candidate_number", self.js)
+        self.assertIn("if (aHas !== bHas) return aHas ? -1 : 1;", self.js)
+        self.assertIn("if (aHas && an !== bn) return an - bn;", self.js)
+        self.assertIn("기호 ", self.js)
+        self.assertIn("당선", self.js)
+        self.assertIn("제21대 대통령 선거부터 최신순", self.tpl)
 
     def test_progress_winners_only_default_with_all_toggle(self):
         self.assertIn('id="overviewScope"', self.progress)

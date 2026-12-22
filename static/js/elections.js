@@ -1,4 +1,4 @@
-// 선거 확인: group progress-overview rows by election, oldest first.
+// 선거 확인: group progress-overview rows by election, newest first; candidates by ballot number.
 (function () {
   var listEl = document.getElementById("electionsList");
   var msgEl = document.getElementById("electionsMessage");
@@ -23,12 +23,15 @@
     });
     var elections = Array.from(byElection.values()).map(function (cands) {
       cands.sort(function (a, b) {
-        if (isWinner(a) !== isWinner(b)) return isWinner(a) ? -1 : 1;
+        var an = Number(a.candidate_number), bn = Number(b.candidate_number);
+        var aHas = Number.isFinite(an) && an > 0, bHas = Number.isFinite(bn) && bn > 0;
+        if (aHas !== bHas) return aHas ? -1 : 1;
+        if (aHas && an !== bn) return an - bn;
         return String(a.candidate_name || "").localeCompare(String(b.candidate_name || ""), "ko");
       });
       return { head: cands[0], cands: cands };
     }).sort(function (a, b) {
-      return String(a.head.election_date || "").localeCompare(String(b.head.election_date || ""));
+      return String(b.head.election_date || "").localeCompare(String(a.head.election_date || ""));
     });
 
     listEl.innerHTML = elections.map(function (e, idx) {
@@ -38,8 +41,10 @@
       var evalText = target > 0 ? "평가 " + evaluated + "/" + target + "개 항목" : "공약 기록 없음";
       var candHtml = e.cands.map(function (r) {
         var href = "/politicians/" + encodeURIComponent(r.candidate_id) + "?ce=" + encodeURIComponent(r.candidate_election_id);
+        var num = Number(r.candidate_number);
+        var numText = Number.isFinite(num) && num > 0 ? "기호 " + num + "번 " : "";
         return '<li><a class="elections-candidate" href="' + href + '">' +
-          '<span class="elections-name">' + esc(r.candidate_name) + "</span>" +
+          '<span class="elections-name">' + esc(numText + (r.candidate_name || "")) + "</span>" +
           (isWinner(r) ? '<span class="elections-winner">당선</span>' : '<span class="elections-meta">' + esc(r.result || "") + "</span>") +
           '<span class="elections-meta">' + esc(r.party || "") + "</span>" +
           '<span class="elections-score">' + esc(scoreText(r)) + "</span></a></li>";
