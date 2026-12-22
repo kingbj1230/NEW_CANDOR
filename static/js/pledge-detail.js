@@ -188,7 +188,7 @@
   }
 
   if (!pledgeId) { fail("공약 주소가 올바르지 않습니다."); return; }
-  fetch("/api/promises/" + encodeURIComponent(pledgeId), { credentials: "same-origin" })
+  fetch("/api/promises/" + encodeURIComponent(pledgeId) + "?history=latest", { credentials: "same-origin" })
     .then(function (res) {
       if (res.status === 404) { fail("공약을 찾을 수 없습니다. 삭제되었거나 비공개 처리된 공약일 수 있습니다."); return null; }
       if (!res.ok) throw new Error("load failed");

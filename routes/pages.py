@@ -131,6 +131,24 @@ def _sitemap_winner_pledge_ids():
 def healthz():
     return jsonify({"ok": True, "time": _now_iso()}), 200
 
+@app.get("/favicon.ico")
+def favicon_ico():
+    from services.favicon import FAVICON_ICO
+
+    response = Response(FAVICON_ICO, mimetype="image/x-icon")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+@app.get("/favicon.png")
+def favicon_png():
+    from services.favicon import FAVICON_PNG
+
+    response = Response(FAVICON_PNG, mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.get("/og-candora.png")
 def og_candora_png():
     """OG share image as PNG (some crawlers ignore SVG og:images)."""
