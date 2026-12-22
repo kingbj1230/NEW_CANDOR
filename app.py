@@ -163,6 +163,7 @@ PUBLIC_API_CACHE_PATHS = (
     "/api/politicians",
     "/api/promises",
     "/api/progress-overview",
+    "/api/recent-evaluations",
 )
 # Dynamic public detail routes: /api/promises/<pledge_id>.
 PUBLIC_API_CACHE_PATH_PREFIXES = (
@@ -1633,6 +1634,7 @@ import routes.candidate_admin  # noqa: F401
 import routes.election  # noqa: F401
 import routes.pledge  # noqa: F401
 import routes.progress  # noqa: F401
+import routes.recent_evaluations  # noqa: F401
 import routes.report  # noqa: F401
 import routes.static_pages  # noqa: F401
 import routes.admin_common  # noqa: F401
@@ -1645,6 +1647,7 @@ _ROUTE_MODULE_NAMES = (
     "routes.election",
     "routes.pledge",
     "routes.progress",
+    "routes.recent_evaluations",
     "routes.report",
     "routes.static_pages",
     "routes.admin_common",
