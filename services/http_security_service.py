@@ -197,10 +197,26 @@ def build_csp_header(
     # the ad tag is inserted it must also carry the page nonce; these
     # host entries keep the current host-allowlist policy working until
     # then without opening script-src to arbitrary origins.
+    # AdSense also loads resources from these hosts: ad iframes and
+    # creatives (*.googlesyndication.com, *.doubleclick.net), ad requests
+    # (adservice.google.com), ad traffic quality checks
+    # (ep1/ep2.adtrafficquality.google) and the funding choices CMP
+    # (fundingchoicesmessages.google.com). They are listed explicitly per
+    # directive instead of using 'strict-dynamic', which would break the
+    # existing 'self' and jsDelivr scripts.
+    adsense_hosts = [
+        "https://*.googlesyndication.com",
+        "https://*.doubleclick.net",
+        "https://adservice.google.com",
+        "https://ep1.adtrafficquality.google",
+        "https://ep2.adtrafficquality.google",
+        "https://fundingchoicesmessages.google.com",
+    ]
     script_parts = [
         "'self'",
         "https://cdn.jsdelivr.net",
         "https://pagead2.googlesyndication.com",
+        *adsense_hosts,
     ]
     if nonce:
         script_parts.append(f"'nonce-{nonce}'")
@@ -211,10 +227,19 @@ def build_csp_header(
         "wss://*.supabase.co",
         "https://pagead2.googlesyndication.com",
         "https://googleads.g.doubleclick.net",
+        *adsense_hosts,
     ]
     supabase_origin = normalize_origin(supabase_url)
     if supabase_origin:
         connect_parts.append(supabase_origin)
+
+    frame_parts = [
+        "'self'",
+        "https://googleads.g.doubleclick.net",
+        "https://tpc.googlesyndication.com",
+        "https://pagead2.googlesyndication.com",
+        *adsense_hosts,
+    ]
 
     frame_ancestors = "'self'" if allow_frame_embed else "'none'"
     directives = [
@@ -227,11 +252,7 @@ def build_csp_header(
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
         f"script-src {' '.join(script_parts)}",
         f"connect-src {' '.join(connect_parts)}",
-        (
-            "frame-src 'self' https://googleads.g.doubleclick.net "
-            "https://tpc.googlesyndication.com "
-            "https://pagead2.googlesyndication.com"
-        ),
+        f"frame-src {' '.join(frame_parts)}",
         "form-action 'self'",
         "manifest-src 'self'",
         "worker-src 'self' blob:",

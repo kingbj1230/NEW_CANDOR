@@ -608,7 +608,12 @@ def _zero_pledge_progress_stats(pledge_ids):
     for pledge_id in pledge_ids or []:
         if pledge_id is None:
             continue
-        stats[str(pledge_id)] = {"target_count": 0, "evaluated_count": 0}
+        stats[str(pledge_id)] = {
+            "target_count": 0,
+            "evaluated_count": 0,
+            "score_sum": 0.0,
+            "score_count": 0,
+        }
     return stats
 
 
@@ -639,14 +644,19 @@ def _build_pledge_progress_stats(pledge_ids, candidate_election_ids=None):
             ]
             stat["target_count"] = len(target_ids)
             evaluated = 0
+            score_sum = 0.0
             for target_id in target_ids:
                 latest = latest_progress_by_node.get(str(target_id))
                 if not latest:
                     continue
-                if _promise_progress_rate_to_score(latest.get("progress_rate")) is None:
+                score = _promise_progress_rate_to_score(latest.get("progress_rate"))
+                if score is None:
                     continue
                 evaluated += 1
+                score_sum += score
             stat["evaluated_count"] = evaluated
+            stat["score_sum"] = score_sum
+            stat["score_count"] = evaluated
         return stats
     except Exception as exc:
         app.logger.warning("api_promises progress stats failed; using zero counts: %s", exc)
@@ -759,6 +769,16 @@ def api_promises():
                     return None
                 return round(rate / 20.0, 2)
 
+            def _progress_rate_for_card(pledge, stat):
+                # Same 0-5 score scale as the detail tree and /api/progress-overview.
+                # Recompute from the latest per-leaf scores so pledges whose stored
+                # fulfillment_rate was never synced (legacy rows = 0) still show
+                # their real average. Unevaluated pledges keep the stored value.
+                score_count = int(stat.get("score_count") or 0)
+                if score_count > 0:
+                    return round(float(stat.get("score_sum") or 0) / score_count, 2)
+                return _progress_from_fulfillment(pledge.get("fulfillment_rate"))
+
             cards = []
             for pledge in pledges:
                 pledge_title = str(pledge.get("title") or "").strip()
@@ -778,7 +798,7 @@ def api_promises():
                         "promise_node_id": None,
                         "promise_title": pledge_title,
                         "content": content,
-                        "progress_rate": _progress_from_fulfillment(pledge.get("fulfillment_rate")),
+                        "progress_rate": _progress_rate_for_card(pledge, pledge_progress_stat),
                         "evaluated_count": int(pledge_progress_stat.get("evaluated_count") or 0),
                         "target_count": int(pledge_progress_stat.get("target_count") or 0),
                         "category": pledge.get("category"),
