@@ -1,4 +1,5 @@
 import copy
+import re
 import time
 from threading import Lock
 
@@ -7,6 +8,28 @@ from services.public_privacy_service import sanitize_public_payload
 from routes_bootstrap import bind_core, runtime_error_response
 
 bind_core(globals())
+
+
+_CANDIDATE_DETAIL_INVALID_IDS = {"undefined", "null", "none", "nan"}
+_CANDIDATE_DETAIL_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def _is_valid_candidate_detail_id(candidate_id):
+    """Candidate ids are DB uuid columns; anything else is a 404 without a DB call."""
+    text = str(candidate_id or "").strip()
+    if not text or text.lower() in _CANDIDATE_DETAIL_INVALID_IDS:
+        return False
+    return bool(_CANDIDATE_DETAIL_UUID_RE.match(text))
+
+
+def _politician_not_found_response():
+    return render_not_found_page(
+        title="정치인을 찾을 수 없습니다",
+        message="요청하신 정치인 정보를 찾을 수 없습니다. 주소가 올바른지 확인해 주세요.",
+        hint="정치인 목록에서 다시 찾아보거나, 홈으로 돌아갈 수 있습니다.",
+    ), 404
 
 
 def _build_fallback_pledge_goals(pledge):
@@ -453,17 +476,27 @@ def politicians_page():
 
 @app.route("/politicians/<candidate_id>")
 def politician_detail_page(candidate_id):
-    normalized = str(candidate_id or "").strip().lower()
-    if not normalized or normalized in {"undefined", "null", "none", "nan"}:
-        return redirect(url_for("politicians_page"))
+    candidate_id = str(candidate_id or "").strip()
+    if not _is_valid_candidate_detail_id(candidate_id):
+        return _politician_not_found_response()
     # Server-render the politician name into title/meta/h1 so crawlers and
-    # ad review see real content before JS loads. Best-effort: any lookup
-    # failure falls back to the generic shell.
+    # ad review see real content before JS loads. A missing candidate is a
+    # 404; a temporary lookup failure still falls back to the generic shell
+    # so the client script can retry.
     politician_name = ""
+    found = False
+    lookup_failed = False
     try:
         cached = _cache_get("api_politicians:public")
         rows = cached.get("politicians") if isinstance(cached, dict) else None
-        if not isinstance(rows, list):
+        cached_rows = rows if isinstance(rows, list) else None
+        match_row = None
+        for row in cached_rows or []:
+            if isinstance(row, dict) and str(row.get("id") or "") == candidate_id:
+                match_row = row
+                break
+        if match_row is None:
+            # No cached match (cold cache or stale list): confirm with the DB.
             rows = _supabase_request(
                 "GET",
                 "candidates",
@@ -473,12 +506,18 @@ def politician_detail_page(candidate_id):
                     "limit": "1",
                 },
             ) or []
-        for row in rows:
-            if isinstance(row, dict) and str(row.get("id") or "") == str(candidate_id):
-                politician_name = str(row.get("name") or "").strip()
-                break
+            for row in rows:
+                if isinstance(row, dict) and str(row.get("id") or "") == candidate_id:
+                    match_row = row
+                    break
+        if match_row is not None:
+            politician_name = str(match_row.get("name") or "").strip()
+            found = True
     except Exception as exc:
+        lookup_failed = True
         app.logger.warning("politician_detail_page name lookup failed: %s", exc)
+    if not found and not lookup_failed:
+        return _politician_not_found_response()
     return render_template(
         "politician_detail.html",
         candidate_id=candidate_id,
@@ -509,8 +548,8 @@ def api_politicians():
 @app.route("/api/politicians/<candidate_id>", methods=["GET"])
 def api_politician_detail(candidate_id):
     candidate_id = str(candidate_id or "").strip()
-    if not candidate_id or candidate_id.lower() in {"undefined", "null", "none", "nan"}:
-        return jsonify({"error": "invalid candidate_id"}), 400
+    if not _is_valid_candidate_detail_id(candidate_id):
+        return jsonify({"error": "not found"}), 404
     is_initial_view = _is_initial_detail_view()
     view_mode = "initial" if is_initial_view else "full"
 

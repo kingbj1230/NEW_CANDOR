@@ -120,12 +120,12 @@ class PromiseProgressRateRecomputeTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice"}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": 1,
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": 1,
                         "party": "Party A",
                         "result": "당선",
@@ -195,9 +195,9 @@ class PromiseProgressRateRecomputeTests(unittest.TestCase):
                     {"id": "p-1", "candidate_election_id": 1, "sort_order": 1, "title": "Legacy", "category": "경제", "status": "active", "created_at": "2026-01-03T00:00:00Z", "fulfillment_rate": 0}
                 ]
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice"}]
             if table == "candidate_elections":
-                return [{"id": 1, "candidate_id": "c-1", "election_id": 1, "party": "Party A", "result": "당선", "candidate_number": 1}]
+                return [{"id": 1, "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": 1, "party": "Party A", "result": "당선", "candidate_number": 1}]
             if table == "elections":
                 return [{"id": 1, "election_type": "대통령", "title": 19, "election_date": "2017-05-09"}]
             if table == "pledge_nodes":
@@ -352,13 +352,13 @@ class PlannedStatusDerivationTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Moon", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Moon", "image": None}]
             if table == "candidate_elections":
                 if "election:elections" in select_text:
                     return [
                         {
                             "id": "ce-1",
-                            "candidate_id": "c-1",
+                            "candidate_id": "11111111-1111-4111-8111-111111111111",
                             "election_id": "e-1",
                             "party": "Party",
                             "result": "당선",
@@ -427,7 +427,7 @@ class PlannedStatusDerivationTests(unittest.TestCase):
         with patch.object(app_module, "_session_is_admin", return_value=False), patch.object(
             app_module, "_supabase_request", side_effect=self._detail_fake()
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -441,7 +441,7 @@ class PlannedStatusDerivationTests(unittest.TestCase):
         with patch.object(app_module, "_session_is_admin", return_value=False), patch.object(
             app_module, "_supabase_request", side_effect=self._detail_fake()
         ):
-            resp = self.client.get("/api/politicians/c-1/pledges/p-1/detail")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111/pledges/p-1/detail")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}

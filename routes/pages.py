@@ -1,3 +1,4 @@
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
@@ -126,6 +127,176 @@ def _sitemap_winner_pledge_ids():
     except Exception as exc:
         app.logger.warning("sitemap pledge ids unavailable; serving without pledge URLs: %s", exc)
         return []
+
+
+_SITEMAP_KST = timezone(timedelta(hours=9))
+_SITEMAP_ENTRIES_CACHE_KEY = "sitemap_public_entries:public"
+_SITEMAP_ISODATE_RE = re.compile(
+    r"^(\d{4})-(\d{2})-(\d{2})(?:[T\s](.+))?$"
+)
+
+
+def _sitemap_date_only(value):
+    """Return an honest YYYY-MM-DD (KST) for a DB date/timestamp, else ""."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    match = _SITEMAP_ISODATE_RE.match(text)
+    if not match:
+        return ""
+    year, month, day, rest = match.groups()
+    try:
+        if rest:
+            iso = text[:-1] + "+00:00" if text.endswith("Z") else text
+            parsed = datetime.fromisoformat(iso)
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(_SITEMAP_KST)
+            return parsed.date().isoformat()
+        return date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return ""
+
+
+def _sitemap_latest_date(*values):
+    dates = [text for text in (_sitemap_date_only(value) for value in values) if text]
+    return max(dates) if dates else ""
+
+
+def _sitemap_fetch_rows(table, select_candidates, query_params=None):
+    """GET rows trying newer select lists first so a missing column never breaks the sitemap."""
+    for select_text in select_candidates:
+        params = dict(query_params or {})
+        params["select"] = select_text
+        try:
+            return _supabase_request("GET", table, query_params=params) or []
+        except RuntimeError as exc:
+            if _is_missing_column_runtime_error(exc):
+                continue
+            raise
+    return []
+
+
+def _sitemap_public_entries():
+    """Sitemap entries with real DB lastmod dates.
+
+    Politician pages take the newest updated_at/created_at across the candidate,
+    their candidate_elections and their pledges (evaluation saves also bump
+    pledges.updated_at). Pledge pages use the pledge's own updated_at/created_at.
+    Rows without any date stay without <lastmod> instead of inventing one.
+    Returns None on DB failure so the caller falls back to the ids-only caches.
+    """
+    cached = _cache_get(_SITEMAP_ENTRIES_CACHE_KEY)
+    if (
+        isinstance(cached, dict)
+        and isinstance(cached.get("politicians"), list)
+        and isinstance(cached.get("pledges"), list)
+    ):
+        return cached["politicians"], cached["pledges"]
+
+    try:
+        candidates = _sitemap_fetch_rows(
+            "candidates",
+            ["id,updated_at,created_at", "id,created_at", "id"],
+            {"order": "name.asc", "limit": "500"},
+        )
+        links = _sitemap_fetch_rows(
+            "candidate_elections",
+            [
+                "id,candidate_id,result,updated_at,created_at",
+                "id,candidate_id,result,created_at",
+                "id,candidate_id,result",
+                "id,result",
+            ],
+            {"limit": "1000"},
+        )
+        pledges = _sitemap_fetch_rows(
+            "pledges",
+            [
+                "id,candidate_election_id,status,updated_at,created_at",
+                "id,candidate_election_id,status,created_at",
+                "id,candidate_election_id,status",
+            ],
+            {"limit": "2000"},
+        )
+    except Exception as exc:
+        app.logger.warning("sitemap entries unavailable; falling back to id lists: %s", exc)
+        return None
+
+    link_candidate = {}
+    winner_link_ids = set()
+    candidate_link_dates = {}
+    for link in links:
+        if not isinstance(link, dict):
+            continue
+        link_id = link.get("id")
+        if link_id is not None:
+            if "당선" in str(link.get("result") or ""):
+                winner_link_ids.add(link_id)
+        candidate_id = str(link.get("candidate_id") or "").strip()
+        if candidate_id:
+            if link_id is not None:
+                link_candidate[link_id] = candidate_id
+            link_date = _sitemap_latest_date(link.get("updated_at"), link.get("created_at"))
+            if link_date:
+                candidate_link_dates[candidate_id] = max(
+                    candidate_link_dates.get(candidate_id, ""), link_date
+                )
+
+    candidate_pledge_dates = {}
+    winner_pledges = []
+    seen_pledge_ids = set()
+    for pledge in pledges:
+        if not isinstance(pledge, dict):
+            continue
+        pledge_id = str(pledge.get("id") or "").strip()
+        if not pledge_id or pledge_id.lower() in _SITEMAP_INVALID_IDS:
+            continue
+        status = str(pledge.get("status") or "").strip().lower()
+        if status in {"hidden", "deleted"}:
+            continue
+        link_id = pledge.get("candidate_election_id")
+        pledge_date = _sitemap_latest_date(pledge.get("updated_at"), pledge.get("created_at"))
+        if link_id in winner_link_ids and pledge_id not in seen_pledge_ids:
+            seen_pledge_ids.add(pledge_id)
+            winner_pledges.append({"id": pledge_id, "lastmod": pledge_date})
+        linked_candidate_id = link_candidate.get(link_id)
+        if pledge_date and linked_candidate_id:
+            candidate_pledge_dates[linked_candidate_id] = max(
+                candidate_pledge_dates.get(linked_candidate_id, ""), pledge_date
+            )
+
+    candidate_rows = {}
+    for row in candidates:
+        if not isinstance(row, dict):
+            continue
+        candidate_id = str(row.get("id") or "").strip()
+        if candidate_id:
+            candidate_rows.setdefault(candidate_id, row)
+
+    politician_entries = []
+    for candidate_id in _sitemap_politician_ids_from_rows(candidates):
+        row = candidate_rows.get(candidate_id) or {}
+        lastmod = _sitemap_latest_date(
+            row.get("updated_at"),
+            row.get("created_at"),
+            candidate_link_dates.get(candidate_id),
+            candidate_pledge_dates.get(candidate_id),
+        )
+        politician_entries.append({"id": candidate_id, "lastmod": lastmod})
+
+    payload = {"politicians": politician_entries, "pledges": winner_pledges}
+    if politician_entries or winner_pledges:
+        _cache_set(_SITEMAP_ENTRIES_CACHE_KEY, payload, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+    return politician_entries, winner_pledges
+
+
+def _sitemap_url_xml(loc, lastmod=""):
+    lastmod_text = _sitemap_date_only(lastmod)
+    lastmod_tag = f"<lastmod>{lastmod_text}</lastmod>" if lastmod_text else ""
+    return f"  <url><loc>{xml_escape(loc)}</loc>{lastmod_tag}</url>"
+
 
 @app.get("/healthz")
 def healthz():
@@ -472,16 +643,23 @@ def robots_txt():
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
-    entries = [
-        f"  <url><loc>{xml_escape(_SITEMAP_SITE_ORIGIN + path)}</loc></url>"
-        for path in _PUBLIC_SITEMAP_PATHS
-    ]
-    for pledge_id in _sitemap_winner_pledge_ids():
-        loc = f"{_SITEMAP_SITE_ORIGIN}/promises/{quote(pledge_id, safe='')}"
-        entries.append(f"  <url><loc>{xml_escape(loc)}</loc></url>")
-    for candidate_id in _sitemap_politician_ids():
-        loc = f"{_SITEMAP_SITE_ORIGIN}/politicians/{quote(candidate_id, safe='')}"
-        entries.append(f"  <url><loc>{xml_escape(loc)}</loc></url>")
+    entries = [_sitemap_url_xml(_SITEMAP_SITE_ORIGIN + path) for path in _PUBLIC_SITEMAP_PATHS]
+    public_entries = _sitemap_public_entries()
+    if public_entries is not None:
+        politician_entries, pledge_entries = public_entries
+        for entry in pledge_entries:
+            loc = f"{_SITEMAP_SITE_ORIGIN}/promises/{quote(entry['id'], safe='')}"
+            entries.append(_sitemap_url_xml(loc, entry.get("lastmod")))
+        for entry in politician_entries:
+            loc = f"{_SITEMAP_SITE_ORIGIN}/politicians/{quote(entry['id'], safe='')}"
+            entries.append(_sitemap_url_xml(loc, entry.get("lastmod")))
+    else:
+        for pledge_id in _sitemap_winner_pledge_ids():
+            loc = f"{_SITEMAP_SITE_ORIGIN}/promises/{quote(pledge_id, safe='')}"
+            entries.append(_sitemap_url_xml(loc))
+        for candidate_id in _sitemap_politician_ids():
+            loc = f"{_SITEMAP_SITE_ORIGIN}/politicians/{quote(candidate_id, safe='')}"
+            entries.append(_sitemap_url_xml(loc))
     urls = "\n".join(entries)
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
