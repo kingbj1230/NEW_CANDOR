@@ -1,35 +1,37 @@
 /* Pledge detail (/promises/<id>) — article layout on design tokens. */
-.pledge-detail-shell { max-width: 1080px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.pledge-detail-shell { box-sizing: border-box; width: 100%; max-width: 1080px; margin: 0 auto; padding: 1.5rem 1rem 4rem; overflow-x: clip; }
+.pledge-detail-article, .pledge-detail-grid, .pledge-detail-main, .pledge-detail-section { min-width: 0; }
 .pledge-detail-breadcrumb { color: var(--candora-muted); font-size: 0.9rem; margin-bottom: 1rem; }
 .pledge-detail-breadcrumb a { color: var(--candora-ink-soft); }
 .pledge-detail-head { border-bottom: 3px double var(--candora-rule-strong); padding-bottom: 1.25rem; margin-bottom: 1.5rem; }
 .pledge-detail-kicker { color: var(--candora-accent); font-weight: 700; letter-spacing: 0.04em; margin: 0 0 0.5rem; }
-.pledge-detail-head h1 { font-family: var(--candora-font-serif); font-size: clamp(1.6rem, 4.5vw, 2.4rem); line-height: 1.25; word-break: keep-all; margin: 0 0 0.75rem; }
+.pledge-detail-head h1 { font-family: var(--candora-font-serif); font-size: clamp(1.6rem, 4.5vw, 2.4rem); line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; margin: 0 0 0.75rem; }
 .pledge-detail-meta { color: var(--candora-muted); margin: 0 0 1rem; }
 .pledge-detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .pledge-detail-copy, .pledge-detail-back {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0.5rem 0.9rem;
   border: 1px solid var(--candora-ink); border-radius: var(--candora-radius);
   background: var(--candora-paper-raised); color: var(--candora-ink);
-  font-weight: 700; text-decoration: none; cursor: pointer;
+  font-weight: 700; text-decoration: none; cursor: pointer; max-width: 100%; overflow-wrap: anywhere;
 }
 .pledge-detail-copy { background: var(--candora-ink); color: var(--candora-paper); }
 .pledge-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 2rem; align-items: start; }
 .pledge-detail-section { margin-bottom: 2rem; }
 .pledge-detail-section h2 { font-family: var(--candora-font-serif); font-size: 1.25rem; border-bottom: 1px solid var(--candora-rule); padding-bottom: 0.5rem; margin-bottom: 1rem; }
-.pledge-detail-raw { white-space: pre-wrap; word-break: keep-all; line-height: 1.75; color: var(--candora-ink-soft); }
+.pledge-detail-raw { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.75; color: var(--candora-ink-soft); }
 .pledge-detail-leaves { list-style: none; margin: 0; padding: 0; }
 .pledge-detail-leaf { border-bottom: 1px solid var(--candora-rule); padding: 0.9rem 0; }
-.pledge-detail-leaf-trail { color: var(--candora-muted); font-size: 0.85rem; margin: 0 0 0.35rem; word-break: keep-all; }
+.pledge-detail-leaf-trail { color: var(--candora-muted); font-size: 0.85rem; margin: 0 0 0.35rem; word-break: keep-all; overflow-wrap: anywhere; }
 .pledge-detail-leaf-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
-.pledge-detail-leaf-head span { word-break: keep-all; line-height: 1.55; }
-.pledge-detail-leaf-score { white-space: nowrap; color: var(--candora-accent); }
+.pledge-detail-leaf-head span { flex: 1 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.55; }
+.pledge-detail-leaf-score { flex: 0 0 auto; white-space: nowrap; color: var(--candora-accent); }
 .pledge-detail-leaf-score.is-unevaluated { color: var(--candora-muted); }
-.pledge-detail-leaf-reason { color: var(--candora-ink-soft); line-height: 1.65; margin: 0.5rem 0 0; word-break: keep-all; }
+.pledge-detail-leaf-reason { color: var(--candora-ink-soft); line-height: 1.65; margin: 0.5rem 0 0; word-break: keep-all; overflow-wrap: anywhere; }
 .pledge-detail-sources { margin: 0.5rem 0 0; padding-left: 1.1rem; line-height: 1.6; overflow-wrap: anywhere; }
-.pledge-detail-sources blockquote { margin: 0.35rem 0 0.35rem; padding-left: 0.75rem; border-left: 3px solid var(--candora-rule); color: var(--candora-muted); }
+.pledge-detail-sources li { min-width: 0; overflow-wrap: anywhere; }
+.pledge-detail-sources blockquote { overflow-wrap: anywhere; margin: 0.35rem 0 0.35rem; padding-left: 0.75rem; border-left: 3px solid var(--candora-rule); color: var(--candora-muted); }
 .pledge-detail-source-warning { background: #fff4d6; border: 1px solid #e3c878; border-radius: var(--candora-radius); padding: 0.6rem 0.8rem; margin: 0.6rem 0 0; }
-.pledge-detail-scorebox { border: 1px solid var(--candora-rule-strong); border-top: 4px solid var(--candora-accent); background: var(--candora-paper-raised); padding: 1.1rem; position: sticky; top: 1rem; }
+.pledge-detail-scorebox { min-width: 0; box-sizing: border-box; border: 1px solid var(--candora-rule-strong); border-top: 4px solid var(--candora-accent); background: var(--candora-paper-raised); padding: 1.1rem; position: sticky; top: 1rem; }
 .pledge-detail-scorebox-label { color: var(--candora-muted); font-weight: 700; margin: 0; }
 .pledge-detail-scorebox-value { font-family: var(--candora-font-serif); font-size: 2.2rem; font-weight: 900; margin: 0.25rem 0; }
 .pledge-detail-scorebox-value.is-unevaluated { color: var(--candora-muted); font-size: 1.6rem; }

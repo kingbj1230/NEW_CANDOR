@@ -6,6 +6,7 @@ const electionTypeSelect = document.getElementById("overviewElectionType");
 const keywordInput = document.getElementById("overviewKeyword");
 const refreshBtn = document.getElementById("overviewRefreshBtn");
 const sortSelect = document.getElementById("overviewSort");
+const scopeSelect = document.getElementById("overviewScope");
 const summaryEl = document.getElementById("overviewSummary");
 
 const listEl = document.getElementById("overviewList");
@@ -210,6 +211,12 @@ function applyFilters() {
   const keyword = String(keywordInput?.value || "").trim().toLowerCase();
 
   let filtered = overviewRows.slice();
+  // Winners-first: default shows elected terms only; 전체 보기 reveals
+  // losing/withdrawn candidacies too.
+  const scope = String(scopeSelect?.value || "winners");
+  if (scope !== "all") {
+    filtered = filtered.filter((row) => String(row?.result || "").includes("당선"));
+  }
   if (electionType) {
     filtered = filtered.filter((row) => String(row?.election_type || "") === electionType);
   }
@@ -321,6 +328,7 @@ function bindEvents() {
   keywordInput?.addEventListener("input", applyFilters);
   refreshBtn?.addEventListener("click", () => loadOverview(true));
   sortSelect?.addEventListener("change", applyFilters);
+  scopeSelect?.addEventListener("change", applyFilters);
 }
 
 // This script is included at the end of the progress page body, so the
