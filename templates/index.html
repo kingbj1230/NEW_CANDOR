@@ -6,7 +6,7 @@
 {% block head %}
 <link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/politicians" crossorigin="use-credentials">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261221r2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261222r3') }}">
 {% endblock %}
 
 {% block header %}
@@ -22,6 +22,9 @@
             <a href="/promises" class="btn btn-primary btn-lg">공약 살펴보기</a>
             <a href="/progress" class="btn btn-outline-primary btn-lg">역대 이행률 보기</a>
             <a href="/politicians" class="btn btn-light btn-lg home-light-btn">정치인 찾기</a>
+        </div>
+        <div id="homeCurrentPresident" class="home-current" aria-live="polite">
+            <p class="home-current-loading">현 대통령 공약 이행 현황을 불러오는 중입니다. 이름·임기·등록 공약 수·이행 점수와 대표 공약이 이곳에 표시됩니다.</p>
         </div>
         <dl class="home-metrics" id="homeMetrics" aria-label="Candora 현황 지표">
             <div class="home-metric"><dt>정치인</dt><dd data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
@@ -168,5 +171,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261221r4') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261222r5') }}"></script>
 {% endblock %}

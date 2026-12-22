@@ -32,8 +32,8 @@
       },
     },
     promises: {
-      api: "/api/promises",
-      cacheKey: "promise_cards_cache_v20260325",
+      api: "/api/promises?fields=compact",
+      cacheKey: "promise_cards_cache_v20261222",
       pick: function (payload) {
         return {
           candidates: Array.isArray(payload?.candidates) ? payload.candidates : [],
@@ -213,6 +213,60 @@
     );
 
     renderTracking(presidentRows);
+    renderCurrentPresident(presidentRows);
+  }
+
+  function renderCurrentPresident(presidentRows) {
+    var container = document.getElementById("homeCurrentPresident");
+    if (!container) return;
+    var winners = presidentRows
+      .filter(function (row) { return String(row?.result || "") === "당선"; })
+      .sort(function (a, b) {
+        return String(b.election_date || "").localeCompare(String(a.election_date || ""));
+      });
+    var latest = winners[0];
+    if (!latest) return;
+    var person = (state.politicians?.politicians || []).find(function (row) {
+      return String(row?.id || "") === String(latest.candidate_id || "");
+    });
+    var term = person?.term_start
+      ? "임기 " + person.term_start + (person.term_end ? " ~ " + person.term_end : "")
+      : "";
+    var promises = Array.isArray(state.promises?.promises) ? state.promises.promises : null;
+    var mine = promises
+      ? promises.filter(function (row) {
+          return String(row?.candidate_election_id || "") === String(latest.candidate_election_id || "");
+        })
+      : null;
+    var evaluated = Number(latest.evaluated_count || 0);
+    var target = Number(latest.target_count || 0);
+    var scoreText = evaluated > 0 && latest.avg_progress != null
+      ? formatScore(latest.avg_progress) + "/5점 · 평가 " + evaluated.toLocaleString("ko-KR") + "/" + target.toLocaleString("ko-KR") + "개 항목"
+      : "미평가 (0점과 다릅니다) · 평가 대상 " + target.toLocaleString("ko-KR") + "개 항목";
+    var reps = mine
+      ? mine.slice().sort(function (a, b) {
+          var ea = Number(a?.evaluated_count || 0) > 0 ? Number(a.progress_rate || 0) : -1;
+          var eb = Number(b?.evaluated_count || 0) > 0 ? Number(b.progress_rate || 0) : -1;
+          return eb - ea;
+        }).slice(0, 3)
+      : [];
+    container.innerHTML =
+      '<p class="home-current-label">현 대통령</p>' +
+      '<div class="home-current-head">' +
+      '<a class="home-current-name" href="/politicians/' + encodeURIComponent(String(latest.candidate_id || "")) + '">' +
+      escapeHtml(latest.candidate_name) + "</a>" +
+      '<span class="home-current-score">' + escapeHtml(scoreText) + "</span></div>" +
+      '<p class="home-current-sub">' +
+      escapeHtml([latest.election_title, latest.party, term].filter(Boolean).join(" · ")) +
+      (mine ? " · 등록 공약 " + mine.length.toLocaleString("ko-KR") + "건" : "") + "</p>" +
+      (reps.length
+        ? '<ul class="home-current-reps">' + reps.map(function (row) {
+            var ev = Number(row?.evaluated_count || 0) > 0;
+            return '<li><a href="/promises/' + encodeURIComponent(String(row.pledge_id || "")) + '">' +
+              escapeHtml(row.promise_title || "공약") + "</a>" +
+              '<span>' + (ev ? formatScore(row.progress_rate) + "/5점" : "미평가") + "</span></li>";
+          }).join("") + "</ul>"
+        : "");
   }
 
   function renderTracking(presidentRows) {
@@ -322,6 +376,7 @@
 
     loadSource("politicians", function (data) {
       state.politicians = data;
+      if (state.progress) renderProgress(state.progress);
       var rows = Array.isArray(data?.politicians) ? data.politicians : null;
       setMetric("politicians", rows ? rows.length.toLocaleString("ko-KR") + "명" : "-");
     });

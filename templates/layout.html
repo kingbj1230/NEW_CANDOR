@@ -12,7 +12,10 @@
     <meta property="og:description" content="{{ self.description()|trim }}">
     <meta property="og:url" content="{{ request.base_url }}">
     <link rel="canonical" href="{{ request.base_url }}">
+    <meta name="theme-color" content="#faf7f1">
+    <meta property="og:image" content="{{ request.url_root }}static/images/og-candora.svg">
     <meta name="twitter:card" content="summary">
+    <meta name="twitter:image" content="{{ request.url_root }}static/images/og-candora.svg">
     <meta name="twitter:title" content="Candora {{ self.title()|trim }}">
     <meta name="twitter:description" content="{{ self.description()|trim }}">
 
@@ -53,8 +56,7 @@
                     <li class="nav-item">
                         <a class="nav-link {% if current_path.startswith('/politicians') %}active{% endif %}" href="/politicians">정치인</a>
                     </li>
-                    {% if session.get("user_id") %}
-                    <li class="nav-item dropdown">
+                    <li class="nav-item dropdown" data-auth-nav="in"{% if not session.get("user_id") %} hidden{% endif %}>
                         <a class="nav-link dropdown-toggle {% if current_path in ['/candidate', '/election', '/pledge'] or current_path.startswith('/admin/static-pages') %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             등록
                         </a>
@@ -70,20 +72,17 @@
                             {% endif %}
                         </ul>
                     </li>
-                    {% else %}
-                    <li class="nav-item">
+                    <li class="nav-item" data-auth-nav="out"{% if session.get("user_id") %} hidden{% endif %}>
                         <a class="nav-link app-nav-locked-link {% if current_path in ['/candidate', '/election', '/pledge'] %}active{% endif %}" href="/login" data-locked-nav-link aria-label="로그인 후 이용 가능합니다." title="로그인 후 이용 가능합니다.">
                             <span class="app-nav-lock-label">등록</span>
                             <span class="app-nav-lock-icon" aria-hidden="true">🔒</span>
                             <span class="app-nav-lock-chip">로그인 필요</span>
                         </a>
                     </li>
-                    {% endif %}
                 </ul>
 
                 <div class="ms-lg-auto d-flex flex-column flex-lg-row align-items-lg-center gap-2 app-nav-actions">
-                    {% if session.get("user_id") %}
-                    <div class="dropdown">
+                    <div class="dropdown" data-auth-nav="in"{% if not session.get("user_id") %} hidden{% endif %}>
                         <button class="btn app-nav-btn app-nav-btn-ghost dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             내 계정
                         </button>
@@ -93,10 +92,10 @@
                             <li><a class="dropdown-item text-danger" href="/login" data-supabase-logout>로그아웃</a></li>
                         </ul>
                     </div>
-                    {% else %}
+                    <span data-auth-nav="out"{% if session.get("user_id") %} hidden{% endif %} class="d-flex flex-column flex-lg-row gap-2">
                     <a class="btn app-nav-btn app-nav-btn-soft" href="/login#signup">회원가입</a>
                     <a class="btn app-nav-btn app-nav-btn-primary" href="/login">로그인</a>
-                    {% endif %}
+                    </span>
                 </div>
             </div>
         </div>
@@ -175,7 +174,7 @@
             authRedirectOrigin: {{ auth_redirect_origin | tojson }}
         };
     </script>
-    <script defer src="{{ url_for('static', filename='js/userAuth.js', v='20260329r5') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/userAuth.js', v='20261222r6') }}"></script>
     {% block page_scripts %}{% endblock %}
     <script defer src="{{ url_for('static', filename='js/feedback-widget.js', v='20260313r2') }}"></script>
     <script defer src="{{ url_for('static', filename='js/list-prefetch.js', v='20261222r4') }}"></script>

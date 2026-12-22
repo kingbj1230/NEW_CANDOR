@@ -34,7 +34,7 @@ class PledgeDetailPageTest(unittest.TestCase):
         self.assertIn("Math.max(0, Math.min(5, score))", js)
         template = read("templates/pledge_detail.html")
         self.assertIn("css/pledge-detail.css', v='20261222r2'", template)
-        self.assertIn("js/pledge-detail.js', v='20261222r2'", template)
+        self.assertIn("js/pledge-detail.js', v='20261222r3'", template)
 
     def test_mobile_no_horizontal_overflow_guards(self):
         css = read("static/css/pledge-detail.css")
