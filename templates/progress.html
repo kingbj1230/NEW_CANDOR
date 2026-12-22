@@ -25,6 +25,13 @@
                 </select>
             </div>
             <div class="field">
+                <label for="overviewScope">표시 범위</label>
+                <select id="overviewScope">
+                    <option value="winners" selected>당선 임기만</option>
+                    <option value="all">전체 보기 (낙선·사퇴 포함)</option>
+                </select>
+            </div>
+            <div class="field">
                 <label for="overviewKeyword">검색</label>
                 <input id="overviewKeyword" type="text" placeholder="정치인명, 정당, 선거명 검색">
             </div>
@@ -63,5 +70,5 @@
     </div>
 </section>
 
-<script defer src="{{ url_for('static', filename='js/progress-admin.js', v='20261221r8') }}"></script>
+<script defer src="{{ url_for('static', filename='js/progress-admin.js', v='20261222r1') }}"></script>
 {% endblock %}

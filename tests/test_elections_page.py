@@ -18,8 +18,13 @@ class ElectionsPageTest(unittest.TestCase):
         cls.progress = read("templates", "progress.html")
 
     def test_menu_names(self):
-        for label in ("현 대통령", "역대 이행률", "선거 확인", "정치인"):
+        for label in ("현 대통령", "선거 확인", "정치인"):
             self.assertIn(label, self.layout)
+        # 역대 이행률 is hidden from the menu for now (page stays by direct link).
+        self.assertNotIn('href="/progress">역대 이행률</a>', self.layout)
+        for page in ("about", "contact", "privacy", "terms"):
+            html = read("static", "pages", f"{page}.html")
+            self.assertNotIn('<a href="/progress">역대 이행률</a>', html)
         self.assertNotIn(">공약 살펴보기</a>", self.layout)
         self.assertIn('href="/elections"', self.layout)
 
@@ -39,6 +44,15 @@ class ElectionsPageTest(unittest.TestCase):
         self.assertIn("?ce=", self.js)
         self.assertIn("미평가", self.js)
         self.assertIn("공약 기록 없음", self.js)
+
+    def test_progress_winners_only_default_with_all_toggle(self):
+        self.assertIn('id="overviewScope"', self.progress)
+        self.assertIn('<option value="winners" selected>당선 임기만</option>', self.progress)
+        self.assertIn("전체 보기 (낙선·사퇴 포함)", self.progress)
+        js = read("static", "js", "progress-admin.js")
+        self.assertIn('scope !== "all"', js)
+        self.assertIn('String(row?.result || "").includes("당선")', js)
+        self.assertIn("js/progress-admin.js', v='20261222r1'", self.progress)
 
     def test_progress_renamed(self):
         self.assertIn("{% block title %}역대 이행률{% endblock %}", self.progress)
