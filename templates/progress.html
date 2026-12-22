@@ -4,7 +4,7 @@
 {% block description %}정치인·선거별 평균 이행 점수와 평가 진행 상황, 평가 근거를 확인하세요.{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20261222r2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20261222r3') }}">
 {% endblock %}
 
 {% block main %}
@@ -54,7 +54,7 @@
             <h2>정치인·선거별 역대 이행률</h2>
             <span id="overviewCountLabel">불러오는 중</span>
         </div>
-        <p id="overviewSummary" style="margin:6px 0 0;color:#5f7395;font-size:0.84rem;font-weight:700;"></p>
+        <p id="overviewSummary" style="margin:6px 0 0;color:var(--candora-muted);font-size:0.84rem;font-weight:700;"></p>
         <div class="list-head" hidden>
         </div>
         <div id="overviewList" class="overview-list">

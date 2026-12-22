@@ -1,8 +1,8 @@
 /* 선거 확인 — design tokens, ruled list */
-.elections-shell { max-width: 920px; margin: 0 auto; font-family: var(--candora-font-sans); color: var(--candora-ink); }
-.elections-hero { border-top: 3px double var(--candora-rule-strong); border-bottom: 1px solid var(--candora-rule); padding: 22px 4px 16px; margin-bottom: 8px; }
-.elections-hero h1 { font-family: var(--candora-font-serif); font-weight: 900; margin: 0 0 8px; }
-.elections-hero p { color: var(--candora-ink-soft); margin: 0; line-height: 1.55; }
+.elections-shell { max-width: 100%; margin: 0 auto; font-family: var(--candora-font-sans); color: var(--candora-ink); }
+.elections-hero { border-top: 3px double var(--candora-rule-strong); border-bottom: 1px solid var(--candora-rule-strong); padding: 20px 2px 18px; margin-bottom: 8px; }
+.elections-hero h1 { font-family: var(--candora-font-serif); font-weight: 900; margin: 0 0 8px; word-break: keep-all; }
+.elections-hero p { color: var(--candora-ink-soft); margin: 0; line-height: 1.55; max-width: 46rem; }
 .elections-message { color: var(--candora-accent); font-weight: 700; min-height: 1.2em; }
 .elections-list { list-style: none; margin: 0; padding: 0; }
 .elections-item { border-bottom: 1px solid var(--candora-rule); }

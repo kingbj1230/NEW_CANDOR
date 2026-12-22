@@ -2710,3 +2710,197 @@
 .politician-page .politician-stats span { color: var(--candora-muted, #6f675c); }
 .politician-page .politician-stats strong { color: var(--candora-ink, #1c1917); }
 .politician-page .browse-loading-label { color: var(--candora-muted, #6f675c); }
+
+/* ============================================================
+   Design consistency pass (2026-12-22): shared browse surfaces.
+   Politician list/detail now share the promise page's hero rule,
+   filter band, result count, hints, message banner, loading and
+   report actions; every list/detail screen reads as one product.
+   ============================================================ */
+.browse-shell .browse-hero {
+  background: transparent;
+  border: none;
+  border-top: 3px double var(--candora-rule-strong, #1c1917);
+  border-bottom: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 0;
+  padding: 20px 2px 18px;
+  margin-bottom: 18px;
+  color: var(--candora-ink, #1c1917);
+}
+
+.browse-shell .browse-hero h1 {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+  font-weight: 900;
+  line-height: 1.25;
+  word-break: keep-all;
+  margin: 0 0 8px;
+}
+
+.browse-shell .browse-hero p {
+  color: var(--candora-ink-soft, #3f3a35);
+  line-height: 1.55;
+  margin: 0;
+  max-width: 46rem;
+}
+
+.browse-shell .browse-message {
+  border-radius: var(--candora-radius, 2px);
+  border-left: 3px solid var(--candora-rule, #ddd3c2);
+}
+
+.browse-shell .browse-message.info {
+  background: var(--candora-accent-soft, #f3e3dc);
+  border-left-color: var(--candora-accent, #8c2f1b);
+  color: var(--candora-accent, #8c2f1b);
+}
+
+.browse-shell .browse-message.success {
+  background: #e9f8f0;
+  border-left-color: #bfead0;
+  color: #0f7a50;
+}
+
+.browse-shell .browse-message.error {
+  background: #ffeded;
+  border-left-color: #f3c3c3;
+  color: #a83535;
+}
+
+.browse-shell .browse-controls input,
+.browse-shell .browse-controls select,
+.browse-shell .browse-controls button {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  color: var(--candora-ink, #1c1917);
+  min-height: 44px;
+}
+
+.browse-shell .browse-controls input:focus-visible,
+.browse-shell .browse-controls select:focus-visible,
+.browse-shell .browse-controls button:focus-visible {
+  outline: 2px solid var(--candora-accent, #8c2f1b);
+  outline-offset: 1px;
+}
+
+.browse-shell .promise-controls-grid .filter-field label {
+  color: var(--candora-muted, #6f675c);
+  letter-spacing: 0.04em;
+}
+
+.politician-page .politician-controls-grid {
+  border-top: 1px solid var(--candora-rule, #ddd3c2);
+  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
+  padding: 14px 0;
+  margin-bottom: 12px;
+}
+
+.politician-page .politician-controls-actions button,
+.politician-page .promise-reset-button {
+  border: 1px solid var(--candora-ink, #1c1917);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-ink, #1c1917);
+  color: var(--candora-paper, #faf7f1);
+  font-weight: 800;
+}
+
+.browse-shell .promise-result-count {
+  color: var(--candora-ink, #1c1917);
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: 1rem;
+}
+
+.browse-shell .promise-explore-hint {
+  color: var(--candora-muted, #6f675c);
+  font-weight: 500;
+}
+
+.browse-shell .browse-loading-label {
+  color: var(--candora-muted, #6f675c);
+}
+
+.browse-shell .browse-skeleton-card {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  box-shadow: none;
+}
+
+.browse-shell .browse-skeleton-line {
+  border-radius: var(--candora-radius, 2px);
+  background: linear-gradient(90deg, var(--candora-rule, #ddd3c2) 25%, var(--candora-paper-raised, #fffdf8) 50%, var(--candora-rule, #ddd3c2) 75%);
+}
+
+/* politician detail: lazy pledge loading + report actions */
+.politician-page .pledge-detail-loading {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper, #faf7f1);
+}
+
+.politician-page .pledge-detail-loading-spinner {
+  border: 3px solid var(--candora-rule, #ddd3c2);
+  border-top-color: var(--candora-accent, #8c2f1b);
+}
+
+.politician-page .pledge-detail-loading-label {
+  color: var(--candora-muted, #6f675c);
+}
+
+.politician-page .pledge-detail-skeleton .line {
+  border-radius: var(--candora-radius, 2px);
+  background: linear-gradient(90deg, var(--candora-rule, #ddd3c2) 20%, var(--candora-paper-raised, #fffdf8) 50%, var(--candora-rule, #ddd3c2) 80%);
+}
+
+.politician-page .report-btn {
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 2px);
+  background: var(--candora-paper-raised, #fffdf8);
+  color: var(--candora-muted, #6f675c);
+  font-weight: 700;
+}
+
+.politician-page .report-btn:hover,
+.politician-page .report-btn:focus-visible {
+  color: var(--candora-accent, #8c2f1b);
+  border-color: var(--candora-accent, #8c2f1b);
+  background: var(--candora-accent-soft, #f3e3dc);
+}
+
+.politician-page .report-btn-quiet {
+  border: none;
+  border-radius: var(--candora-radius, 2px);
+  background: transparent;
+  color: var(--candora-muted, #6f675c);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.politician-page .report-btn-quiet:hover,
+.politician-page .report-btn-quiet:focus-visible {
+  color: var(--candora-accent, #8c2f1b);
+  background: var(--candora-accent-soft, #f3e3dc);
+}
+
+.browse-shell .action-chip {
+  border-radius: var(--candora-radius, 2px);
+  border-color: var(--candora-rule, #ddd3c2);
+  background: var(--candora-paper, #faf7f1);
+  color: var(--candora-ink-soft, #3f3a35);
+}
+
+.browse-shell .action-primary {
+  color: var(--candora-accent, #8c2f1b);
+}
+
+@media (max-width: 980px) {
+  .politician-page .politician-controls-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .politician-page .politician-controls-grid .filter-field.wide {
+    grid-column: 1 / -1;
+  }
+}

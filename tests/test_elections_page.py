@@ -36,7 +36,7 @@ class ElectionsPageTest(unittest.TestCase):
     def test_elections_page_static_summary_and_assets(self):
         self.assertIn("선거 확인", self.tpl)
         self.assertIn("제1대부터 제21대까지", self.tpl)
-        self.assertIn("css/elections.css', v='20261222r1'", self.tpl)
+        self.assertIn("css/elections.css', v='20261222r2'", self.tpl)
         self.assertIn("js/elections.js', v='20261222r2'", self.tpl)
 
     def test_elections_js_grouping_and_detail_link(self):
