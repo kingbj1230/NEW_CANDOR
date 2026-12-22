@@ -56,6 +56,43 @@ def unique_id_values(values):
     return ordered
 
 
+def derive_progress_status_from_rate(progress_rate):
+    """Derive an evaluation status from a stored progress rate.
+
+    Same rule the evaluation save path uses (PR #3): a 5/5 score (100 on the
+    0-100 scale) is completed, 0 is planned, anything in between is
+    in_progress. Older rows may hold the 0-5 score scale; both are accepted.
+    Returns None when the rate is missing or out of range.
+    """
+    try:
+        rate = float(progress_rate)
+    except (TypeError, ValueError):
+        return None
+    if rate < 0 or rate > 100:
+        return None
+    score = (rate / 20.0) if rate > 5 else rate
+    if score >= 5:
+        return "completed"
+    if score <= 0:
+        return "planned"
+    return "in_progress"
+
+
+def correct_stale_planned_status(progress_rate, status):
+    """Read-only display fix for legacy rows saved as 'planned' with a score.
+
+    Only a 'planned' status that carries a positive score is corrected to the
+    derived status. Unevaluated, scoreless or zero-score 'planned' rows and
+    every other stored status (failed/suspended/...) stay untouched.
+    """
+    if str(status or "").strip().lower() != "planned":
+        return status
+    derived = derive_progress_status_from_rate(progress_rate)
+    if derived is None:
+        return status
+    return derived
+
+
 def chunk_values(values, chunk_size=PLEDGE_NODE_IN_CHUNK_SIZE):
     rows = list(values or [])
     size = max(1, int(chunk_size or 1))
@@ -333,7 +370,9 @@ def attach_pledge_tree_rows(
                 {
                     "id": progress_id,
                     "progress_rate": progress_row.get("progress_rate"),
-                    "status": progress_row.get("status"),
+                    "status": correct_stale_planned_status(
+                        progress_row.get("progress_rate"), progress_row.get("status")
+                    ),
                     "reason": progress_row.get("reason"),
                     "evaluator": mask_evaluator_value(progress_row.get("evaluator")),
                     "evaluation_date": progress_row.get("evaluation_date"),
@@ -350,7 +389,9 @@ def attach_pledge_tree_rows(
             "node_type": node_row.get("node_type"),
             "name": node_row.get("name"),
             "progress_rate": (latest or {}).get("progress_rate"),
-            "progress_status": (latest or {}).get("status"),
+            "progress_status": correct_stale_planned_status(
+                (latest or {}).get("progress_rate"), (latest or {}).get("status")
+            ),
             "progress_reason": (latest or {}).get("reason"),
             "progress_evaluator": mask_evaluator_value((latest or {}).get("evaluator")),
             "progress_evaluation_date": (latest or {}).get("evaluation_date"),

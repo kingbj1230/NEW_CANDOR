@@ -1,3 +1,6 @@
+from urllib.parse import quote
+from xml.sax.saxutils import escape as xml_escape
+
 from flask import Response
 
 from routes_bootstrap import bind_core
@@ -16,6 +19,55 @@ _PUBLIC_SITEMAP_PATHS = (
     "/static/pages/contact.html",
     "/static/pages/terms.html",
 )
+
+_SITEMAP_SITE_ORIGIN = "https://www.candora.kr"
+_SITEMAP_POLITICIAN_IDS_CACHE_KEY = "sitemap_politician_ids:public"
+_SITEMAP_POLITICIAN_LIST_CACHE_KEY = "api_politicians:public"
+_SITEMAP_INVALID_IDS = {"undefined", "null", "none", "nan"}
+
+
+def _sitemap_politician_ids_from_rows(rows):
+    ids = []
+    seen = set()
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        candidate_id = str(row.get("id") or "").strip()
+        if not candidate_id or candidate_id.lower() in _SITEMAP_INVALID_IDS or candidate_id in seen:
+            continue
+        seen.add(candidate_id)
+        ids.append(candidate_id)
+    return ids
+
+
+def _sitemap_politician_ids():
+    """Public politician detail ids for sitemap.xml.
+
+    Reuses the /api/politicians server cache when present, otherwise reads the
+    public candidates list. Any failure returns an empty list so the sitemap
+    still answers 200 with at least the static public URLs.
+    """
+    try:
+        cached_ids = _cache_get(_SITEMAP_POLITICIAN_IDS_CACHE_KEY)
+        if isinstance(cached_ids, list):
+            return [str(value) for value in cached_ids if str(value or "").strip()]
+
+        cached_list = _cache_get(_SITEMAP_POLITICIAN_LIST_CACHE_KEY)
+        rows = cached_list.get("politicians") if isinstance(cached_list, dict) else None
+        if not isinstance(rows, list):
+            rows = _supabase_request(
+                "GET",
+                "candidates",
+                query_params={"select": "id,name", "order": "name.asc", "limit": "500"},
+            ) or []
+
+        ids = _sitemap_politician_ids_from_rows(rows)
+        if ids:
+            _cache_set(_SITEMAP_POLITICIAN_IDS_CACHE_KEY, ids, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+        return ids
+    except Exception as exc:
+        app.logger.warning("sitemap politician ids unavailable; serving static URLs only: %s", exc)
+        return []
 
 @app.get("/healthz")
 def healthz():
@@ -73,10 +125,14 @@ def robots_txt():
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
-    urls = "\n".join(
-        f"  <url><loc>https://www.candora.kr{path}</loc></url>"
+    entries = [
+        f"  <url><loc>{xml_escape(_SITEMAP_SITE_ORIGIN + path)}</loc></url>"
         for path in _PUBLIC_SITEMAP_PATHS
-    )
+    ]
+    for candidate_id in _sitemap_politician_ids():
+        loc = f"{_SITEMAP_SITE_ORIGIN}/politicians/{quote(candidate_id, safe='')}"
+        entries.append(f"  <url><loc>{xml_escape(loc)}</loc></url>")
+    urls = "\n".join(entries)
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

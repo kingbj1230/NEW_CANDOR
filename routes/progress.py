@@ -2,6 +2,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from routes_bootstrap import bind_core, runtime_error_response
 from services import progress_aggregate_service as _progress_aggregate_service
+from services.pledge_read_service import (
+    derive_progress_status_from_rate as _service_derive_progress_status_from_rate,
+)
 
 bind_core(globals())
 
@@ -285,15 +288,8 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
 
 
 def _derive_progress_status_from_rate(progress_rate):
-    try:
-        rate = float(progress_rate)
-    except (TypeError, ValueError):
-        return "planned"
-    if rate >= 100:
-        return "completed"
-    if rate <= 0:
-        return "planned"
-    return "in_progress"
+    # Shared with the public detail read path (pledge_read_service).
+    return _service_derive_progress_status_from_rate(progress_rate) or "planned"
 
 
 def _calculate_pledge_fulfillment_rate(node_rows, latest_progress_by_node):

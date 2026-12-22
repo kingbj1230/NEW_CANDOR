@@ -52,11 +52,44 @@ class AdsenseTechPrepTests(unittest.TestCase):
         self.assertNotIn("pub-0000", self.pages)
 
     def test_csp_allows_only_google_ad_hosts(self):
+        from services.http_security_service import build_csp_header
+
         self.assertIn("https://pagead2.googlesyndication.com", self.security)
         self.assertIn("https://googleads.g.doubleclick.net", self.security)
         self.assertIn("https://tpc.googlesyndication.com", self.security)
-        self.assertIn("frame-src 'self'", self.security)
-        # No blanket openings were introduced for ads.
+        adsense_hosts = (
+            "https://*.googlesyndication.com",
+            "https://*.doubleclick.net",
+            "https://adservice.google.com",
+            "https://ep1.adtrafficquality.google",
+            "https://ep2.adtrafficquality.google",
+            "https://fundingchoicesmessages.google.com",
+        )
+        for host in adsense_hosts:
+            self.assertIn(f'"{host}"', self.security)
+
+        csp = build_csp_header(
+            "abc123",
+            allow_frame_embed=False,
+            is_production=True,
+            csp_report_uri="",
+            supabase_url="https://example.supabase.co",
+        )
+        directives = {
+            part.strip().split(" ", 1)[0]: part.strip().split(" ", 1)[1]
+            for part in csp.split(";")
+            if " " in part.strip()
+        }
+        self.assertIn("'self'", directives["frame-src"])
+        for directive in ("script-src", "connect-src", "frame-src"):
+            for host in adsense_hosts:
+                self.assertIn(host, directives[directive].split())
+        self.assertIn("'nonce-abc123'", directives["script-src"])
+        self.assertIn("https://cdn.jsdelivr.net", directives["script-src"])
+        self.assertEqual(directives["img-src"], "'self' data: https:")
+        # No blanket openings were introduced for ads and no strict-dynamic
+        # that would drop the existing self/jsDelivr script scripts.
+        self.assertNotIn("'strict-dynamic'", directives["script-src"])
         self.assertNotIn("script-src *", self.security)
         self.assertNotIn("'unsafe-eval'", self.security)
 
