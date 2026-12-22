@@ -4,6 +4,8 @@
 {% block description %}지금 누가 무엇을 약속했고 얼마나 지켰는지, 정치인의 공약과 이행 평가·근거 출처를 확인하세요.{% endblock %}
 
 {% block head %}
+<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
+<link rel="preload" as="fetch" href="/api/politicians" crossorigin="use-credentials">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261221r2') }}">
 {% endblock %}
 

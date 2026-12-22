@@ -4,7 +4,6 @@
 {% block description %}정치인의 선거별 공약과 세부 항목별 이행 점수, 평가 근거 출처를 확인하세요.{% endblock %}
 
 {% block head %}
-<link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r7') }}">
 {% endblock %}
 
@@ -235,6 +234,6 @@
 <script nonce="{{ csp_nonce }}">
     window.POLITICIAN_DETAIL_ID = {{ candidate_id | tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/politician-detail-tree.js', v='20260325r6') }}"></script>
-<script src="{{ url_for('static', filename='js/politicianDetail.js', v='20261221r5') }}"></script>
+<script defer src="{{ url_for('static', filename='js/politician-detail-tree.js', v='20260325r6') }}"></script>
+<script defer src="{{ url_for('static', filename='js/politicianDetail.js', v='20261221r5') }}"></script>
 {% endblock %}
