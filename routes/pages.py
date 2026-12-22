@@ -391,6 +391,24 @@ def elections_page():
     return render_template("elections.html")
 
 
+# Short policy URLs reviewers and visitors guess first; the canonical
+# documents stay the static pages linked from the footer and sitemap.
+_POLICY_PAGE_REDIRECTS = {
+    "/about": "/static/pages/about.html",
+    "/privacy": "/static/pages/privacy.html",
+    "/terms": "/static/pages/terms.html",
+    "/contact": "/static/pages/contact.html",
+}
+
+
+@app.route("/about")
+@app.route("/privacy")
+@app.route("/terms")
+@app.route("/contact")
+def policy_page_redirect():
+    return redirect(_POLICY_PAGE_REDIRECTS[request.path], code=301)
+
+
 @app.route("/hall-of-fame")
 def hall_of_fame_page():
     return render_template("hall_of_fame.html")
