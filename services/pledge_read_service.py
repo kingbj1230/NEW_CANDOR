@@ -119,9 +119,22 @@ def attach_pledge_tree_rows(
     safe_int,
     is_leaf_node,
     is_missing_schema_runtime_error=None,
+    progress_history_limit=None,
 ):
     if not pledges:
         return pledges
+
+    # Optional slim mode (?history=latest): keep only the newest N entries of
+    # each node's progress_history (already sorted newest first) and expose
+    # progress_history_count with the original count. Default is unchanged.
+    history_limit = None
+    if progress_history_limit is not None:
+        try:
+            parsed_limit = int(progress_history_limit)
+        except (TypeError, ValueError):
+            parsed_limit = None
+        if parsed_limit is not None and parsed_limit > 0:
+            history_limit = parsed_limit
 
     pledge_ids = [row.get("id") for row in pledges if row.get("id") is not None]
     pledge_filters = build_in_filters(pledge_ids, to_in_filter)
@@ -381,7 +394,11 @@ def attach_pledge_tree_rows(
                 }
             )
 
-        return {
+        history_total_count = len(history_payload)
+        if history_limit is not None:
+            history_payload = history_payload[:history_limit]
+
+        payload = {
             "id": node_id,
             "text": node_row.get("content"),
             "level": safe_int(node_row.get("level"), 0),
@@ -400,6 +417,9 @@ def attach_pledge_tree_rows(
             "sources": node_sources_by_node.get(node_key, []),
             "progress_history": history_payload,
         }
+        if history_limit is not None:
+            payload["progress_history_count"] = history_total_count
+        return payload
 
     def _build_tree_node(node_row):
         node_id = node_row.get("id")

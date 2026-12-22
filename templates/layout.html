@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Candora {% block title %}{% endblock %}</title>
     <meta name="description" content="{% block description %}정치인의 공약과 이행 평가, 근거 출처를 한곳에서 확인하는 Candora입니다.{% endblock %}">
+    {% block meta_robots %}{% endblock %}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Candora">
     <meta property="og:title" content="Candora {{ self.title()|trim }}">

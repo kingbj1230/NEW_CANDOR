@@ -1100,7 +1100,12 @@ def _build_public_pledge_detail_payload(pledge, *, context, is_admin, warning=No
 
 @app.route("/api/promises/<pledge_id>", methods=["GET"])
 def api_promise_detail(pledge_id):
-    """Public detail for one pledge by its own id (no politician_id needed)."""
+    """Public detail for one pledge by its own id (no politician_id needed).
+
+    ?history=latest (alias: compact) keeps only the newest progress_history
+    entry per node and adds progress_history_count; the default response is
+    unchanged.
+    """
     pledge_id = str(pledge_id or "").strip()
     if not _is_valid_pledge_detail_id(pledge_id):
         return jsonify({"error": "not found"}), 404
@@ -1111,17 +1116,12 @@ def api_promise_detail(pledge_id):
         app.logger.exception("api_promise_detail admin check failed: pledge_id=%s error=%s", pledge_id, exc)
         is_admin = False
 
-    cache_key = f"api_promise_detail:{pledge_id}:{'admin' if is_admin else 'public'}"
-    cached = _cache_get(cache_key)
-    if isinstance(cached, dict) and isinstance(cached.get("pledge"), dict):
-        return jsonify(cached)
-
     try:
-        pledge_rows = _supabase_get_with_select_fallback(
-            "pledges",
-            query_params={"id": f"eq.{pledge_id}", "limit": "1"},
-            select_candidates=list(_PLEDGE_DETAIL_SELECT_CANDIDATES),
-        ) or []
+        payload = _load_pledge_detail_payload(
+            pledge_id,
+            is_admin=is_admin,
+            progress_history_limit=_pledge_detail_history_limit_from_request(),
+        )
     except RuntimeError as exc:
         app.logger.exception("api_promise_detail pledge fetch failed: pledge_id=%s error=%s", pledge_id, exc)
         return runtime_error_response(
@@ -1131,16 +1131,56 @@ def api_promise_detail(pledge_id):
             schema_message="pledge detail schema mismatch",
         )
 
-    if not pledge_rows:
+    if payload is None:
         return jsonify({"error": "not found"}), 404
+    return jsonify(payload)
+
+
+def _pledge_detail_history_limit_from_request():
+    """1 for ?history=latest|compact (slim progress_history), else None."""
+    value = str(request.args.get("history") or "").strip().lower()
+    if value in {"latest", "compact"}:
+        return 1
+    return None
+
+
+def _load_pledge_detail_payload(pledge_id, *, is_admin=False, progress_history_limit=None):
+    """Fetch and build the public single-pledge detail payload.
+
+    Shared by GET /api/promises/<pledge_id> and the server-rendered
+    /promises/<pledge_id> page so both reuse the same server cache. Returns
+    None for an invalid, missing, hidden or deleted pledge. Supabase
+    RuntimeError is left to the caller.
+    """
+    pledge_id = str(pledge_id or "").strip()
+    if not _is_valid_pledge_detail_id(pledge_id):
+        return None
+
+    history_variant = "latest" if progress_history_limit else "full"
+    cache_key = (
+        f"api_promise_detail:{pledge_id}:{'admin' if is_admin else 'public'}:{history_variant}"
+    )
+    cached = _cache_get(cache_key)
+    if isinstance(cached, dict) and isinstance(cached.get("pledge"), dict):
+        return cached
+
+    pledge_rows = _supabase_get_with_select_fallback(
+        "pledges",
+        query_params={"id": f"eq.{pledge_id}", "limit": "1"},
+        select_candidates=list(_PLEDGE_DETAIL_SELECT_CANDIDATES),
+    ) or []
+    if not pledge_rows:
+        return None
 
     pledge = dict(pledge_rows[0])
     if _pledge_is_publicly_hidden(pledge, is_admin):
-        return jsonify({"error": "not found"}), 404
+        return None
 
     warning = None
     try:
-        processed_rows = _attach_pledge_tree_rows([pledge])
+        processed_rows = _attach_pledge_tree_rows(
+            [pledge], progress_history_limit=progress_history_limit
+        )
     except Exception as exc:
         app.logger.exception("api_promise_detail tree attach failed: pledge_id=%s error=%s", pledge_id, exc)
         processed_rows = [pledge]
@@ -1164,7 +1204,7 @@ def api_promise_detail(pledge_id):
         warning=warning,
     )
     _cache_set(cache_key, payload, ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS)
-    return jsonify(payload)
+    return payload
 
 
 _PLEDGE_PATCH_SYNC_CHUNK_SIZE = 180
