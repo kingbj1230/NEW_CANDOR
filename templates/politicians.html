@@ -4,7 +4,6 @@
 {% block description %}당선된 정치인을 중심으로 선거 이력과 공약, 이행 평가를 확인하세요.{% endblock %}
 
 {% block head %}
-<link href="https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/browse.css', v='20261221r7') }}">
 {% endblock %}
 
@@ -71,5 +70,5 @@
     </div>
 </section>
 
-<script src="{{ url_for('static', filename='js/browse.js', v='20261222r12') }}"></script>
+<script defer src="{{ url_for('static', filename='js/browse.js', v='20261222r12') }}"></script>
 {% endblock %}
