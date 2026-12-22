@@ -41,6 +41,7 @@ from utils.app_value_utils import (
     _is_leaf_node,
     _normalize_date_only,
     _normalize_election_round_title,
+    _normalize_election_type,
     _normalize_fulfillment_rate,
     _normalize_image_extension,
     _normalize_node_source_role,
@@ -770,6 +771,8 @@ def _enrich_candidates_with_latest(rows):
             "limit": "5000",
         },
         select_candidates=[
+            "id,candidate_id,election_id,party,result,is_elect,district,created_at",
+            "id,candidate_id,election_id,party,result,is_elect,district",
             "id,candidate_id,election_id,party,result,is_elect,created_at",
             "id,candidate_id,election_id,party,result,is_elect",
             "id,candidate_id,election_id,party,result,created_at",
@@ -796,15 +799,24 @@ def _enrich_candidates_with_latest(rows):
     election_map = {}
     if election_ids:
         election_filter = _to_in_filter(election_ids)
-        election_rows = _supabase_request(
-            "GET",
-            "elections",
-            query_params={
-                "select": "id,title,election_date",
-                "id": election_filter,
-                "limit": "5000",
-            },
-        ) or []
+        election_query = {
+            "id": election_filter,
+            "limit": "5000",
+        }
+        try:
+            election_rows = _supabase_request(
+                "GET",
+                "elections",
+                query_params={"select": "id,election_type,title,election_date", **election_query},
+            ) or []
+        except RuntimeError as exc:
+            if not _is_missing_column_runtime_error(exc):
+                raise
+            election_rows = _supabase_request(
+                "GET",
+                "elections",
+                query_params={"select": "id,title,election_date", **election_query},
+            ) or []
         election_map = {str(row.get("id")): row for row in election_rows if row.get("id") is not None}
 
     def _election_link_sort_key(row):
@@ -851,8 +863,13 @@ def _enrich_candidates_with_latest(rows):
         row["position"] = latest_term.get("position")
         row["term_start"] = latest_term.get("term_start")
         row["term_end"] = latest_term.get("term_end")
-        row["election_title"] = _format_presidential_election_title(election_info.get("title"))
+        row["election_title"] = _format_presidential_election_title(
+            election_info.get("title"), election_info.get("election_type")
+        )
         row["election_year"] = _year_from_date(election_info.get("election_date"))
+        district = str(latest_link.get("district") or "").strip()
+        if district:
+            row["district"] = district
 
     return rows
 

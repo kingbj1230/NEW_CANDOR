@@ -71,8 +71,13 @@ def apply_candidate_latest_fields(
     candidate_row["position"] = (latest_term or {}).get("position")
     candidate_row["term_start"] = (latest_term or {}).get("term_start")
     candidate_row["term_end"] = (latest_term or {}).get("term_end")
-    candidate_row["election_title"] = format_presidential_election_title_fn((election_info or {}).get("title"))
+    candidate_row["election_title"] = format_presidential_election_title_fn(
+        (election_info or {}).get("title"), (election_info or {}).get("election_type")
+    )
     candidate_row["election_year"] = year_from_date_fn((election_info or {}).get("election_date"))
+    district = str((latest_link or {}).get("district") or "").strip()
+    if district:
+        candidate_row["district"] = district
     return candidate_row
 
 
@@ -111,10 +116,23 @@ def fetch_candidate_elections_joined(
     }
     joined_select_candidates = [
         (
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at,"
+            "election:elections(id,election_type,title,election_date),"
+            "pledges:pledges(id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at)",
+            True,
+            True,
+        ),
+        (
             "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at,"
             "election:elections(id,election_type,title,election_date),"
             "pledges:pledges(id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at)",
             True,
+            True,
+        ),
+        (
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at,"
+            "election:elections(id,election_type,title,election_date)",
+            False,
             True,
         ),
         (
@@ -150,8 +168,12 @@ def fetch_candidate_elections_joined(
             "limit": "1000",
         },
         select_candidates=[
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at,created_by",
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at",
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number,district",
             "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at,created_by",
             "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at",
+            "id,candidate_id,election_id,party,result,is_elect,candidate_number",
             "id,candidate_id,election_id,party,result,candidate_number,created_at",
             "id,candidate_id,election_id,party,result,candidate_number",
             "id,candidate_id,election_id,party,result",
@@ -185,7 +207,9 @@ def normalize_election_payload(link_row, *, format_presidential_election_title_f
     return {
         "id": election_info.get("id"),
         "election_type": election_info.get("election_type"),
-        "title": format_presidential_election_title_fn(election_info.get("title")),
+        "title": format_presidential_election_title_fn(
+            election_info.get("title"), election_info.get("election_type")
+        ),
         "election_date": election_info.get("election_date"),
     }
 

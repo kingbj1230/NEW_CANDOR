@@ -131,7 +131,33 @@ def _normalize_election_round_title(value, field_name="title"):
     return parsed
 
 
-def _format_presidential_election_title(value):
+def _normalize_election_type(value):
+    """Validate an election type label without locking it to 대통령.
+
+    elections.election_type is free text in the DB, so any non-empty label
+    (대통령, 국회의원, 지방선거, ...) is accepted. Only blank or non-string
+    values are rejected; callers decide the default when the key is absent.
+    """
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise ValueError("election_type must be a string")
+    text = " ".join(value.split()).strip()
+    if not text:
+        raise ValueError("election_type is required")
+    if len(text) > 40:
+        raise ValueError("election_type must be 40 characters or fewer")
+    return text
+
+
+_PRESIDENTIAL_ELECTION_TYPE_ALIASES = {
+    "대통령",
+    "대통령선거",
+    "대통령 선거",
+    "presidential",
+    "president",
+}
+
+
+def _format_election_title(value, election_type=None):
     raw = str(value or "").strip()
     if not raw:
         return "선거 정보 없음"
@@ -140,7 +166,20 @@ def _format_presidential_election_title(value):
     parsed = int(raw)
     if parsed < 1:
         return raw
-    return f"제{parsed}대 대통령 선거"
+
+    type_text = " ".join(str(election_type or "").split()).strip()
+    if not type_text or type_text.lower() in _PRESIDENTIAL_ELECTION_TYPE_ALIASES:
+        return f"제{parsed}대 대통령 선거"
+    if "지방선거" in type_text:
+        return f"제{parsed}회 {type_text}"
+    if type_text.endswith("선거"):
+        return f"제{parsed}대 {type_text}"
+    return f"제{parsed}대 {type_text} 선거"
+
+
+def _format_presidential_election_title(value, election_type=None):
+    # Kept for existing callers; delegates to the office-agnostic formatter.
+    return _format_election_title(value, election_type)
 
 
 def _normalize_parse_type(value):

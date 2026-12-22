@@ -130,12 +130,21 @@ def api_candidate_admin_elections():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    election_type_raw = payload.get("election_type")
+    if election_type_raw is None:
+        election_type = "대통령"
+    else:
+        try:
+            election_type = _normalize_election_type(election_type_raw)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+
     now = _now_iso()
     _supabase_request(
         "POST",
         "elections",
         payload={
-            "election_type": "대통령",
+            "election_type": election_type,
             "title": title_number,
             "election_date": election_date,
             "created_at": now,
@@ -151,15 +160,26 @@ def api_candidate_admin_elections():
 @api_login_required
 def api_candidate_admin_candidate_elections():
     if request.method == "GET":
-        rows = _supabase_request(
-            "GET",
+        rows = _supabase_get_with_select_fallback(
             "candidate_elections",
             query_params={
-                "select": "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at,created_by",
                 "order": "created_at.desc",
                 "limit": "1000",
             },
-        ) or []
+            select_candidates=[
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at,created_by",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,district",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at,created_by",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number",
+                "id,candidate_id,election_id,party,result,candidate_number",
+                "id,candidate_id,election_id,party,result",
+                "id,candidate_id,election_id",
+                "id",
+                "*",
+            ],
+        )
         return jsonify({"rows": rows})
 
     payload = request.get_json(silent=True) or {}
@@ -175,6 +195,16 @@ def api_candidate_admin_candidate_elections():
 
     if not candidate_id or not election_id or not party or not result:
         return jsonify({"error": "candidate_id, election_id, party, result are required"}), 400
+
+    district_raw = payload.get("district")
+    if district_raw is None:
+        district = None
+    elif isinstance(district_raw, str):
+        district = " ".join(district_raw.split()).strip() or None
+        if district and len(district) > 100:
+            return jsonify({"error": "district must be 100 characters or fewer"}), 400
+    else:
+        return jsonify({"error": "district must be a string"}), 400
 
     try:
         candidate_number = int(candidate_number)
@@ -224,21 +254,24 @@ def api_candidate_admin_candidate_elections():
             return jsonify({"error": "term_end must be greater than or equal to term_start"}), 400
 
     now = _now_iso()
-    _supabase_request(
-        "POST",
+    insert_payload = {
+        "candidate_id": candidate_id,
+        "election_id": election_id,
+        "party": party,
+        "result": result,
+        "is_elect": is_elect,
+        "candidate_number": candidate_number,
+        "created_at": now,
+        "created_by": uid,
+        "updated_at": now,
+        "updated_by": None,
+    }
+    if district is not None:
+        insert_payload["district"] = district
+    _supabase_insert_with_optional_fields(
         "candidate_elections",
-        payload={
-            "candidate_id": candidate_id,
-            "election_id": election_id,
-            "party": party,
-            "result": result,
-            "is_elect": is_elect,
-            "candidate_number": candidate_number,
-            "created_at": now,
-            "created_by": uid,
-            "updated_at": now,
-            "updated_by": None,
-        },
+        insert_payload,
+        optional_fields={"district"},
     )
     if is_elect and has_term_payload:
         _upsert_term_for_candidate_election(

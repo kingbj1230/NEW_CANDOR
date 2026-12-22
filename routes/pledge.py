@@ -672,10 +672,18 @@ def api_promises():
                 query_params={"select": "id,name", "order": "name.asc", "limit": "500"},
             ) or []
 
-            candidate_elections = _supabase_request(
-                "GET",
+            candidate_elections = _supabase_get_with_select_fallback(
                 "candidate_elections",
-                query_params={"select": "id,candidate_id,election_id,party,result,candidate_number", "limit": "5000"},
+                query_params={"limit": "5000"},
+                select_candidates=[
+                    "id,candidate_id,election_id,party,result,candidate_number,district",
+                    "id,candidate_id,election_id,party,result,district",
+                    "id,candidate_id,election_id,party,result,candidate_number",
+                    "id,candidate_id,election_id,party,result",
+                    "id,candidate_id,election_id",
+                    "id",
+                    "*",
+                ],
             ) or []
             candidate_election_map = {
                 str(row.get("id")): row
@@ -724,8 +732,11 @@ def api_promises():
                 pledge["party"] = candidate_election.get("party")
                 pledge["result"] = candidate_election.get("result")
                 pledge["candidate_number"] = candidate_election.get("candidate_number")
+                pledge["district"] = str(candidate_election.get("district") or "").strip() or None
                 pledge["election_type"] = election.get("election_type")
-                pledge["election_title"] = _format_presidential_election_title(election.get("title"))
+                pledge["election_title"] = _format_presidential_election_title(
+                    election.get("title"), election.get("election_type")
+                )
                 pledge["election_date"] = election.get("election_date")
 
             pledges = [p for p in pledges if str(p.get("status") or "active") != "deleted"]
@@ -782,6 +793,8 @@ def api_promises():
                         "promise_sort_order": 0,
                     }
                 )
+                if pledge.get("district"):
+                    cards[-1]["district"] = pledge.get("district")
 
             cards = sorted(
                 cards,

@@ -155,6 +155,9 @@ class SecurityHardeningTests(unittest.TestCase):
             patch.object(app_module, "_get_pledge_row", return_value={"id": "p-1"}),
             patch.object(app_module, "_safe_delete_rows", return_value=True),
             patch.object(app_module, "_delete_pledge_tree", side_effect=RuntimeError("Supabase request failed (network): timeout")),
+            # The fallback direct DELETE hits the same network timeout; without this mock
+            # it would reach the live Supabase endpoint with the test key (401 -> 500).
+            patch.object(app_module, "_supabase_request", side_effect=RuntimeError("Supabase request failed (network): timeout")),
         ):
             resp = self.client.delete("/api/admin/pledges/p-1")
 

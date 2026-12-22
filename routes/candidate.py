@@ -189,7 +189,11 @@ def _pick_row_fields(row, field_names):
 
 
 def _build_candidate_initial_payload(candidate):
-    return _pick_row_fields(candidate, DETAIL_INITIAL_CANDIDATE_FIELDS)
+    payload = _pick_row_fields(candidate, DETAIL_INITIAL_CANDIDATE_FIELDS)
+    district = str((candidate or {}).get("district") or "").strip()
+    if district:
+        payload["district"] = district
+    return payload
 
 
 def _build_pledge_summary_rows(pledges):
@@ -241,6 +245,9 @@ def _build_election_sections(election_links, pledges_by_candidate_election, *, i
             "election": election_info,
             "pledge_count": len(linked_pledges),
         }
+        district = str(row.get("district") or "").strip()
+        if district:
+            section_payload["district"] = district
         section_payload["pledges"] = linked_pledges if include_pledges else []
         sections.append(section_payload)
     return sorted(
@@ -685,7 +692,9 @@ def api_politician_detail(candidate_id):
         row["election"] = {
             "id": fallback_info.get("id"),
             "election_type": fallback_info.get("election_type"),
-            "title": _format_presidential_election_title(fallback_info.get("title")),
+            "title": _format_presidential_election_title(
+                fallback_info.get("title"), fallback_info.get("election_type")
+            ),
             "election_date": fallback_info.get("election_date"),
         }
 
