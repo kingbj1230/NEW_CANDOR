@@ -18,6 +18,12 @@ body {
   font-family: var(--candora-font-sans);
   color: var(--text);
   background: var(--bg);
+  overflow-wrap: break-word;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .page-shell {
@@ -126,6 +132,7 @@ a {
 .bottom-link a {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   font-weight: 700;
   color: var(--brand);
@@ -189,6 +196,9 @@ a {
 .site-nav-links a {
   border-bottom: 2px solid transparent;
   padding-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .site-nav-links a:hover {
