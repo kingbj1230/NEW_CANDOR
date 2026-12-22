@@ -1,0 +1,20 @@
+/* 선거 확인 — design tokens, ruled list */
+.elections-shell { max-width: 920px; margin: 0 auto; font-family: var(--candora-font-sans); color: var(--candora-ink); }
+.elections-hero { border-top: 3px double var(--candora-rule-strong); border-bottom: 1px solid var(--candora-rule); padding: 22px 4px 16px; margin-bottom: 8px; }
+.elections-hero h1 { font-family: var(--candora-font-serif); font-weight: 900; margin: 0 0 8px; }
+.elections-hero p { color: var(--candora-ink-soft); margin: 0; line-height: 1.55; }
+.elections-message { color: var(--candora-accent); font-weight: 700; min-height: 1.2em; }
+.elections-list { list-style: none; margin: 0; padding: 0; }
+.elections-item { border-bottom: 1px solid var(--candora-rule); }
+.elections-toggle { width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; text-align: left; background: none; border: 0; padding: 14px 4px; cursor: pointer; color: inherit; }
+.elections-toggle:focus-visible, .elections-candidate:focus-visible { outline: 2px solid var(--candora-accent); outline-offset: 2px; }
+.elections-title { font-family: var(--candora-font-serif); font-weight: 900; font-size: 1.08rem; }
+.elections-meta { color: var(--candora-muted); font-size: 0.88rem; }
+.elections-winner { color: var(--candora-accent); font-weight: 800; }
+.elections-candidates { list-style: none; margin: 0 0 14px; padding: 0 4px; }
+.elections-candidate { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; min-height: 48px; padding: 10px 8px; color: inherit; text-decoration: none; border-top: 1px solid var(--candora-rule); }
+.elections-candidate:hover { background: var(--candora-paper-raised); }
+.elections-name { font-weight: 800; }
+.elections-score { margin-left: auto; font-weight: 800; }
+.elections-empty { color: var(--candora-muted); padding: 18px 4px; line-height: 1.55; }
+@media (max-width: 640px) { .elections-score { margin-left: 0; } }

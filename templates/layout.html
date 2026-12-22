@@ -14,6 +14,7 @@
     <meta name="twitter:title" content="Candora {{ self.title()|trim }}">
     <meta name="twitter:description" content="{{ self.description()|trim }}">
 
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 fill=%27%23faf7f1%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-family=%27serif%27 font-size=%2736%27 font-weight=%27900%27 fill=%27%238c2f1b%27 text-anchor=%27middle%27%3EC%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -40,13 +41,16 @@
                    a dropdown without changing the shell. #}
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0 app-nav-primary">
                     <li class="nav-item">
-                        <a class="nav-link {% if current_path.startswith('/promises') %}active{% endif %}" href="/promises">공약 살펴보기</a>
+                        <a class="nav-link {% if current_path == '/' %}active{% endif %}" href="/">현 대통령</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if current_path.startswith('/progress') %}active{% endif %}" href="/progress">역대 이행률</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if current_path.startswith('/elections') %}active{% endif %}" href="/elections">선거 확인</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {% if current_path.startswith('/politicians') %}active{% endif %}" href="/politicians">정치인</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if current_path.startswith('/progress') %}active{% endif %}" href="/progress">이행현황</a>
                     </li>
                     {% if session.get("user_id") %}
                     <li class="nav-item dropdown">
@@ -173,6 +177,6 @@
     <script defer src="{{ url_for('static', filename='js/userAuth.js', v='20260329r5') }}"></script>
     {% block page_scripts %}{% endblock %}
     <script defer src="{{ url_for('static', filename='js/feedback-widget.js', v='20260313r2') }}"></script>
-    <script defer src="{{ url_for('static', filename='js/list-prefetch.js', v='20261222r3') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/list-prefetch.js', v='20261222r4') }}"></script>
 </body>
 </html>

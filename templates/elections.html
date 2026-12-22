@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+
+{% block title %}선거 확인{% endblock %}
+{% block description %}제1대부터 역대 대통령 선거를 순서대로 확인하고, 각 선거 후보와 당선자 공약 이행 점수를 살펴보세요.{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/elections.css', v='20261222r1') }}">
+{% endblock %}
+
+{% block main %}
+<section class="elections-shell">
+    <div class="elections-hero">
+        <h1>선거 확인</h1>
+        <p>제1대 대통령 선거부터 순서대로 나열했습니다. 선거를 누르면 그 선거에 나온 정치인들이 나오고, 정치인을 누르면 해당 선거 공약을 볼 수 있습니다. 간선으로 치러져 공약 기록이 없는 선거는 그대로 표시합니다.</p>
+    </div>
+    <div id="electionsMessage" class="elections-message" aria-live="polite"></div>
+    <ol id="electionsList" class="elections-list">
+        <li class="elections-empty">선거 목록을 불러오는 중입니다. 제1대부터 제21대까지 역대 대통령 선거와 당선자, 후보 수, 평가 상태가 표시됩니다.</li>
+    </ol>
+    <noscript><p class="elections-empty">선거 목록은 자바스크립트가 켜진 환경에서 불러옵니다. 역대 이행률과 정치인 화면은 위 메뉴에서 확인할 수 있습니다.</p></noscript>
+</section>
+<script defer src="{{ url_for('static', filename='js/elections.js', v='20261222r1') }}"></script>
+{% endblock %}
