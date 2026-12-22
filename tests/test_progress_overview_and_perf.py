@@ -353,8 +353,8 @@ class PublicApiCacheTests(unittest.TestCase):
         self.assertTrue(by_name["김대중"]["ever_elected"])
         self.assertFalse(by_name["강지원"]["ever_elected"])
         self.assertIn("public", resp.headers.get("Cache-Control", ""))
-        self.assertIn("s-maxage=60", resp.headers.get("Cache-Control", ""))
-        self.assertIn("stale-while-revalidate=300", resp.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=300", resp.headers.get("Cache-Control", ""))
+        self.assertIn("stale-while-revalidate=3600", resp.headers.get("Cache-Control", ""))
         # Vercel CDN will not store a response that varies on Cookie.
         self.assertNotIn("Cookie", resp.headers.get("Vary", ""))
 
@@ -393,7 +393,7 @@ class PublicApiCacheTests(unittest.TestCase):
         ):
             promises = self.client.get("/api/promises")
         self.assertEqual(promises.status_code, 200)
-        self.assertIn("s-maxage=60", promises.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=300", promises.headers.get("Cache-Control", ""))
 
         app_module._api_cache.clear()
         with patch.object(app_module, "_session_is_admin", return_value=False), patch.object(
@@ -401,7 +401,7 @@ class PublicApiCacheTests(unittest.TestCase):
         ):
             overview = self.client.get("/api/progress-overview?limit=200")
         self.assertEqual(overview.status_code, 200)
-        self.assertIn("s-maxage=60", overview.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=300", overview.headers.get("Cache-Control", ""))
 
         # Authenticated /api/promises stays no-store.
         app_module._api_cache.clear()
@@ -435,8 +435,9 @@ class PublicApiCacheTests(unittest.TestCase):
             public_page_cache_max_age_seconds=0,
             public_page_cache_s_maxage_seconds=0,
             public_api_cache_paths=app_module.PUBLIC_API_CACHE_PATHS,
-            public_api_cache_s_maxage_seconds=60,
-            public_api_cache_swr_seconds=300,
+            public_api_cache_path_prefixes=app_module.PUBLIC_API_CACHE_PATH_PREFIXES,
+            public_api_cache_s_maxage_seconds=300,
+            public_api_cache_swr_seconds=3600,
         )
         self.assertNotIn("public", response.headers.get("Cache-Control", ""))
         self.assertIn("no-store", response.headers.get("Cache-Control", ""))

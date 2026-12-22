@@ -116,6 +116,7 @@ def apply_cache_policy(
     public_page_cache_max_age_seconds,
     public_page_cache_s_maxage_seconds,
     public_api_cache_paths=(),
+    public_api_cache_path_prefixes=(),
     public_api_cache_s_maxage_seconds=0,
     public_api_cache_swr_seconds=0,
 ):
@@ -141,7 +142,10 @@ def apply_cache_policy(
     # by shared caches (Vercel CDN). Admin/authenticated responses and every
     # other /api/ endpoint keep the existing no-store policy.
     normalized_path = str(path or "")
-    is_public_api_path = normalized_path in set(public_api_cache_paths or [])
+    is_public_api_path = normalized_path in set(public_api_cache_paths or []) or any(
+        prefix and normalized_path.startswith(prefix)
+        for prefix in (public_api_cache_path_prefixes or ())
+    )
     if (
         is_public_api_path
         and not bool(has_user_session)
