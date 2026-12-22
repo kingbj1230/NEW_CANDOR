@@ -93,6 +93,10 @@
         <label for="linkCandidateNumber">기호</label>
         <input id="linkCandidateNumber" name="candidate_number" type="number" min="1" required placeholder="예: 1">
 
+        <label for="linkDistrict">지역구 (선택)</label>
+        <input id="linkDistrict" name="district" type="text" maxlength="100" placeholder="예: 인천 계양구 을, 비례대표">
+        <p class="form-help">국회의원 선거에서만 입력해 주세요. 비례대표는 "비례대표"로 적으면 됩니다.</p>
+
         <label for="linkResult">결과</label>
         <select id="linkResult" name="result" required>
           <option value="당선">당선</option>
@@ -131,5 +135,5 @@
   </section>
 </section>
 
-<script src="{{ url_for('static', filename='js/election-admin.js', v='20261222r4') }}"></script>
+<script src="{{ url_for('static', filename='js/election-admin.js', v='20261222r5') }}"></script>
 {% endblock %}

@@ -52,10 +52,15 @@ class FrontendBackendIntegrationTest(unittest.TestCase):
         self.assertIn("formatElectionTitle", self.election_js)
         self.assertIn('formData.get("election_type")', self.election_js)
 
+    def test_district_input_ui(self):
+        self.assertIn('id="linkDistrict" name="district"', self.election)
+        self.assertIn('formData.get("district")', self.election_js)
+        self.assertIn("row.district", self.election_js)
+
     def test_static_versions_bumped(self):
         self.assertIn("js/browse.js', v='20261222r12'", self.promises)
         self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
-        self.assertIn("js/election-admin.js', v='20261222r4'", self.election)
+        self.assertIn("js/election-admin.js', v='20261222r5'", self.election)
 
 
 if __name__ == "__main__":
