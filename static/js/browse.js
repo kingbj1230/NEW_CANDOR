@@ -576,6 +576,7 @@ function renderPromises(items) {
           <h3 class="promise-name">${escapeHtml(row.promise_title || "제목 없음")}</h3>
           ${content ? `<p class="promise-summary">${escapeHtml(content)}</p>` : ""}
           <div class="card-actions-row">
+            <a class="report-btn report-btn-quiet" href="/promises/${pledgeId}">공약 상세</a>
             <button type="button" class="report-btn report-btn-quiet" data-action="report-pledge" data-id="${pledgeId}">정보 신고</button>
           </div>
         </div>
@@ -946,7 +947,7 @@ async function fetchPromiseCards(forceRefresh = false) {
     }
   }
 
-  const payload = await apiGet("/api/promises");
+  const payload = await apiGet("/api/promises?fields=compact");
   cachedPromiseCards = payload.promises || [];
   const candidates = payload.candidates || [];
   candidateMap = new Map(candidates.map((row) => [String(row.id), row]));
@@ -1177,6 +1178,10 @@ function bindPromisePage() {
     const suffix = query.toString() ? `?${query.toString()}` : "";
 
     savePromiseListState();
+    if (pledgeId) {
+      window.location.href = `/promises/${encodeURIComponent(pledgeId)}`;
+      return;
+    }
     window.location.href = `/politicians/${encodeURIComponent(candidateId)}${suffix}`;
   });
 

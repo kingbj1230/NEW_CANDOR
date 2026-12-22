@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+
+{% block title %}공약 상세{% endblock %}
+{% block description %}정치인의 공약 내용과 세부 항목별 이행 점수, 평가 근거 출처를 확인하세요. 미평가 공약은 0점과 구분해 표시합니다.{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pledge-detail.css', v='20261222r1') }}">
+{% endblock %}
+
+{% block main %}
+<section class="pledge-detail-shell" data-pledge-id="{{ pledge_id }}">
+    <p class="pledge-detail-breadcrumb"><a href="/promises">공약 탐색</a> · <a href="/elections">선거 확인</a></p>
+    <div id="pledgeDetailMessage" class="pledge-detail-message" aria-live="polite"></div>
+    <article id="pledgeDetailArticle" class="pledge-detail-article">
+        <p class="pledge-detail-loading">공약 상세를 불러오는 중입니다. 공약 제목과 정치인, 선거, 세부 항목별 이행 점수와 평가 근거 출처가 표시됩니다. 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균이며, 미평가 공약은 0점과 구분해 표시합니다.</p>
+    </article>
+    <noscript><p class="pledge-detail-loading">공약 상세는 자바스크립트가 켜진 환경에서 불러옵니다. 정치인·선거별 공약은 선거 확인과 정치인 화면에서 확인할 수 있습니다.</p></noscript>
+</section>
+<script defer src="{{ url_for('static', filename='js/pledge-detail.js', v='20261222r1') }}"></script>
+{% endblock %}

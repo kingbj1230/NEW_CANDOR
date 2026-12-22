@@ -70,6 +70,61 @@ def _sitemap_politician_ids():
         app.logger.warning("sitemap politician ids unavailable; serving static URLs only: %s", exc)
         return []
 
+
+_SITEMAP_PLEDGE_IDS_CACHE_KEY = "sitemap_winner_pledge_ids:public"
+
+
+def _sitemap_winner_pledge_ids():
+    """Winner pledge detail ids for sitemap.xml (당선자 공약부터).
+
+    Joins pledges to candidate_elections on result containing 당선.
+    Any failure returns an empty list so the sitemap still answers 200.
+    """
+    try:
+        cached_ids = _cache_get(_SITEMAP_PLEDGE_IDS_CACHE_KEY)
+        if isinstance(cached_ids, list):
+            return [str(value) for value in cached_ids if str(value or "").strip()]
+        links = _supabase_request(
+            "GET",
+            "candidate_elections",
+            query_params={"select": "id,result", "limit": "1000"},
+        ) or []
+        winner_link_ids = {
+            row.get("id")
+            for row in links
+            if isinstance(row, dict) and "당선" in str(row.get("result") or "")
+        }
+        if not winner_link_ids:
+            return []
+        pledges = _supabase_request(
+            "GET",
+            "pledges",
+            query_params={
+                "select": "id,candidate_election_id,status",
+                "limit": "2000",
+            },
+        ) or []
+        ids = []
+        seen = set()
+        for row in pledges:
+            if not isinstance(row, dict):
+                continue
+            if row.get("candidate_election_id") not in winner_link_ids:
+                continue
+            if str(row.get("status") or "").lower() in {"hidden", "deleted"}:
+                continue
+            pledge_id = str(row.get("id") or "").strip()
+            if not pledge_id or pledge_id.lower() in _SITEMAP_INVALID_IDS or pledge_id in seen:
+                continue
+            seen.add(pledge_id)
+            ids.append(pledge_id)
+        if ids:
+            _cache_set(_SITEMAP_PLEDGE_IDS_CACHE_KEY, ids, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+        return ids
+    except Exception as exc:
+        app.logger.warning("sitemap pledge ids unavailable; serving without pledge URLs: %s", exc)
+        return []
+
 @app.get("/healthz")
 def healthz():
     return jsonify({"ok": True, "time": _now_iso()}), 200
@@ -91,6 +146,14 @@ def login_page():
 @login_required
 def mypage():
     return render_template("mypage.html")
+
+@app.route("/promises/<pledge_id>")
+def pledge_detail_page(pledge_id):
+    # Shareable per-pledge URL. Data loads from the public single-pledge
+    # API (GET /api/promises/<pledge_id>); unknown/hidden ids render the
+    # same shell and the client shows a not-found state from the API 404.
+    return render_template("pledge_detail.html", pledge_id=pledge_id)
+
 
 @app.route("/elections")
 def elections_page():
@@ -136,6 +199,9 @@ def sitemap_xml():
         f"  <url><loc>{xml_escape(_SITEMAP_SITE_ORIGIN + path)}</loc></url>"
         for path in _PUBLIC_SITEMAP_PATHS
     ]
+    for pledge_id in _sitemap_winner_pledge_ids():
+        loc = f"{_SITEMAP_SITE_ORIGIN}/promises/{quote(pledge_id, safe='')}"
+        entries.append(f"  <url><loc>{xml_escape(loc)}</loc></url>")
     for candidate_id in _sitemap_politician_ids():
         loc = f"{_SITEMAP_SITE_ORIGIN}/politicians/{quote(candidate_id, safe='')}"
         entries.append(f"  <url><loc>{xml_escape(loc)}</loc></url>")

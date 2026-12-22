@@ -1472,6 +1472,7 @@ function renderPledgeCard(pledge) {
               <span class="category">${escapeHtml(pledge?.category || "미분류")}</span>
               <small>${createdAt} 등록</small>
               <small>${escapeHtml(nodeCountLabel)}</small>
+              ${pledgeId ? `<small><a href="/promises/${safePledgeId}">공약 고유 링크</a></small>` : ""}
             </div>
           </header>
           <div class="pledge-article-grid">
