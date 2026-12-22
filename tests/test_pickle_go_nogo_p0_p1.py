@@ -21,7 +21,7 @@ class PickleGoNoGoTest(unittest.TestCase):
         self.assertIn("[data-auth-nav][hidden]", css)
         self.assertIn("display: none !important", css)
         layout = read("templates/layout.html")
-        self.assertIn("css/main.css', v='20261222r6'", layout)
+        self.assertIn("css/main.css', v='20261222r7'", layout)
 
     def test_p1_favicon_routes_and_links(self):
         pages = read("routes/pages.py")

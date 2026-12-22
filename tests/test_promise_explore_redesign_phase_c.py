@@ -93,7 +93,7 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         self.assertIn("최근 선거 공약부터 10개", self.promises)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("css/browse.css', v='20261222r8'", self.promises)
+        self.assertIn("css/browse.css', v='20261222r9'", self.promises)
         self.assertIn("js/browse.js', v='20261222r12'", self.promises)
 
 

@@ -513,3 +513,18 @@ summary:focus-visible {
 @media (min-width: 992px) {
   .site-search { margin: 0 1rem 0 auto; width: min(320px, 32vw); }
 }
+
+/* Design consistency pass (2026-12-22): plain links use the editorial
+   accent instead of Bootstrap's default blue, and every page title
+   inside <main> shares one serif scale. */
+a {
+  color: var(--candora-accent);
+}
+
+main h1 {
+  font-family: var(--candora-font-serif);
+  font-weight: 900;
+  font-size: clamp(1.5rem, 3.4vw, 2.1rem);
+  line-height: 1.25;
+  word-break: keep-all;
+}

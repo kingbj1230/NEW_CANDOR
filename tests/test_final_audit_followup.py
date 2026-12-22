@@ -46,9 +46,9 @@ class FinalAuditFollowupTests(unittest.TestCase):
         self.assertIn(".site-search-results", self.main_css)
         for tpl in ("politicians.html", "politician_detail.html", "promises.html"):
             self.assertIn(
-                "css/browse.css', v='20261222r8'", read("templates", tpl)
+                "css/browse.css', v='20261222r9'", read("templates", tpl)
             )
-        self.assertIn("css/main.css', v='20261222r6'", self.layout)
+        self.assertIn("css/main.css', v='20261222r7'", self.layout)
 
 
 if __name__ == "__main__":
