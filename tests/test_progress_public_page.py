@@ -46,7 +46,7 @@ class ProgressPublicPageTests(unittest.TestCase):
     def test_hall_of_fame_sets_expectations_and_links_onward(self):
         self.assertIn("공개 기준", self.hall)
         self.assertIn('href="/progress"', self.hall)
-        self.assertIn("명예의 전당", self.layout)
+        self.assertNotIn("명예의 전당", self.layout)
 
     def test_unevaluated_rows_show_label_not_zero_score(self):
         # avg_progress is null for unevaluated rows and Number(null) is 0,

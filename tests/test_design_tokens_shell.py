@@ -51,7 +51,7 @@ class DesignTokensShellTests(unittest.TestCase):
     def test_shell_uses_tokens_and_keeps_menu_structure(self):
         self.assertIn("var(--candora-paper)", self.main_css)
         self.assertIn("var(--candora-font-serif)", self.main_css)
-        self.assertIn("명예의 전당", self.layout)
+        self.assertNotIn("명예의 전당", self.layout)
         self.assertIn("app-nav-lock-chip", self.layout)
         self.assertIn("로그인 필요", self.layout)
         for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"'):

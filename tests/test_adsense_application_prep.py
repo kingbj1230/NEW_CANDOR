@@ -54,8 +54,9 @@ class AdsenseApplicationPrepTests(unittest.TestCase):
         self.assertIn("브라우저 설정에서 쿠키 저장을 거부", self.privacy)
         self.assertIn("시행일: 2026-12-21", self.privacy)
 
-    def test_hall_of_fame_menu_not_marked_under_construction(self):
-        self.assertIn(">명예의 전당</a>", self.layout)
+    def test_hall_of_fame_menu_hidden_before_adsense(self):
+        self.assertNotIn(">명예의 전당</a>", self.layout)
+        self.assertNotIn('href="/hall-of-fame"', self.layout)
         self.assertNotIn("명예의 전당 (준비 중)", self.layout)
         self.assertNotIn("준비 중", self.hall)
         sitemap_paths = self.pages.split("_PUBLIC_SITEMAP_PATHS")[1].split(")")[0]
