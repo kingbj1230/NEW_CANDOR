@@ -151,14 +151,22 @@ RESOLVED_REPORT_STATUS_MARKERS = {"resolved", "done", "closed", "처리완료", 
 REJECTED_REPORT_STATUS_MARKERS = {"rejected", "반려"}
 API_CACHE_TTL_SECONDS = max(0, _env_int("API_CACHE_TTL_SECONDS", 30))
 PUBLIC_API_CACHE_TTL_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_TTL_SECONDS", 60))
-PUBLIC_API_CACHE_S_MAXAGE_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_S_MAXAGE_SECONDS", 60))
+# Longer CDN TTLs keep the public read APIs warm across quiet periods: 5
+# minutes of fresh CDN cache, then up to an hour serving the stale copy
+# immediately while the CDN revalidates in the background. That hides the
+# multi-second origin cold fetch from visitors.
+PUBLIC_API_CACHE_S_MAXAGE_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_S_MAXAGE_SECONDS", 300))
 PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS = max(
-    0, _env_int("PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 300)
+    0, _env_int("PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 3600)
 )
 PUBLIC_API_CACHE_PATHS = (
     "/api/politicians",
     "/api/promises",
     "/api/progress-overview",
+)
+# Dynamic public detail routes: /api/promises/<pledge_id>.
+PUBLIC_API_CACHE_PATH_PREFIXES = (
+    "/api/promises/",
 )
 _api_cache = {}
 AUTH_LOGIN_RATE_LIMIT_PER_MINUTE = max(1, _env_int("AUTH_LOGIN_RATE_LIMIT_PER_MINUTE", 30))
@@ -358,6 +366,7 @@ def _apply_cache_policy(response):
         public_page_cache_max_age_seconds=PUBLIC_PAGE_CACHE_MAX_AGE_SECONDS,
         public_page_cache_s_maxage_seconds=PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS,
         public_api_cache_paths=PUBLIC_API_CACHE_PATHS,
+        public_api_cache_path_prefixes=PUBLIC_API_CACHE_PATH_PREFIXES,
         public_api_cache_s_maxage_seconds=PUBLIC_API_CACHE_S_MAXAGE_SECONDS,
         public_api_cache_swr_seconds=PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS,
     )

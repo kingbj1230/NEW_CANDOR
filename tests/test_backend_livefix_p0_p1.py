@@ -471,8 +471,8 @@ class SitemapPoliticianUrlsTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn("application/xml", resp.headers.get("Content-Type", ""))
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 8 + 58)
-        for path in ("/", "/politicians", "/promises", "/progress", "/static/pages/about.html", "/static/pages/terms.html"):
+        self.assertEqual(body.count("<url>"), 9 + 58)
+        for path in ("/", "/politicians", "/promises", "/progress", "/elections", "/static/pages/about.html", "/static/pages/terms.html"):
             self.assertIn(f"<loc>https://www.candora.kr{path}</loc>", body)
         for politician in politicians:
             self.assertIn(f"<loc>https://www.candora.kr/politicians/{politician['id']}</loc>", body)
@@ -492,7 +492,7 @@ class SitemapPoliticianUrlsTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 9)
+        self.assertEqual(body.count("<url>"), 10)
         self.assertIn("<loc>https://www.candora.kr/politicians/cached-1</loc>", body)
 
     def test_sitemap_falls_back_to_static_urls_on_db_error(self):
@@ -504,7 +504,7 @@ class SitemapPoliticianUrlsTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 8)
+        self.assertEqual(body.count("<url>"), 9)
         self.assertIn("<loc>https://www.candora.kr/</loc>", body)
         self.assertIn("<loc>https://www.candora.kr/promises</loc>", body)
         self.assertNotIn("/politicians/", body)
@@ -526,7 +526,7 @@ class SitemapPoliticianUrlsTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 9)
+        self.assertEqual(body.count("<url>"), 10)
         self.assertEqual(body.count("<loc>https://www.candora.kr/politicians/good-1</loc>"), 1)
         self.assertNotIn("/politicians/null", body)
 

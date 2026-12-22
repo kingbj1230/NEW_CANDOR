@@ -1,7 +1,10 @@
+import re
+
 from routes_bootstrap import bind_core, build_pledge_patch_payload, runtime_error_response
 from routes.admin_common import FOREIGN_KEY_DELETE_ERROR, NETWORK_DELETE_ERROR, _unlink_reports_from_pledge
 from services import pledge_source_service as _pledge_source_service
 from services import progress_aggregate_service as _progress_aggregate_service
+from services.public_privacy_service import sanitize_public_payload
 
 bind_core(globals())
 
@@ -493,6 +496,48 @@ _PROMISE_STATS_NODE_SELECT = "id,pledge_id,parent_id,content"
 _PROMISE_STATS_PROGRESS_SELECT = "id,pledge_node_id,progress_rate,evaluation_date,created_at"
 
 
+# Card-only fields kept by GET /api/promises?fields=compact. The compact view
+# drops fields the promise list/card/filter UI never reads: the repeated
+# template `content`, the duplicate `id` (= pledge_id), the always-null
+# `promise_node_id`, the always-zero `promise_sort_order` and
+# `candidate_number`. Everything the card shows or filters on stays.
+_PROMISE_COMPACT_CARD_FIELDS = (
+    "pledge_id",
+    "candidate_id",
+    "candidate_election_id",
+    "promise_title",
+    "progress_rate",
+    "evaluated_count",
+    "target_count",
+    "category",
+    "election_id",
+    "election_type",
+    "election_title",
+    "election_date",
+    "party",
+    "result",
+    "pledge_sort_order",
+)
+
+
+def _compact_promise_card(card):
+    compact = {key: card.get(key) for key in _PROMISE_COMPACT_CARD_FIELDS if key in card}
+    district = str(card.get("district") or "").strip()
+    if district:
+        compact["district"] = district
+    return compact
+
+
+def _promise_progress_from_fulfillment(value):
+    try:
+        rate = float(value)
+    except (TypeError, ValueError):
+        return None
+    if rate < 0 or rate > 100:
+        return None
+    return round(rate / 20.0, 2)
+
+
 def _promise_progress_rate_to_score(rate_value):
     try:
         rate = float(rate_value)
@@ -666,6 +711,8 @@ def _build_pledge_progress_stats(pledge_ids, candidate_election_ids=None):
 @app.route("/api/promises", methods=["GET"])
 def api_promises():
     limit, offset = _pagination_params(default_limit=None, max_limit=500)
+    fields_mode = str(request.args.get("fields") or "").strip().lower()
+    compact_rows = fields_mode == "compact"
     is_admin = _session_is_admin()
     cache_key = f"api_promises:{'admin' if is_admin else 'public'}"
     cached = _cache_get(cache_key)
@@ -761,13 +808,7 @@ def api_promises():
             )
 
             def _progress_from_fulfillment(value):
-                try:
-                    rate = float(value)
-                except (TypeError, ValueError):
-                    return None
-                if rate < 0 or rate > 100:
-                    return None
-                return round(rate / 20.0, 2)
+                return _promise_progress_from_fulfillment(value)
 
             def _progress_rate_for_card(pledge, stat):
                 # Same 0-5 score scale as the detail tree and /api/progress-overview.
@@ -837,7 +878,294 @@ def api_promises():
             cards = []
 
     rows, total = _slice_rows(cards, limit, offset)
+    if compact_rows:
+        rows = [_compact_promise_card(row) for row in rows]
     return jsonify({"candidates": candidates, "promises": rows, "total": total, "limit": limit, "offset": offset})
+
+
+_PLEDGE_DETAIL_INVALID_IDS = {"undefined", "null", "none", "nan"}
+_PLEDGE_DETAIL_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_PLEDGE_DETAIL_SELECT_CANDIDATES = (
+    "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at",
+    "id,candidate_election_id,sort_order,title,raw_text,category,status,created_at",
+    "id,candidate_election_id,sort_order,title,raw_text,category,status",
+    "id,candidate_election_id,title,raw_text,category,status",
+    "id,candidate_election_id,title,raw_text",
+    "*",
+)
+
+
+def _is_valid_pledge_detail_id(pledge_id):
+    text = str(pledge_id or "").strip()
+    if not text or text.lower() in _PLEDGE_DETAIL_INVALID_IDS:
+        return False
+    return bool(_PLEDGE_DETAIL_UUID_RE.match(text))
+
+
+def _pledge_is_publicly_hidden(pledge, is_admin):
+    status = str((pledge or {}).get("status") or "active").strip().lower()
+    if status == "deleted":
+        return True
+    if status == "hidden" and not is_admin:
+        return True
+    if (pledge or {}).get("is_hidden") is True and not is_admin:
+        return True
+    return False
+
+
+def _fetch_pledge_relation_context(pledge):
+    """Candidate-election, candidate and election rows linked to one pledge."""
+    context = {"candidate_election": {}, "candidate": {}, "election": {}}
+    candidate_election_id = (pledge or {}).get("candidate_election_id")
+    if candidate_election_id is None:
+        return context
+
+    try:
+        rows = _supabase_get_with_select_fallback(
+            "candidate_elections",
+            query_params={"id": f"eq.{candidate_election_id}", "limit": "1"},
+            select_candidates=[
+                "id,candidate_id,election_id,party,result,candidate_number,district",
+                "id,candidate_id,election_id,party,result,district",
+                "id,candidate_id,election_id,party,result,candidate_number",
+                "id,candidate_id,election_id,party,result",
+                "id,candidate_id,election_id",
+                "id",
+                "*",
+            ],
+        ) or []
+    except RuntimeError as exc:
+        app.logger.warning("api_promise_detail candidate_election fetch failed: %s", exc)
+        rows = []
+    candidate_election = rows[0] if rows else {}
+    context["candidate_election"] = candidate_election
+
+    candidate_id = candidate_election.get("candidate_id")
+    if candidate_id is not None:
+        try:
+            rows = _supabase_request(
+                "GET",
+                "candidates",
+                query_params={"select": "id,name", "id": f"eq.{candidate_id}", "limit": "1"},
+            ) or []
+        except RuntimeError as exc:
+            app.logger.warning("api_promise_detail candidate fetch failed: %s", exc)
+            rows = []
+        context["candidate"] = rows[0] if rows else {}
+
+    election_id = candidate_election.get("election_id")
+    if election_id is not None:
+        try:
+            rows = _supabase_get_with_select_fallback(
+                "elections",
+                query_params={"id": f"eq.{election_id}", "limit": "1"},
+                select_candidates=[
+                    "id,election_type,title,election_date",
+                    "id,election_type,title",
+                    "id,title,election_date",
+                    "id,title",
+                    "*",
+                ],
+            ) or []
+        except RuntimeError as exc:
+            app.logger.warning("api_promise_detail election fetch failed: %s", exc)
+            rows = []
+        context["election"] = rows[0] if rows else {}
+
+    return context
+
+
+def _flatten_pledge_goal_tree(goals):
+    node_rows = []
+    nodes_by_id = {}
+
+    def _walk(items, parent_id):
+        for node in items or []:
+            if not isinstance(node, dict):
+                continue
+            children = node.get("children") or []
+            node_id = node.get("id")
+            node_rows.append(
+                {
+                    "id": node_id,
+                    "parent_id": parent_id,
+                    "node_type": node.get("node_type"),
+                    "name": node.get("name"),
+                    "content": node.get("text"),
+                    "level": node.get("level"),
+                    "sort_order": node.get("sort_order"),
+                    "is_leaf": len(children) == 0,
+                }
+            )
+            if node_id is not None:
+                nodes_by_id[str(node_id)] = node
+            _walk(children, node_id)
+
+    _walk(goals if isinstance(goals, list) else [], None)
+    return node_rows, nodes_by_id
+
+
+def _build_pledge_progress_summary(pledge):
+    """Same 0-5 score average and counts as /api/promises and /api/progress-overview."""
+    node_rows, nodes_by_id = _flatten_pledge_goal_tree((pledge or {}).get("goals"))
+    target_count = 0
+    evaluated_count = 0
+    score_sum = 0.0
+    if node_rows:
+        context = _build_progress_node_context(node_rows)
+        targets = context.get("progress_targets") or []
+        target_count = len(targets)
+        for target in targets:
+            node = nodes_by_id.get(str(target.get("id")))
+            if not node:
+                continue
+            score = _promise_progress_rate_to_score(node.get("progress_rate"))
+            if score is None:
+                continue
+            evaluated_count += 1
+            score_sum += score
+    if evaluated_count > 0:
+        progress_rate = round(score_sum / evaluated_count, 2)
+    else:
+        progress_rate = _promise_progress_from_fulfillment((pledge or {}).get("fulfillment_rate"))
+    return {
+        "progress_rate": progress_rate,
+        "evaluated_count": evaluated_count,
+        "target_count": target_count,
+    }
+
+
+def _build_public_pledge_detail_payload(pledge, *, context, is_admin, warning=None):
+    pledge = pledge or {}
+    context = context or {}
+    candidate_election = context.get("candidate_election") or {}
+    candidate = context.get("candidate") or {}
+    election = context.get("election") or {}
+    summary = _build_pledge_progress_summary(pledge)
+
+    candidate_id = candidate_election.get("candidate_id")
+    if candidate_id is None:
+        candidate_id = pledge.get("candidate_id")
+    district = str(candidate_election.get("district") or "").strip()
+
+    detail = {
+        "id": pledge.get("id"),
+        "pledge_id": pledge.get("id"),
+        "candidate_election_id": pledge.get("candidate_election_id"),
+        "candidate_id": candidate_id,
+        "candidate_name": candidate.get("name"),
+        "election_id": candidate_election.get("election_id"),
+        "election_title": _format_presidential_election_title(
+            election.get("title"), election.get("election_type")
+        ),
+        "election_type": election.get("election_type"),
+        "election_date": election.get("election_date"),
+        "party": candidate_election.get("party"),
+        "result": candidate_election.get("result"),
+        "candidate_number": candidate_election.get("candidate_number"),
+        "sort_order": pledge.get("sort_order"),
+        "title": pledge.get("title"),
+        "category": pledge.get("category"),
+        "raw_text": pledge.get("raw_text"),
+        "timeline_text": pledge.get("timeline_text"),
+        "finance_text": pledge.get("finance_text"),
+        "parse_type": pledge.get("parse_type"),
+        "structure_version": pledge.get("structure_version"),
+        "fulfillment_rate": pledge.get("fulfillment_rate"),
+        "status": pledge.get("status"),
+        "created_at": pledge.get("created_at"),
+        "progress_rate": summary.get("progress_rate"),
+        "evaluated_count": summary.get("evaluated_count"),
+        "target_count": summary.get("target_count"),
+        "sources": pledge.get("sources") if isinstance(pledge.get("sources"), list) else [],
+        "goals": pledge.get("goals") if isinstance(pledge.get("goals"), list) else [],
+    }
+    if district:
+        detail["district"] = district
+    if pledge.get("tree_fallback"):
+        detail["tree_fallback"] = True
+
+    payload = {
+        "pledge_id": pledge.get("id"),
+        "candidate_id": candidate_id,
+        "is_admin": bool(is_admin),
+        "pledge": detail,
+    }
+    if warning:
+        payload["warning"] = warning
+    return sanitize_public_payload(payload)
+
+
+@app.route("/api/promises/<pledge_id>", methods=["GET"])
+def api_promise_detail(pledge_id):
+    """Public detail for one pledge by its own id (no politician_id needed)."""
+    pledge_id = str(pledge_id or "").strip()
+    if not _is_valid_pledge_detail_id(pledge_id):
+        return jsonify({"error": "not found"}), 404
+
+    try:
+        is_admin = _session_is_admin()
+    except Exception as exc:
+        app.logger.exception("api_promise_detail admin check failed: pledge_id=%s error=%s", pledge_id, exc)
+        is_admin = False
+
+    cache_key = f"api_promise_detail:{pledge_id}:{'admin' if is_admin else 'public'}"
+    cached = _cache_get(cache_key)
+    if isinstance(cached, dict) and isinstance(cached.get("pledge"), dict):
+        return jsonify(cached)
+
+    try:
+        pledge_rows = _supabase_get_with_select_fallback(
+            "pledges",
+            query_params={"id": f"eq.{pledge_id}", "limit": "1"},
+            select_candidates=list(_PLEDGE_DETAIL_SELECT_CANDIDATES),
+        ) or []
+    except RuntimeError as exc:
+        app.logger.exception("api_promise_detail pledge fetch failed: pledge_id=%s error=%s", pledge_id, exc)
+        return runtime_error_response(
+            exc,
+            default_message="failed to load pledge detail",
+            network_message="pledge detail fetch failed due to network issue",
+            schema_message="pledge detail schema mismatch",
+        )
+
+    if not pledge_rows:
+        return jsonify({"error": "not found"}), 404
+
+    pledge = dict(pledge_rows[0])
+    if _pledge_is_publicly_hidden(pledge, is_admin):
+        return jsonify({"error": "not found"}), 404
+
+    warning = None
+    try:
+        processed_rows = _attach_pledge_tree_rows([pledge])
+    except Exception as exc:
+        app.logger.exception("api_promise_detail tree attach failed: pledge_id=%s error=%s", pledge_id, exc)
+        processed_rows = [pledge]
+        warning = "pledge_tree"
+    try:
+        from routes import candidate as _candidate_routes
+
+        fallback_goal_count = _candidate_routes._hydrate_missing_pledge_goals(processed_rows)
+    except Exception as exc:
+        app.logger.warning("api_promise_detail goal fallback failed: pledge_id=%s error=%s", pledge_id, exc)
+        fallback_goal_count = 0
+    if fallback_goal_count and not warning:
+        warning = "pledge_tree_fallback"
+    pledge = dict(processed_rows[0]) if processed_rows else pledge
+
+    context = _fetch_pledge_relation_context(pledge)
+    payload = _build_public_pledge_detail_payload(
+        pledge,
+        context=context,
+        is_admin=is_admin,
+        warning=warning,
+    )
+    _cache_set(cache_key, payload, ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS)
+    return jsonify(payload)
+
 
 _PLEDGE_PATCH_SYNC_CHUNK_SIZE = 180
 
