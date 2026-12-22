@@ -57,11 +57,11 @@ class MobilePledgeDetailLayoutTests(unittest.TestCase):
         # so changing browse.css / politicianDetail.js without bumping the
         # ?v= query leaves returning browsers on the old files (PR #9/#10).
         detail = _read(os.path.join("templates", "politician_detail.html"))
-        self.assertIn("css/browse.css', v='20261221r7'", detail)
+        self.assertIn("css/browse.css', v='20261222r8'", detail)
         self.assertIn("js/politicianDetail.js', v='20261221r5'", detail)
         for tpl in ("politicians.html", "promises.html"):
             page = _read(os.path.join("templates", tpl))
-            self.assertIn("css/browse.css', v='20261221r7'", page)
+            self.assertIn("css/browse.css', v='20261222r8'", page)
 
 if __name__ == "__main__":
     unittest.main()
