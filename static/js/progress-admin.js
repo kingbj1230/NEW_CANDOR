@@ -283,7 +283,7 @@ async function loadOverview(forceNetwork = false) {
     renderElectionTypeOptions();
     applyFilters();
     if (cached.isFresh) {
-      setMessage("이행현황을 불러왔습니다.", "success");
+      /* loaded banner removed (피클 P2) */
       return;
     }
     setMessage("저장된 이행현황을 표시 중입니다. 최신 정보를 확인하고 있습니다.", "info");
@@ -306,7 +306,7 @@ async function loadOverview(forceNetwork = false) {
     if (payload.warning) {
       setMessage("이행현황 일부를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
     } else {
-      setMessage("이행현황을 불러왔습니다.", "success");
+      /* loaded banner removed (피클 P2) */
     }
   } catch (error) {
     if (cached || overviewRows.length) {

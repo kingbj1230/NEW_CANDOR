@@ -1,4 +1,4 @@
-﻿const SUPABASE_URL = "https://txumpkghskgiprwqpigg.supabase.co";
+const SUPABASE_URL = "https://txumpkghskgiprwqpigg.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR4dW1wa2doc2tnaXByd3FwaWdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3NzU1MDksImV4cCI6MjA4MzM1MTUwOX0.kpChb4rlwOU_q8_q9DMn_0ZbOizhmwsjl4rjA9ZCQWk";
 
 let supabaseClient = null;
@@ -854,6 +854,15 @@ function bindIdleAutoLogout() {
   noteUserActivity();
 }
 
+function renderAuthNav(hasSession) {
+  // CDN-cached HTML may carry the logged-out header for a logged-in
+  // visitor (and vice versa); the client session is the source of truth.
+  document.querySelectorAll("[data-auth-nav]").forEach((el) => {
+    const wantIn = el.getAttribute("data-auth-nav") === "in";
+    el.hidden = wantIn !== Boolean(hasSession);
+  });
+}
+
 function bindLockedNavNotice() {
   const lockedLinks = document.querySelectorAll("[data-locked-nav-link]");
   if (!lockedLinks.length) return;
@@ -886,6 +895,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     const inRecoveryFlow = isPasswordRecoveryFlow();
     const hasSession = await syncInitialAuthState();
+    renderAuthNav(hasSession || Boolean(window.APP_CONTEXT?.userId));
     if (inRecoveryFlow) {
       await maybeHandlePasswordRecoveryFlow();
     } else if (hasSession && window.location.pathname === OAUTH_LOGIN_PATH) {

@@ -253,11 +253,33 @@ async function ensurePledgeDetailLoaded(pledgeId) {
   if (!id) throw new Error("공약 식별자를 찾지 못했습니다.");
 
   const existing = pledgeById.get(id);
-  if (existing) {
-    detailPerfLazyLog("pledge_detail_cache_hit", { pledge_id: id, source: "state_only" });
+  if (existing && isPledgeDetailLoaded(existing)) {
+    detailPerfLazyLog("pledge_detail_cache_hit", { pledge_id: id, source: "state" });
     return existing;
   }
-  throw new Error("공약 데이터를 찾지 못했습니다. 상세 페이지를 새로고침해 주세요.");
+  if (pledgeDetailCache.has(id)) return pledgeDetailCache.get(id);
+  if (pledgeDetailInFlight.has(id)) return pledgeDetailInFlight.get(id);
+
+  // P0 (피클 체크리스트): initial view is summary-only, so the heavy
+  // tree/sources load per pledge on expand instead of 10-14MB upfront.
+  const request = (async () => {
+    const candidateId = currentCandidateIdOrThrow();
+    const payload = await apiGet(
+      `/api/politicians/${encodeURIComponent(candidateId)}/pledges/${encodeURIComponent(id)}/detail`
+    );
+    const detailRow = payload?.pledge || payload;
+    if (!detailRow || typeof detailRow !== "object") {
+      throw new Error("공약 상세 데이터를 불러오지 못했습니다.");
+    }
+    pledgeDetailNetworkLoaded.add(id);
+    return upsertPledgeIntoState(id, detailRow);
+  })();
+  pledgeDetailInFlight.set(id, request);
+  try {
+    return await request;
+  } finally {
+    pledgeDetailInFlight.delete(id);
+  }
 }
 
 const detailLoadingEl = document.getElementById("politicianDetailLoading");
@@ -1594,11 +1616,11 @@ async function reloadData() {
   if (!candidateId) {
     throw new Error("정치인 ID가 올바르지 않습니다. 목록에서 다시 선택해 주세요.");
   }
-  const payload = await apiGet(`/api/politicians/${encodeURIComponent(candidateId)}`);
+  const payload = await apiGet(`/api/politicians/${encodeURIComponent(candidateId)}?view=initial`);
   candidateData = payload.candidate || null;
   pledgeData = (Array.isArray(payload.pledges) ? payload.pledges : []).map((row) => normalizePledgeRow({
     ...(row || {}),
-    detail_loaded: true,
+    detail_loaded: false,
   }));
   electionSections = (Array.isArray(payload.election_sections) ? payload.election_sections : []).map((row) => ({ ...(row || {}) }));
   pledgeDetailCache = new Map();
@@ -2225,8 +2247,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // 세션 확인과 상세 데이터 조회는 서로 독립이라 병렬로 요청해 워터폴을 줄인다.
   Promise.all([syncLoginState(), reloadData()])
     .then(() => detectAdmin())
-    .then(() => {
+    .then(async () => {
       renderDetail();
+      if (targetPledgeId && !isPledgeDetailLoaded(pledgeById.get(targetPledgeId))) {
+        try {
+          await ensurePledgeDetailLoaded(targetPledgeId);
+          renderDetail();
+        } catch (_err) { /* toggle handler surfaces errors on expand */ }
+      }
       scrollToTargetPledge();
       setDetailLoadingState(false);
       const suffix = isLoggedIn
