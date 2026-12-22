@@ -27,6 +27,7 @@ const candidateEmptyNotice = document.getElementById("candidateEmptyNotice");
 const linkElectionId = document.getElementById("linkElectionId");
 const linkParty = document.getElementById("linkParty");
 const linkCandidateNumber = document.getElementById("linkCandidateNumber");
+const linkDistrict = document.getElementById("linkDistrict");
 const linkResult = document.getElementById("linkResult");
 const winnerDetailSection = document.getElementById("winnerDetailSection");
 const linkTermPosition = document.getElementById("linkTermPosition");
@@ -595,7 +596,7 @@ function renderCandidateElections(rows) {
         <span class="tag">${escapeHtml(row.result || "-")}</span>
         <h3 class="card-title">${escapeHtml(candidateName)}</h3>
         <p class="card-sub">${escapeHtml(electionType)} · ${escapeHtml(electionTitle)}</p>
-        <p class="card-sub">${escapeHtml(row.party || "-")} · 기호: ${escapeHtml(row.candidate_number || "-")}</p>
+        <p class="card-sub">${escapeHtml(row.party || "-")} · 기호: ${escapeHtml(row.candidate_number || "-")}${row.district ? ` · 지역구: ${escapeHtml(row.district)}` : ""}</p>
         ${termLine}
         <div class="card-meta">${escapeHtml(isElectText)} · ${escapeHtml(createdAt)} 생성</div>
         ${adminActions}
@@ -659,6 +660,7 @@ function enterCandidateElectionEditMode(row, { silent = false } = {}) {
   if (linkElectionId) linkElectionId.value = String(row.election_id ?? "").trim();
   if (linkParty) linkParty.value = String(row.party ?? "").trim();
   if (linkCandidateNumber) linkCandidateNumber.value = String(row.candidate_number ?? "").trim();
+  if (linkDistrict) linkDistrict.value = String(row.district ?? "").trim();
   if (linkResult) linkResult.value = String(row.result ?? "").trim() || "기타";
   const matchedTerm = getTermByPair(row.candidate_id, row.election_id);
   if (linkTermPosition) linkTermPosition.value = String(matchedTerm?.position ?? "").trim();
@@ -874,6 +876,7 @@ candidateElectionForm?.addEventListener("submit", async (event) => {
       party: (formData.get("party") || "").trim(),
       result: String(formData.get("result") || "").trim(),
       candidate_number: candidateNumber,
+      district: String(formData.get("district") || "").trim() || null,
     };
     const isWinner = isElectValue(payload.result);
     const termPosition = String(formData.get("term_position") || "").trim();
