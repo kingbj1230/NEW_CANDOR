@@ -133,6 +133,7 @@
         '<p class="pledge-detail-meta">' + esc(metaLine) + "</p>" +
         '<div class="pledge-detail-actions">' +
           '<button type="button" class="pledge-detail-copy" id="pledgeDetailCopy">링크 복사</button>' +
+          (navigator.share ? '<button type="button" class="pledge-detail-copy" id="pledgeDetailShare">공유하기</button>' : "") +
           '<a class="pledge-detail-back" href="' + esc(politicianUrl) + '">' + esc(candidate) + " 상세에서 보기</a>" +
         "</div>" +
       "</header>" +
@@ -160,6 +161,13 @@
         "</aside>" +
       "</div>";
 
+    var shareBtn = document.getElementById("pledgeDetailShare");
+    if (shareBtn) {
+      shareBtn.addEventListener("click", function () {
+        navigator.share({ title: document.title, text: description, url: window.location.href })
+          .catch(function () { /* user cancelled */ });
+      });
+    }
     var copyBtn = document.getElementById("pledgeDetailCopy");
     if (copyBtn) {
       copyBtn.addEventListener("click", function () {

@@ -52,7 +52,7 @@ class ElectionsPageTest(unittest.TestCase):
         js = read("static", "js", "progress-admin.js")
         self.assertIn('scope !== "all"', js)
         self.assertIn('String(row?.result || "").includes("당선")', js)
-        self.assertIn("js/progress-admin.js', v='20261222r1'", self.progress)
+        self.assertIn("js/progress-admin.js', v='20261222r2'", self.progress)
 
     def test_progress_renamed(self):
         self.assertIn("{% block title %}역대 이행률{% endblock %}", self.progress)
