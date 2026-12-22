@@ -167,6 +167,71 @@ summary:focus-visible {
   color: var(--candora-paper);
 }
 
+/* Bootstrap buttons follow the same tokens instead of the default
+   blue primary (home CTA, hall of fame, mypage/admin saves). */
+.btn {
+  border-radius: var(--candora-radius);
+  font-weight: 700;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--candora-ink);
+  --bs-btn-border-color: var(--candora-ink);
+  --bs-btn-hover-bg: var(--candora-accent);
+  --bs-btn-hover-border-color: var(--candora-accent);
+  --bs-btn-active-bg: var(--candora-accent);
+  --bs-btn-active-border-color: var(--candora-accent);
+  --bs-btn-disabled-bg: var(--candora-muted);
+  --bs-btn-disabled-border-color: var(--candora-muted);
+  background-color: var(--candora-ink);
+  border-color: var(--candora-ink);
+  color: var(--candora-paper);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+  background-color: var(--candora-accent);
+  border-color: var(--candora-accent);
+  color: var(--candora-paper);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--candora-accent);
+  --bs-btn-border-color: var(--candora-accent);
+  --bs-btn-hover-bg: var(--candora-accent);
+  --bs-btn-hover-border-color: var(--candora-accent);
+  --bs-btn-active-bg: var(--candora-accent);
+  --bs-btn-active-border-color: var(--candora-accent);
+  color: var(--candora-accent);
+  border-color: var(--candora-accent);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+  background-color: var(--candora-accent);
+  border-color: var(--candora-accent);
+  color: var(--candora-paper);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--candora-ink-soft);
+  --bs-btn-border-color: var(--candora-rule);
+  --bs-btn-hover-bg: var(--candora-paper-raised);
+  --bs-btn-hover-color: var(--candora-ink);
+  --bs-btn-hover-border-color: var(--candora-ink-soft);
+  --bs-btn-active-bg: var(--candora-accent-soft);
+  --bs-btn-active-color: var(--candora-ink);
+  --bs-btn-active-border-color: var(--candora-ink-soft);
+  color: var(--candora-ink-soft);
+  border-color: var(--candora-rule);
+}
+
+.text-primary {
+  color: var(--candora-accent) !important;
+}
+
 .app-nav-menu {
   border: 1px solid var(--candora-rule);
   border-radius: var(--candora-radius);
@@ -386,9 +451,9 @@ summary:focus-visible {
 }
 
 .feedback-btn.primary {
-  background: #2563eb;
-  color: #fff;
-  border-color: #2563eb;
+  background: var(--candora-ink);
+  color: var(--candora-paper);
+  border-color: var(--candora-ink);
 }
 
 .feedback-btn.primary:disabled {

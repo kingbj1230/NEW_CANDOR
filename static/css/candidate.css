@@ -1,6 +1,5 @@
 /* Registration/admin screens unified to Candora design tokens
    (paper/ink/accent, square corners, flat surfaces). Style only. */
-﻿@import url('https://fonts.googleapis.com/css2?family=SUIT:wght@400;500;700;800&display=swap');
 
 .candidate-shell {
   --line: var(--candora-rule);
@@ -15,7 +14,7 @@
   max-width: 1140px;
   margin: 0 auto;
   padding: 30px 0 44px;
-  font-family: "SUIT", "Noto Sans KR", sans-serif;
+  font-family: var(--candora-font-sans);
 }
 
 .candidate-shell::before {
@@ -24,14 +23,12 @@
   inset: -20px 0 auto;
   height: 220px;
   border-radius: var(--candora-radius);
-  background: radial-gradient(circle at 15% 20%, rgba(31, 110, 216, 0.14), transparent 45%),
-    radial-gradient(circle at 85% 10%, rgba(2, 164, 181, 0.16), transparent 42%),
-    var(--candora-paper-raised) 0%, rgba(247, 251, 255, 0) 100%);
+  background: var(--candora-paper-raised);
   z-index: -1;
 }
 
 .candidate-hero {
-  background: var(--candora-paper-raised) 0%, var(--candora-paper-raised) 62%, var(--candora-paper) 100%);
+  background: var(--candora-paper-raised);
   border: 1px solid var(--line);
   border-radius: var(--candora-radius);
   padding: 28px;
@@ -137,7 +134,7 @@
 }
 
 .switch-btn.active {
-  background: var(--candora-accent));
+  background: var(--candora-accent);
   color: var(--candora-paper-raised);
   box-shadow: none;
 }
@@ -257,7 +254,7 @@
 
 #linkCandidateSearch {
   color: var(--candora-ink);
-  font-family: "SUIT", "Noto Sans KR", sans-serif;
+  font-family: var(--candora-font-sans);
 }
 
 #linkCandidateSearch::placeholder {

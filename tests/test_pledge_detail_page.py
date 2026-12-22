@@ -60,8 +60,8 @@ class PledgeDetailPageTest(unittest.TestCase):
             css = read(path)
             self.assertIn("var(--candora-accent)", css)
             self.assertNotIn("linear-gradient", css)
-        self.assertIn("20261222r2", read("templates/pledge.html"))
-        self.assertIn("20261222r2", read("templates/candidate.html"))
+        self.assertIn("css/pledge.css', v='20261222r4'", read("templates/pledge.html"))
+        self.assertIn("css/candidate.css', v='20261222r4'", read("templates/candidate.html"))
 
 
 if __name__ == "__main__":
