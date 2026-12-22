@@ -19,6 +19,13 @@
         return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
       },
     },
+    "/elections": {
+      api: "/api/progress-overview?limit=200&offset=0",
+      cacheKey: "progress_overview_cache_v20261221",
+      build: function (payload) {
+        return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
+      },
+    },
     "/promises": {
       api: "/api/promises",
       cacheKey: "promise_cards_cache_v20261222",

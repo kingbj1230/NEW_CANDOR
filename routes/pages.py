@@ -14,6 +14,7 @@ _PUBLIC_SITEMAP_PATHS = (
     "/politicians",
     "/promises",
     "/progress",
+    "/elections",
     "/static/pages/about.html",
     "/static/pages/privacy.html",
     "/static/pages/contact.html",
@@ -91,6 +92,11 @@ def login_page():
 def mypage():
     return render_template("mypage.html")
 
+@app.route("/elections")
+def elections_page():
+    return render_template("elections.html")
+
+
 @app.route("/hall-of-fame")
 def hall_of_fame_page():
     return render_template("hall_of_fame.html")
@@ -107,6 +113,7 @@ def robots_txt():
         [
             "User-agent: *",
             "Allow: /",
+            "Allow: /elections",
             "Disallow: /admin/",
             "Disallow: /api/",
             "Disallow: /auth/",

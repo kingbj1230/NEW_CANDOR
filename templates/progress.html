@@ -1,16 +1,16 @@
 {% extends "layout.html" %}
 
-{% block title %}이행현황{% endblock %}
+{% block title %}역대 이행률{% endblock %}
 {% block description %}정치인·선거별 평균 이행 점수와 평가 진행 상황, 평가 근거를 확인하세요.{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20261222r1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/progress.css', v='20261222r2') }}">
 {% endblock %}
 
 {% block main %}
 <section class="progress-overview-shell">
     <div class="progress-overview-hero">
-        <h1>이행현황</h1>
+        <h1>역대 이행률</h1>
         <p class="progress-overview-subnote">정치인·선거별 평균 이행 점수(5점 만점)와 평가 진행 상황을 한곳에서 확인하세요. 평가가 없는 경우 '미평가'로 표시됩니다. <a href="/static/pages/about.html#evaluation-criteria">평가 기준 보기</a></p>
     </div>
 
@@ -44,21 +44,21 @@
 
     <section class="overview-list-card">
         <div class="list-head">
-            <h2>정치인·선거별 이행현황</h2>
+            <h2>정치인·선거별 역대 이행률</h2>
             <span id="overviewCountLabel">불러오는 중</span>
         </div>
         <p id="overviewSummary" style="margin:6px 0 0;color:#5f7395;font-size:0.84rem;font-weight:700;"></p>
         <div class="list-head" hidden>
         </div>
         <div id="overviewList" class="overview-list">
-            <article class="overview-item empty">이행현황 데이터를 불러오는 중입니다. 역대 당선 임기의 평균 이행 점수와 평가 항목 수가 표시됩니다.</article>
+            <article class="overview-item empty">역대 이행률 데이터를 불러오는 중입니다. 역대 당선 임기의 평균 이행 점수와 평가 항목 수가 표시됩니다.</article>
         </div>
     </section>
 
     <div id="progressOverviewLoading" class="progress-overview-loading" hidden>
         <div class="progress-overview-loading-card" role="status" aria-live="polite">
             <div class="spinner" aria-hidden="true"></div>
-            <p id="progressOverviewLoadingText">이행현황을 불러오는 중입니다...</p>
+            <p id="progressOverviewLoadingText">역대 이행률을 불러오는 중입니다...</p>
         </div>
     </div>
 </section>

@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 
-{% block title %}홈{% endblock %}
+{% block title %}현 대통령{% endblock %}
 {% block description %}지금 누가 무엇을 약속했고 얼마나 지켰는지, 정치인의 공약과 이행 평가·근거 출처를 확인하세요.{% endblock %}
 
 {% block head %}
@@ -20,7 +20,7 @@
         </p>
         <div class="home-hero-actions">
             <a href="/promises" class="btn btn-primary btn-lg">공약 살펴보기</a>
-            <a href="/progress" class="btn btn-outline-primary btn-lg">이행현황 보기</a>
+            <a href="/progress" class="btn btn-outline-primary btn-lg">역대 이행률 보기</a>
             <a href="/politicians" class="btn btn-light btn-lg home-light-btn">정치인 찾기</a>
         </div>
         <dl class="home-metrics" id="homeMetrics" aria-label="Candora 현황 지표">
@@ -30,7 +30,7 @@
             <div class="home-metric"><dt>평가 항목</dt><dd data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
         </dl>
         <p class="home-beta-note">역대 대통령 선거 당선자의 공약 이행 평가가 완료되어 있습니다. 국회의원 정보는 추후 순차적으로 추가될 예정입니다.</p>
-        <noscript><p class="home-beta-note">현황 지표와 랭킹은 자바스크립트가 켜진 환경에서 불러옵니다. 공약·정치인·이행현황 화면은 위 메뉴에서 바로 확인할 수 있습니다.</p></noscript>
+        <noscript><p class="home-beta-note">현황 지표와 랭킹은 자바스크립트가 켜진 환경에서 불러옵니다. 현 대통령·역대 이행률·선거 확인·정치인 화면은 위 메뉴에서 바로 확인할 수 있습니다.</p></noscript>
     </div>
 </section>
 {% endblock %}
@@ -45,10 +45,10 @@
             <h2 id="homePresidentRankingTitle">역대 대통령 이행 점수</h2>
             <p>당선된 임기 중 평가가 완료된 항목이 있는 경우만 순위에 표시합니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
         </div>
-        <a class="home-section-link" href="/progress">이행현황 전체 보기</a>
+        <a class="home-section-link" href="/progress">역대 이행률 전체 보기</a>
     </div>
     <div id="homePresidentRanking" class="home-ranking" aria-live="polite">
-        <p class="home-section-note">역대 대통령 당선 임기의 공약 이행 점수를 평가 완료 항목 기준으로 집계합니다. 순위는 아래 이행현황에서 전체를 확인할 수 있습니다.</p>
+        <p class="home-section-note">역대 대통령 당선 임기의 공약 이행 점수를 평가 완료 항목 기준으로 집계합니다. 순위는 역대 이행률에서 전체를 확인할 수 있습니다.</p>
     </div>
     <p class="home-section-note" id="homePresidentRankingNote"></p>
 </section>
@@ -59,7 +59,7 @@
             <h2 id="homeAssemblyRankingTitle">국회의원 이행 점수</h2>
             <p>대통령 순위와 섞지 않고 직책별로 따로 집계합니다.</p>
         </div>
-        <a class="home-section-link" href="/progress">이행현황 전체 보기</a>
+        <a class="home-section-link" href="/progress">역대 이행률 전체 보기</a>
     </div>
     <div id="homeAssemblyRanking" class="home-ranking" aria-live="polite"></div>
     <p class="home-section-note" id="homeAssemblyRankingNote"></p>
@@ -104,7 +104,7 @@
         <article class="home-trust-item">
             <h3>근거 출처</h3>
             <p>평가마다 근거 출처를 연결하고, 출처가 없는 평가는 그 사실을 눈에 띄게 표시합니다.</p>
-            <a href="/progress">이행현황에서 근거 확인하기</a>
+            <a href="/progress">역대 이행률에서 근거 확인하기</a>
         </article>
         <article class="home-trust-item">
             <h3>미평가와 0점 구분</h3>
@@ -137,7 +137,7 @@
         <a class="home-card-link" href="/progress">
             <article class="home-card">
                 <p class="home-card-tag">Progress</p>
-                <h3>이행현황</h3>
+                <h3>역대 이행률</h3>
                 <p>공약 이행 점수와 평가 사유, 출처를 연결해서 신뢰도 있는 추적 화면을 제공합니다.</p>
             </article>
         </a>
