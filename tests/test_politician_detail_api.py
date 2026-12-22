@@ -47,7 +47,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return []
 
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
 
             if table == "candidate_elections":
                 select_text = str((query_params or {}).get("select") or "")
@@ -55,7 +55,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                     return [
                         {
                             "id": "ce-1",
-                            "candidate_id": "c-1",
+                            "candidate_id": "11111111-1111-4111-8111-111111111111",
                             "election_id": "e-1",
                             "party": "Party A",
                             "result": "win",
@@ -88,7 +88,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return [
                     {
                         "id": "t-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "position": "President",
                         "term_start": "2025-05-10",
@@ -107,7 +107,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -120,12 +120,12 @@ class PoliticianDetailApiTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "run",
@@ -176,7 +176,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -190,12 +190,12 @@ class PoliticianDetailApiTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "run",
@@ -246,7 +246,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -265,7 +265,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return []
 
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
 
             if table == "candidate_elections":
                 select_text = str((query_params or {}).get("select") or "")
@@ -277,7 +277,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "win",
@@ -322,7 +322,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
             patch.object(app_module.app.logger, "debug") as debug_mock,
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -338,12 +338,12 @@ class PoliticianDetailApiTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": "ce-created",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-created",
                         "party": "Party By CreatedAt",
                         "result": "run",
@@ -360,7 +360,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                     },
                     {
                         "id": "ce-date",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-date",
                         "party": "Party By ElectionDate",
                         "result": "win",
@@ -380,7 +380,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return [
                     {
                         "id": "t-created",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-created",
                         "position": "Role By CreatedAt",
                         "term_start": "2020-01-01",
@@ -389,7 +389,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                     },
                     {
                         "id": "t-start",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-date",
                         "position": "Role By TermStart",
                         "term_start": "2028-01-01",
@@ -404,7 +404,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -418,12 +418,12 @@ class PoliticianDetailApiTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "win",
@@ -454,8 +454,8 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows) as attach_mock,
         ):
-            first = self.client.get("/api/politicians/c-1")
-            second = self.client.get("/api/politicians/c-1")
+            first = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
+            second = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
@@ -467,12 +467,12 @@ class PoliticianDetailApiTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None, "birth_date": "1970-01-01"}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "win",
@@ -503,7 +503,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
                 return [
                     {
                         "id": "t-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "position": "President",
                         "term_start": "2025-05-10",
@@ -518,7 +518,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows) as attach_mock,
         ):
-            resp = self.client.get("/api/politicians/c-1?view=initial")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111?view=initial")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -577,7 +577,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=fake_attach),
         ):
-            resp = self.client.get("/api/politicians/c-1/pledges/p-1/detail")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111/pledges/p-1/detail")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -591,7 +591,7 @@ class PoliticianDetailApiTests(unittest.TestCase):
         self.assertEqual(pledge.get("fulfillment_rate"), 45)
         self.assertIsInstance(pledge.get("goals"), list)
         self.assertIsInstance(pledge.get("sources"), list)
-        self.assertTrue(payload.get("candidate_id") == "c-1")
+        self.assertTrue(payload.get("candidate_id") == "11111111-1111-4111-8111-111111111111")
 
 
 if __name__ == "__main__":

@@ -158,7 +158,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             resp = self.client.post(
                 "/api/candidate-admin/candidate-elections",
                 json={
-                    "candidate_id": "c-1",
+                    "candidate_id": "11111111-1111-4111-8111-111111111111",
                     "election_id": "e-1",
                     "party": "더불어민주당",
                     "result": "당선",
@@ -188,7 +188,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             resp = self.client.post(
                 "/api/candidate-admin/candidate-elections",
                 json={
-                    "candidate_id": "c-1",
+                    "candidate_id": "11111111-1111-4111-8111-111111111111",
                     "election_id": "e-1",
                     "party": "개혁신당",
                     "result": "낙선",
@@ -219,7 +219,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             resp = self.client.post(
                 "/api/candidate-admin/candidate-elections",
                 json={
-                    "candidate_id": "c-1",
+                    "candidate_id": "11111111-1111-4111-8111-111111111111",
                     "election_id": "e-1",
                     "party": "더불어민주당",
                     "result": "당선",
@@ -246,7 +246,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             resp = self.client.post(
                 "/api/candidate-admin/candidate-elections",
                 json={
-                    "candidate_id": "c-1",
+                    "candidate_id": "11111111-1111-4111-8111-111111111111",
                     "election_id": "e-1",
                     "party": "더불어민주당",
                     "result": "당선",
@@ -269,7 +269,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             selects.append(select_text)
             if "district" in select_text:
                 raise RuntimeError(SELECT_MISSING_DISTRICT_ERROR)
-            return [{"id": "ce-1", "candidate_id": "c-1", "election_id": "e-1", "party": "당", "result": "당선"}]
+            return [{"id": "ce-1", "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": "e-1", "party": "당", "result": "당선"}]
 
         with patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request):
             resp = self.client.get("/api/candidate-admin/candidate-elections")
@@ -291,7 +291,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
             selects.append(select_text)
             if "district" not in select_text:
                 raise AssertionError("district should be selected first when available")
-            return [{"id": "ce-1", "candidate_id": "c-1", "election_id": "e-1", "district": "비례대표"}]
+            return [{"id": "ce-1", "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": "e-1", "district": "비례대표"}]
 
         with patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request):
             resp = self.client.get("/api/candidate-admin/candidate-elections")
@@ -311,7 +311,7 @@ class DistrictOptionalColumnTests(unittest.TestCase):
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "국민의힘",
                         "result": "당선",
@@ -381,13 +381,13 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "이재명", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "이재명", "image": None}]
             if table == "candidate_elections":
                 if "district" in select_text and not district_available:
                     raise RuntimeError(SELECT_MISSING_DISTRICT_ERROR)
                 row = {
                     "id": "ce-1",
-                    "candidate_id": "c-1",
+                    "candidate_id": "11111111-1111-4111-8111-111111111111",
                     "election_id": "e-1",
                     "party": "더불어민주당",
                     "result": "당선",
@@ -489,7 +489,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "이재명", "image": None, "birth_date": "1963-12-08"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "이재명", "image": None, "birth_date": "1963-12-08"}]
             if table == "candidate_elections":
                 detail_selects.append(select_text)
                 if "district" not in select_text:
@@ -497,7 +497,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "더불어민주당",
                         "result": "당선",
@@ -523,7 +523,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -542,7 +542,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "이재명", "image": None}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "이재명", "image": None}]
             if table == "candidate_elections":
                 detail_selects.append(select_text)
                 if "district" in select_text:
@@ -550,7 +550,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "더불어민주당",
                         "result": "당선",
@@ -575,7 +575,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         self.assertIn("district", detail_selects[0])

@@ -37,7 +37,7 @@ class PublicPrivacySanitizerTests(unittest.TestCase):
 
     def test_sanitize_removes_ids_and_masks_evaluators_at_any_depth(self):
         payload = {
-            "id": "c-1",
+            "id": "11111111-1111-4111-8111-111111111111",
             "created_by": "u-1",
             "updated_by": "u-2",
             "terms": [{"id": "t-1", "created_by": "u-3"}],
@@ -123,8 +123,8 @@ class PoliticianApiFieldsTests(unittest.TestCase):
     def test_politicians_list_includes_latest_election_result(self):
         calls = []
         candidate_elections = [
-            {"id": "ce-old", "candidate_id": "c-1", "election_id": "e-old", "party": "OldParty", "result": "낙선", "created_at": "2020-01-01T00:00:00Z"},
-            {"id": "ce-new", "candidate_id": "c-1", "election_id": "e-new", "party": "NewParty", "result": "당선", "created_at": "2025-01-01T00:00:00Z"},
+            {"id": "ce-old", "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": "e-old", "party": "OldParty", "result": "낙선", "created_at": "2020-01-01T00:00:00Z"},
+            {"id": "ce-new", "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": "e-new", "party": "NewParty", "result": "당선", "created_at": "2025-01-01T00:00:00Z"},
             {"id": "ce-2", "candidate_id": "c-2", "election_id": "e-new", "party": "Party B", "result": "낙선", "created_at": "2025-01-01T00:00:00Z"},
         ]
         elections = [
@@ -138,7 +138,7 @@ class PoliticianApiFieldsTests(unittest.TestCase):
                 return []
             if table == "candidates":
                 return [
-                    {"id": "c-1", "name": "Alice", "image": None, "created_by": "u-1", "updated_by": "u-2"},
+                    {"id": "11111111-1111-4111-8111-111111111111", "name": "Alice", "image": None, "created_by": "u-1", "updated_by": "u-2"},
                     {"id": "c-2", "name": "Bob", "image": None},
                 ]
             if table == "candidate_elections":
@@ -155,8 +155,8 @@ class PoliticianApiFieldsTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
         by_id = {row["id"]: row for row in payload.get("politicians") or []}
-        self.assertEqual(by_id["c-1"]["result"], "당선")
-        self.assertEqual(by_id["c-1"]["party"], "NewParty")
+        self.assertEqual(by_id["11111111-1111-4111-8111-111111111111"]["result"], "당선")
+        self.assertEqual(by_id["11111111-1111-4111-8111-111111111111"]["party"], "NewParty")
         self.assertEqual(by_id["c-2"]["result"], "낙선")
         candidate_election_selects = [select for table, select in calls if table == "candidate_elections"]
         self.assertTrue(any("result" in select for select in candidate_election_selects))
@@ -169,7 +169,7 @@ class PoliticianApiFieldsTests(unittest.TestCase):
             if table == "candidates":
                 return [
                     {
-                        "id": "c-1",
+                        "id": "11111111-1111-4111-8111-111111111111",
                         "name": "Alice",
                         "image": None,
                         "birth_date": "1970-01-01",
@@ -182,7 +182,7 @@ class PoliticianApiFieldsTests(unittest.TestCase):
                 return [
                     {
                         "id": "ce-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "party": "Party A",
                         "result": "당선",
@@ -211,7 +211,7 @@ class PoliticianApiFieldsTests(unittest.TestCase):
                 return [
                     {
                         "id": "t-1",
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": "e-1",
                         "position": "President",
                         "term_start": "2025-06-04",
@@ -244,7 +244,7 @@ class PoliticianApiFieldsTests(unittest.TestCase):
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=fake_attach_tree),
         ):
-            resp = self.client.get("/api/politicians/c-1")
+            resp = self.client.get("/api/politicians/11111111-1111-4111-8111-111111111111")
 
         self.assertEqual(resp.status_code, 200)
         payload = resp.get_json() or {}
@@ -269,12 +269,12 @@ class PromiseCardProgressCountTests(unittest.TestCase):
             if method != "GET":
                 return []
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice"}]
             if table == "candidate_elections":
                 return [
                     {
                         "id": 1,
-                        "candidate_id": "c-1",
+                        "candidate_id": "11111111-1111-4111-8111-111111111111",
                         "election_id": 1,
                         "party": "Party A",
                         "result": "당선",
@@ -369,9 +369,9 @@ class PromiseCardProgressCountTests(unittest.TestCase):
                     {"id": "p-1", "candidate_election_id": 1, "sort_order": 1, "title": "Evaluated pledge", "category": "경제", "status": "active", "created_at": "2026-01-03T00:00:00Z", "fulfillment_rate": 100}
                 ]
             if table == "candidates":
-                return [{"id": "c-1", "name": "Alice"}]
+                return [{"id": "11111111-1111-4111-8111-111111111111", "name": "Alice"}]
             if table == "candidate_elections":
-                return [{"id": 1, "candidate_id": "c-1", "election_id": 1, "party": "Party A", "result": "당선", "candidate_number": 1}]
+                return [{"id": 1, "candidate_id": "11111111-1111-4111-8111-111111111111", "election_id": 1, "party": "Party A", "result": "당선", "candidate_number": 1}]
             if table == "elections":
                 return [{"id": 1, "election_type": "대통령", "title": 21, "election_date": "2025-06-03"}]
             if table == "pledge_nodes":

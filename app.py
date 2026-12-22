@@ -1485,6 +1485,35 @@ def handle_runtime_error(exc):
     raise exc
 
 
+_NOT_FOUND_DEFAULT_TITLE = "페이지를 찾을 수 없습니다"
+_NOT_FOUND_DEFAULT_MESSAGE = (
+    "요청하신 페이지를 찾을 수 없습니다. 주소가 바뀌었거나 삭제된 페이지일 수 있습니다."
+)
+_NOT_FOUND_DEFAULT_HINT = "아래에서 원하시는 페이지로 이동하거나, 홈에서 다시 시작해 보세요."
+
+
+def render_not_found_page(
+    title=_NOT_FOUND_DEFAULT_TITLE,
+    message=_NOT_FOUND_DEFAULT_MESSAGE,
+    hint=_NOT_FOUND_DEFAULT_HINT,
+):
+    """Korean 404 page (noindex, follow) built on the shared layout."""
+    return render_template(
+        "error_404.html",
+        error_title=title,
+        error_message=message,
+        error_hint=hint,
+    )
+
+
+@app.errorhandler(404)
+def handle_not_found_error(exc):
+    # API/auth callers keep the JSON error shape; pages get the Korean 404 page.
+    if request.path.startswith("/api/") or request.path.startswith("/auth/"):
+        return jsonify({"error": "not found"}), 404
+    return render_not_found_page(), 404
+
+
 @app.before_request
 def assign_request_nonce():
     g.csp_nonce = token_urlsafe(16)
