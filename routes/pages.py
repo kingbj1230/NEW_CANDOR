@@ -1,6 +1,8 @@
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
+import re
+
 from flask import Response
 
 from routes_bootstrap import bind_core
@@ -149,10 +151,239 @@ def mypage():
 
 @app.route("/promises/<pledge_id>")
 def pledge_detail_page(pledge_id):
-    # Shareable per-pledge URL. Data loads from the public single-pledge
-    # API (GET /api/promises/<pledge_id>); unknown/hidden ids render the
-    # same shell and the client shows a not-found state from the API 404.
-    return render_template("pledge_detail.html", pledge_id=pledge_id)
+    # Shareable per-pledge URL. The page is server-rendered with the pledge
+    # meta/summary (title, OG, initial HTML for crawlers before JS runs) using
+    # the same loader/cache as GET /api/promises/<pledge_id>; the client script
+    # still re-renders the full detail from the API once loaded.
+    pledge_id = str(pledge_id or "").strip()
+    load_failed = False
+    try:
+        from routes import pledge as _pledge_routes
+
+        payload = _pledge_routes._load_pledge_detail_payload(pledge_id, is_admin=False)
+    except Exception as exc:
+        app.logger.warning(
+            "pledge_detail_page SSR load failed; serving client shell: pledge_id=%s error=%s",
+            pledge_id,
+            exc,
+        )
+        payload = None
+        load_failed = True
+
+    if payload is None and not load_failed:
+        # Invalid / missing / hidden / deleted pledge: 404 with noindex meta.
+        return render_template(
+            "pledge_detail.html",
+            pledge_id=pledge_id,
+            pledge_meta=None,
+            pledge_not_found=True,
+            page_title="공약을 찾을 수 없습니다",
+            page_description=(
+                "요청하신 공약을 찾을 수 없습니다. 삭제되었거나 비공개 처리된 공약일 수 있습니다."
+            ),
+            robots_noindex=True,
+        ), 404
+
+    pledge_meta = _build_pledge_ssr_meta(payload) if payload else None
+    if pledge_meta:
+        return render_template(
+            "pledge_detail.html",
+            pledge_id=pledge_id,
+            pledge_meta=pledge_meta,
+            pledge_not_found=False,
+            page_title=_build_pledge_ssr_page_title(pledge_meta),
+            page_description=pledge_meta["description"],
+            robots_noindex=False,
+        )
+
+    # Temporary data failure: keep the previous JS-loaded shell so the page
+    # still has a chance to load from the API on the client.
+    return render_template(
+        "pledge_detail.html",
+        pledge_id=pledge_id,
+        pledge_meta=None,
+        pledge_not_found=False,
+        page_title=_PLEDGE_SSR_DEFAULT_TITLE,
+        page_description=_PLEDGE_SSR_DEFAULT_DESCRIPTION,
+        robots_noindex=False,
+    )
+
+
+_PLEDGE_SSR_DEFAULT_TITLE = "공약 상세"
+_PLEDGE_SSR_DEFAULT_DESCRIPTION = (
+    "정치인의 공약 내용과 세부 항목별 이행 점수, 평가 근거 출처를 확인하세요. "
+    "미평가 공약은 0점과 구분해 표시합니다."
+)
+_PLEDGE_SSR_RAW_LIMIT = 600
+_PLEDGE_SSR_DESCRIPTION_LIMIT = 220
+_PLEDGE_SSR_LEAF_LIMIT = 12
+
+
+def _format_pledge_ssr_score(value):
+    """0-5 score text matching the client (3.75, 4.0, 5.0)."""
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return ""
+    text = f"{score:.2f}"
+    if text.endswith("0"):
+        text = text[:-1]
+    return text
+
+
+def _normalize_pledge_ssr_leaf_score(value):
+    """Leaf progress_rate can be a 0-100 percentage or already 0-5."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return ""
+    score = (number / 20.0) if number > 5 else number
+    score = max(0.0, min(5.0, score))
+    text = f"{score:.2f}"
+    if text.endswith("0"):
+        text = text[:-1]
+    return text
+
+
+def _clip_pledge_ssr_text(value, limit):
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if limit <= 0 or len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)].rstrip() + "…"
+
+
+def _collect_pledge_ssr_leaves(goals, limit):
+    leaves = []
+    total = 0
+
+    def _walk(nodes, trail):
+        nonlocal total
+        for node in nodes or []:
+            if not isinstance(node, dict):
+                continue
+            children = node.get("children") or []
+            label = str(node.get("text") or node.get("name") or "").strip()
+            if children:
+                _walk(children, trail + ([label] if label else []))
+                continue
+            if not label:
+                continue
+            total += 1
+            if len(leaves) >= limit:
+                continue
+            raw_rate = node.get("progress_rate")
+            rate_text = "" if raw_rate is None else str(raw_rate).strip()
+            score_text = _normalize_pledge_ssr_leaf_score(rate_text) if rate_text != "" else ""
+            evaluated = bool(score_text)
+            leaves.append(
+                {
+                    "text": label,
+                    "trail": " › ".join(trail),
+                    "evaluated": evaluated,
+                    "score_label": f"{score_text}/5점" if evaluated else "미평가",
+                }
+            )
+
+    _walk(goals if isinstance(goals, list) else [], [])
+    return leaves, total
+
+
+def _build_pledge_ssr_meta(payload):
+    """Safe Jinja context for /promises/<pledge_id> initial HTML and meta."""
+    pledge = (payload or {}).get("pledge")
+    if not isinstance(pledge, dict):
+        return None
+
+    title = str(pledge.get("title") or "").strip() or "제목 없음"
+    candidate = str(pledge.get("candidate_name") or "").strip()
+    candidate_display = candidate or "정치인 정보 없음"
+    election = str(pledge.get("election_title") or "").strip()
+    party = str(pledge.get("party") or "").strip()
+    result = str(pledge.get("result") or "").strip()
+    district = str(pledge.get("district") or "").strip()
+    category = str(pledge.get("category") or "").strip() or "미분류"
+
+    try:
+        evaluated_count = max(0, int(pledge.get("evaluated_count") or 0))
+    except (TypeError, ValueError):
+        evaluated_count = 0
+    try:
+        target_count = max(0, int(pledge.get("target_count") or 0))
+    except (TypeError, ValueError):
+        target_count = 0
+
+    score = _format_pledge_ssr_score(pledge.get("progress_rate")) if evaluated_count > 0 else ""
+    evaluated = evaluated_count > 0 and bool(score)
+    label = " · ".join(part for part in (candidate, election) if part) or candidate_display
+
+    if evaluated:
+        stat_text = (
+            f"{label} 공약 이행 평가 {score}/5점 "
+            f"({evaluated_count}/{target_count}개 항목 평가)"
+        )
+        score_label = f"{score}/5점"
+        score_note = (
+            f"평가 대상 {target_count}개 중 {evaluated_count}개 평가. "
+            "법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다."
+        )
+    else:
+        stat_text = f"{label} 공약 (미평가, 대상 {target_count}개 항목)"
+        score_label = "미평가"
+        score_note = (
+            f"아직 평가되지 않은 공약입니다. 0점과 다릅니다. 평가 대상 {target_count}개 항목."
+        )
+
+    raw_summary = _clip_pledge_ssr_text(pledge.get("raw_text"), _PLEDGE_SSR_RAW_LIMIT)
+    description_source = f"{stat_text}. {raw_summary}" if raw_summary else stat_text
+    description = _clip_pledge_ssr_text(description_source, _PLEDGE_SSR_DESCRIPTION_LIMIT)
+
+    meta_line = " · ".join(
+        part for part in (candidate_display, election, party, result, district) if part
+    )
+
+    leaf_rows, leaf_total = _collect_pledge_ssr_leaves(pledge.get("goals"), _PLEDGE_SSR_LEAF_LIMIT)
+
+    candidate_id = str(pledge.get("candidate_id") or "").strip()
+    if candidate_id:
+        politician_url = f"/politicians/{quote(candidate_id, safe='')}"
+        candidate_election_id = pledge.get("candidate_election_id")
+        if candidate_election_id is not None and str(candidate_election_id).strip() != "":
+            pledge_id_text = str(pledge.get("id") or "").strip()
+            politician_url += (
+                f"?ce={quote(str(candidate_election_id), safe='')}"
+                f"&pledge={quote(pledge_id_text, safe='')}"
+            )
+    else:
+        politician_url = "/politicians"
+
+    return {
+        "title": title,
+        "candidate_name": candidate_display,
+        "election_title": election,
+        "category": category,
+        "meta_line": meta_line,
+        "description": description,
+        "evaluated": evaluated,
+        "score_label": score_label,
+        "score_note": score_note,
+        "evaluated_count": evaluated_count,
+        "target_count": target_count,
+        "raw_summary": raw_summary,
+        "leaves": leaf_rows,
+        "more_leaf_count": max(0, leaf_total - len(leaf_rows)),
+        "source_count": len(pledge.get("sources") or []),
+        "politician_url": politician_url,
+    }
+
+
+def _build_pledge_ssr_page_title(pledge_meta):
+    title = str((pledge_meta or {}).get("title") or "").strip() or "제목 없음"
+    candidate = str((pledge_meta or {}).get("candidate_name") or "").strip()
+    election = str((pledge_meta or {}).get("election_title") or "").strip()
+    page_title = f"{title} — {candidate}" if candidate else title
+    if election:
+        page_title += f" ({election})"
+    return page_title
 
 
 @app.route("/elections")

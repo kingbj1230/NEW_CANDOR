@@ -885,7 +885,7 @@ def _enrich_candidates_with_latest(rows):
 
 
 
-def _attach_pledge_tree_rows(pledges):
+def _attach_pledge_tree_rows(pledges, *, progress_history_limit=None):
     return _service_attach_pledge_tree_rows(
         pledges,
         to_in_filter=_to_in_filter,
@@ -895,6 +895,7 @@ def _attach_pledge_tree_rows(pledges):
         safe_int=_safe_int,
         is_leaf_node=_is_leaf_node,
         is_missing_schema_runtime_error=_is_missing_schema_runtime_error,
+        progress_history_limit=progress_history_limit,
     )
 
 

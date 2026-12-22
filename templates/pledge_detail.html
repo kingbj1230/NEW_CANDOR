@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
 
-{% block title %}공약 상세{% endblock %}
-{% block description %}정치인의 공약 내용과 세부 항목별 이행 점수, 평가 근거 출처를 확인하세요. 미평가 공약은 0점과 구분해 표시합니다.{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block description %}{{ page_description }}{% endblock %}
+{% block meta_robots %}{% if robots_noindex %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pledge-detail.css', v='20261222r2') }}">
@@ -12,7 +13,58 @@
     <p class="pledge-detail-breadcrumb"><a href="/promises">공약 탐색</a> · <a href="/elections">선거 확인</a></p>
     <div id="pledgeDetailMessage" class="pledge-detail-message" aria-live="polite"></div>
     <article id="pledgeDetailArticle" class="pledge-detail-article">
+        {% if pledge_meta %}
+        <header class="pledge-detail-head">
+            <p class="pledge-detail-kicker">{{ pledge_meta.category }}</p>
+            <h1>{{ pledge_meta.title }}</h1>
+            <p class="pledge-detail-meta">{{ pledge_meta.meta_line }}</p>
+            <div class="pledge-detail-actions">
+                <a class="pledge-detail-back" href="{{ pledge_meta.politician_url }}">{{ pledge_meta.candidate_name }} 상세에서 보기</a>
+            </div>
+        </header>
+        <div class="pledge-detail-grid">
+            <div class="pledge-detail-main">
+                {% if pledge_meta.raw_summary %}
+                <section class="pledge-detail-section">
+                    <h2>공약 내용</h2>
+                    <div class="pledge-detail-raw">{{ pledge_meta.raw_summary }}</div>
+                </section>
+                {% endif %}
+                <section class="pledge-detail-section">
+                    <h2>세부 항목별 점수</h2>
+                    {% if pledge_meta.leaves %}
+                    <ul class="pledge-detail-leaves">
+                        {% for leaf in pledge_meta.leaves %}
+                        <li class="pledge-detail-leaf">
+                            {% if leaf.trail %}<p class="pledge-detail-leaf-trail">{{ leaf.trail }}</p>{% endif %}
+                            <div class="pledge-detail-leaf-head"><span>{{ leaf.text }}</span><strong class="pledge-detail-leaf-score{% if not leaf.evaluated %} is-unevaluated{% endif %}">{{ leaf.score_label }}</strong></div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if pledge_meta.more_leaf_count %}
+                    <p class="pledge-detail-empty">이 밖에 {{ pledge_meta.more_leaf_count }}개 세부 항목이 더 있습니다. 전체 내용은 잠시 후 자동으로 표시됩니다.</p>
+                    {% endif %}
+                    {% else %}
+                    <p class="pledge-detail-empty">등록된 세부 항목이 없습니다.</p>
+                    {% endif %}
+                </section>
+                {% if pledge_meta.source_count %}
+                <p class="pledge-detail-empty">연결된 공약 출처 {{ pledge_meta.source_count }}건과 평가 근거는 상세 화면에서 확인할 수 있습니다.</p>
+                {% endif %}
+            </div>
+            <aside class="pledge-detail-scorebox" aria-label="이행 점수 요약">
+                <p class="pledge-detail-scorebox-label">이행 점수</p>
+                <p class="pledge-detail-scorebox-value{% if not pledge_meta.evaluated %} is-unevaluated{% endif %}">{{ pledge_meta.score_label }}</p>
+                <p class="pledge-detail-scorebox-note">{{ pledge_meta.score_note }}</p>
+                <p class="pledge-detail-scorebox-note"><a href="/static/pages/about.html#evaluation-criteria">평가 기준 보기</a></p>
+            </aside>
+        </div>
+        {% elif pledge_not_found %}
+        <p class="pledge-detail-empty">공약을 찾을 수 없습니다. 삭제되었거나 비공개 처리된 공약일 수 있습니다.</p>
+        <p><a href="/promises">공약 탐색으로 돌아가기</a> · <a href="/elections">선거 확인</a></p>
+        {% else %}
         <p class="pledge-detail-loading">공약 상세를 불러오는 중입니다. 공약 제목과 정치인, 선거, 세부 항목별 이행 점수와 평가 근거 출처가 표시됩니다. 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균이며, 미평가 공약은 0점과 구분해 표시합니다.</p>
+        {% endif %}
     </article>
     <noscript><p class="pledge-detail-loading">공약 상세는 자바스크립트가 켜진 환경에서 불러옵니다. 정치인·선거별 공약은 선거 확인과 정치인 화면에서 확인할 수 있습니다.</p></noscript>
 </section>
