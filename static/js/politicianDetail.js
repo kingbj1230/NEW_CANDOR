@@ -2093,6 +2093,8 @@ function bindActions() {
     }
   });
 
+  // <details> toggle does not bubble in Chrome; capture phase is required
+  // for the lazy pledge-detail load to fire when a card is expanded.
   listEl?.addEventListener("toggle", async (event) => {
     const detailsEl = event.target;
     if (!(detailsEl instanceof HTMLDetailsElement)) return;
@@ -2124,7 +2126,7 @@ function bindActions() {
     } finally {
       detailsEl.classList.remove("is-detail-loading");
     }
-  });
+  }, true);
 
   listEl?.addEventListener("click", async (event) => {
     const summaryEl = event.target.closest("summary.pledge-summary");

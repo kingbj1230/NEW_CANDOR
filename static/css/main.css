@@ -1,3 +1,9 @@
+/* Auth nav toggle: Bootstrap .d-flex uses !important and would beat the
+   hidden attribute, showing logged-out links next to 내 계정. */
+[data-auth-nav][hidden] {
+  display: none !important;
+}
+
 html,
 body {
   font-family: var(--candora-font-sans);

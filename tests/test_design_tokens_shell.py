@@ -41,7 +41,7 @@ class DesignTokensShellTests(unittest.TestCase):
 
     def test_layout_loads_tokens_before_main_and_bumps_version(self):
         self.assertIn("css/design-tokens.css', v='20261221r1'", self.layout)
-        self.assertIn("css/main.css', v='20261222r5'", self.layout)
+        self.assertIn("css/main.css', v='20261222r6'", self.layout)
         self.assertLess(
             self.layout.index("design-tokens.css"),
             self.layout.index("css/main.css"),

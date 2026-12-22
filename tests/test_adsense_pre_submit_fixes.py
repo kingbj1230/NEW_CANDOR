@@ -32,7 +32,7 @@ class AdsensePreSubmitFixesTests(unittest.TestCase):
         self.assertIn("var(--candora-accent)", main)
         layout = _read(os.path.join("templates", "layout.html"))
         self.assertIn("css/button-theme.css', v='20261222r4'", layout)
-        self.assertIn("css/main.css', v='20261222r5'", layout)
+        self.assertIn("css/main.css', v='20261222r6'", layout)
 
     def test_admin_css_backgrounds_valid_and_no_suit_import(self):
         for name in ("candidate.css", "pledge.css"):

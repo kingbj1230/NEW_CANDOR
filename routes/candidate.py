@@ -456,7 +456,34 @@ def politician_detail_page(candidate_id):
     normalized = str(candidate_id or "").strip().lower()
     if not normalized or normalized in {"undefined", "null", "none", "nan"}:
         return redirect(url_for("politicians_page"))
-    return render_template("politician_detail.html", candidate_id=candidate_id)
+    # Server-render the politician name into title/meta/h1 so crawlers and
+    # ad review see real content before JS loads. Best-effort: any lookup
+    # failure falls back to the generic shell.
+    politician_name = ""
+    try:
+        cached = _cache_get("api_politicians:public")
+        rows = cached.get("politicians") if isinstance(cached, dict) else None
+        if not isinstance(rows, list):
+            rows = _supabase_request(
+                "GET",
+                "candidates",
+                query_params={
+                    "select": "id,name",
+                    "id": f"eq.{candidate_id}",
+                    "limit": "1",
+                },
+            ) or []
+        for row in rows:
+            if isinstance(row, dict) and str(row.get("id") or "") == str(candidate_id):
+                politician_name = str(row.get("name") or "").strip()
+                break
+    except Exception as exc:
+        app.logger.warning("politician_detail_page name lookup failed: %s", exc)
+    return render_template(
+        "politician_detail.html",
+        candidate_id=candidate_id,
+        politician_name=politician_name,
+    )
 
 @app.route("/api/politicians", methods=["GET"])
 def api_politicians():
