@@ -34,13 +34,21 @@ class MobileAccessibilityPolishTests(unittest.TestCase):
         self.assertIn("min-height: 44px", self.static_css)
         self.assertIn("min-height: 44px", self.progress_css)
 
+    def test_footer_links_have_44px_hit_area(self):
+        self.assertIn(".app-footer-links", self.main_css)
+        footer_rule = self.main_css.split(".app-footer a {", 1)[1].split("}", 1)[0]
+        self.assertIn("min-width: 44px", footer_rule)
+        self.assertIn("min-height: 44px", footer_rule)
+        self.assertIn("padding: 0.65rem 0.5rem", footer_rule)
+        self.assertIn('class="app-footer-links"', self.layout)
+
     def test_inputs_16px_to_avoid_ios_zoom(self):
         self.assertIn("font-size: 16px", self.main_css)
         self.assertIn("font-size: 16px", self.progress_css)
 
     def test_korean_toggler_label_and_versions(self):
         self.assertIn('aria-label="메뉴 열기/닫기"', self.layout)
-        self.assertIn("css/main.css', v='20261222r1'", self.layout)
+        self.assertIn("css/main.css', v='20261222r2'", self.layout)
         self.assertIn("css/progress.css', v='20261222r1'", self.progress_tpl)
         for page in ("about", "privacy", "contact", "terms"):
             html = _read(os.path.join("static", "pages", f"{page}.html"))
