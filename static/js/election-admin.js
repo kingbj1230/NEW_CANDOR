@@ -138,10 +138,22 @@ function normalizeElectionRoundValue(value) {
   return String(parsed);
 }
 
-function formatPresidentialElectionTitle(value) {
+function formatElectionTitle(value, electionType) {
   const round = normalizeElectionRoundValue(value);
   if (!round) return String(value ?? "").trim() || "-";
-  return `제${round}대 대통령 선거`;
+  const type = String(electionType || PRESIDENT_ELECTION_TYPE).trim() || PRESIDENT_ELECTION_TYPE;
+  return `제${round}대 ${type} 선거`;
+}
+
+function formatPresidentialElectionTitle(value, electionType) {
+  return formatElectionTitle(value, electionType);
+}
+
+function syncElectionTitleSuffix() {
+  const suffix = document.getElementById("electionTitleSuffix");
+  if (!suffix || !electionTypeInput) return;
+  const type = String(electionTypeInput.value || PRESIDENT_ELECTION_TYPE).trim() || PRESIDENT_ELECTION_TYPE;
+  suffix.textContent = `대 ${type} 선거`;
 }
 
 function normalizeDateInputValue(value) {
@@ -517,7 +529,7 @@ function renderElections(rows) {
       const createdAt = toDateLabel(row.created_at);
       const electionDate = row.election_date || "-";
       const electionType = row.election_type || PRESIDENT_ELECTION_TYPE;
-      const electionTitle = formatPresidentialElectionTitle(row.title);
+      const electionTitle = formatElectionTitle(row.title, electionType);
       const adminActions = isAdminUser && rowId
         ? `
         <div class="relation-actions">
@@ -558,7 +570,7 @@ function renderCandidateElections(rows) {
       const election = electionMap.get(String(row.election_id));
       const matchedTerm = getTermByPair(row.candidate_id, row.election_id);
       const candidateName = candidate?.name || "이름 미확인 후보";
-      const electionTitle = election ? formatPresidentialElectionTitle(election.title) : "선거 정보 없음";
+      const electionTitle = election ? formatElectionTitle(election.title, election.election_type) : "선거 정보 없음";
       const electionType = election?.election_type || PRESIDENT_ELECTION_TYPE;
       const createdAt = toDateLabel(row.created_at);
       const isElectText = isElectValue(row.is_elect) ? "당선" : "비당선";
@@ -596,6 +608,7 @@ function renderCandidateElections(rows) {
 function resetElectionEditState() {
   if (electionIdInput) electionIdInput.value = "";
   if (electionTypeInput) electionTypeInput.value = PRESIDENT_ELECTION_TYPE;
+  syncElectionTitleSuffix();
   if (saveElectionBtn) saveElectionBtn.textContent = ELECTION_SAVE_LABEL;
   if (cancelElectionEditBtn) cancelElectionEditBtn.hidden = true;
 }
@@ -607,7 +620,8 @@ function enterElectionEditMode(row, { silent = false } = {}) {
   if (!rowId) return;
 
   if (electionIdInput) electionIdInput.value = rowId;
-  if (electionTypeInput) electionTypeInput.value = PRESIDENT_ELECTION_TYPE;
+  if (electionTypeInput) electionTypeInput.value = String(row.election_type || PRESIDENT_ELECTION_TYPE).trim() || PRESIDENT_ELECTION_TYPE;
+  syncElectionTitleSuffix();
   if (electionTitleInput) electionTitleInput.value = normalizeElectionRoundValue(row.title);
   if (electionDateInput) electionDateInput.value = normalizeDateInputValue(row.election_date);
   if (saveElectionBtn) saveElectionBtn.textContent = ELECTION_EDIT_LABEL;
@@ -675,6 +689,9 @@ function setActiveAdminTab(tabName) {
   });
 }
 
+electionTypeInput?.addEventListener("change", syncElectionTitleSuffix);
+syncElectionTitleSuffix();
+
 function bindTabEvents() {
   tabButtons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -711,7 +728,7 @@ async function refreshAllElectionAdminData() {
     linkElectionId,
     electionRows,
     "선거를 선택해 주세요",
-    (row) => `${formatPresidentialElectionTitle(row.title)} (${row.election_date || "일자 미지정"})`,
+    (row) => `${formatElectionTitle(row.title, row.election_type)} (${row.election_date || "일자 미지정"})`,
   );
 
   renderElections(electionRows);
@@ -752,7 +769,7 @@ electionForm?.addEventListener("submit", async (event) => {
     }
 
     const payload = {
-      election_type: PRESIDENT_ELECTION_TYPE,
+      election_type: String(formData.get("election_type") || PRESIDENT_ELECTION_TYPE).trim() || PRESIDENT_ELECTION_TYPE,
       title: electionRound,
       election_date: formData.get("election_date"),
     };

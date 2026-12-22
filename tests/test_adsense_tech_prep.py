@@ -16,7 +16,7 @@ class AdsenseTechPrepTests(unittest.TestCase):
     - robots.txt / sitemap.xml / ads.txt served at the site root.
     - CSP allows only Google's ad hosts; no blanket script opening.
     - Scope label never contradicts an election-selected list.
-    - BETA wording stays until evaluations are finished.
+    - BETA wording removed after evaluations finished.
     """
 
     @classmethod
@@ -69,9 +69,9 @@ class AdsenseTechPrepTests(unittest.TestCase):
         self.assertIn("updatePromiseScopeNote();", self.browse_js)
 
     def test_beta_wording_kept_and_asset_version_bumped(self):
-        self.assertIn("BETA", self.index)
-        self.assertIn("js/browse.js', v='20261221r11'", self.politicians)
-        self.assertIn("js/browse.js', v='20261221r11'", self.promises)
+        self.assertNotIn("BETA", self.index)
+        self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
+        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
 
 
 if __name__ == "__main__":

@@ -70,7 +70,7 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         for value in ("high", "mid-high", "mid-low", "low"):
             self.assertIn(f'value="{value}"', self.promises)
         self.assertIn("function promiseMatchesStatus(row, status)", self.browse_js)
-        self.assertIn("미평가와 0점이 구분되지 않아", self.promises)
+        self.assertIn("미평가 공약은 0점과 구분해", self.promises)
         self.assertIn("법률소비자연맹 방식 0~5점 단일 점수", self.promises)
         self.assertNotIn("3항목 평균", self.promises)
         self.assertIn("score-desc", self.promises)
@@ -89,12 +89,12 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         self.assertIn("promiseFilterResetBtn", self.browse_js)
         self.assertIn('query.set("pledge", pledgeId)', self.browse_js)
         self.assertIn("restorePromiseListState", self.browse_js)
-        self.assertIn("promise_cards_cache_v20260325", self.browse_js)
+        self.assertIn("promise_cards_cache_v20261222", self.browse_js)
         self.assertIn("최근 선거 공약부터 10개", self.promises)
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("css/browse.css', v='20261221r7'", self.promises)
-        self.assertIn("js/browse.js', v='20261221r11'", self.promises)
+        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
 
 
 if __name__ == "__main__":

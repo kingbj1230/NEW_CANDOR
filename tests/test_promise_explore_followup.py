@@ -67,7 +67,7 @@ class PromiseExploreFollowupTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("css/browse.css', v='20261221r7'", self.promises)
-        self.assertIn("js/browse.js', v='20261221r11'", self.promises)
+        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
         self.assertIn("js/home.js', v='20261221r4'", self.index)
 
 

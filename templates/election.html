@@ -31,14 +31,17 @@
         <h2>신규 선거</h2>
 
         <label for="electionType">선거 유형</label>
-        <input id="electionType" name="election_type" type="text" required readonly value="대통령">
+        <select id="electionType" name="election_type" required>
+          <option value="대통령" selected>대통령</option>
+          <option value="국회의원">국회의원</option>
+        </select>
         <input id="electionId" name="election_id" type="hidden">
 
         <label for="electionTitle">선거 이름 (숫자)</label>
         <div class="election-title-input">
           <span class="input-prefix">제</span>
           <input id="electionTitle" name="title" type="number" min="1" max="32767" step="1" inputmode="numeric" pattern="[0-9]*" required placeholder="예: 21">
-          <span class="input-suffix">대 대통령 선거</span>
+          <span class="input-suffix" id="electionTitleSuffix">대 대통령 선거</span>
         </div>
 
         <label for="electionDate">선거 일자</label>
@@ -128,5 +131,5 @@
   </section>
 </section>
 
-<script src="{{ url_for('static', filename='js/election-admin.js', v='20260325r3') }}"></script>
+<script src="{{ url_for('static', filename='js/election-admin.js', v='20261222r4') }}"></script>
 {% endblock %}
