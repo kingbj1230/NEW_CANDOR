@@ -155,24 +155,26 @@ def _build_overview_base_rows(candidate_elections, candidate_map, election_map, 
             continue
 
         candidate = candidate_map.get(str(candidate_election.get("candidate_id"))) or {}
-        rows.append(
-            {
-                "candidate_election_id": candidate_election.get("id"),
-                "candidate_id": candidate_election.get("candidate_id"),
-                "candidate_name": candidate.get("name"),
-                "candidate_image": candidate.get("image"),
-                "election_id": candidate_election.get("election_id"),
-                "election_type": election_type,
-                "election_title": _format_presidential_election_title(election.get("title")),
-                "election_date": election.get("election_date"),
-                "party": candidate_election.get("party"),
-                "result": candidate_election.get("result"),
-                "candidate_number": candidate_election.get("candidate_number"),
-                "target_count": 0,
-                "evaluated_count": 0,
-                "avg_progress": None,
-            }
-        )
+        row = {
+            "candidate_election_id": candidate_election.get("id"),
+            "candidate_id": candidate_election.get("candidate_id"),
+            "candidate_name": candidate.get("name"),
+            "candidate_image": candidate.get("image"),
+            "election_id": candidate_election.get("election_id"),
+            "election_type": election_type,
+            "election_title": _format_presidential_election_title(election.get("title"), election_type),
+            "election_date": election.get("election_date"),
+            "party": candidate_election.get("party"),
+            "result": candidate_election.get("result"),
+            "candidate_number": candidate_election.get("candidate_number"),
+            "target_count": 0,
+            "evaluated_count": 0,
+            "avg_progress": None,
+        }
+        district = str(candidate_election.get("district") or "").strip()
+        if district:
+            row["district"] = district
+        rows.append(row)
 
     return sorted(
         rows,
@@ -383,14 +385,24 @@ def api_progress_overview():
         ) or []
         candidate_map = {str(row.get("id")): row for row in candidates if row.get("id") is not None}
 
-        candidate_elections = _supabase_request(
-            "GET",
+        candidate_elections = _supabase_get_with_select_fallback(
             "candidate_elections",
             query_params={
-                "select": "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at",
                 "order": "created_at.desc",
                 "limit": "10000",
             },
+            select_candidates=[
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,district",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at",
+                "id,candidate_id,election_id,party,result,is_elect,candidate_number",
+                "id,candidate_id,election_id,party,result,candidate_number,created_at",
+                "id,candidate_id,election_id,party,result,candidate_number",
+                "id,candidate_id,election_id,party,result",
+                "id,candidate_id,election_id",
+                "id",
+                "*",
+            ],
         ) or []
         if not candidate_elections:
             return jsonify({"rows": [], "total": 0, "limit": limit, "offset": offset})

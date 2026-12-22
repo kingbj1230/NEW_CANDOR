@@ -74,6 +74,19 @@ def api_admin_candidate_election(candidate_election_id):
             patch_payload["candidate_number"] = candidate_number
             has_candidate_election_update = True
 
+        if "district" in payload:
+            district_raw = payload.get("district")
+            if district_raw is None:
+                district_value = None
+            elif isinstance(district_raw, str):
+                district_value = " ".join(district_raw.split()).strip() or None
+                if district_value and len(district_value) > 100:
+                    return jsonify({"error": "district must be 100 characters or fewer"}), 400
+            else:
+                return jsonify({"error": "district must be a string"}), 400
+            patch_payload["district"] = district_value
+            has_candidate_election_update = True
+
         term_position = str(payload.get("term_position") or "").strip()
         term_start = None
         term_end = None
@@ -138,7 +151,7 @@ def api_admin_candidate_election(candidate_election_id):
                 "candidate_elections",
                 query_params={"id": f"eq.{candidate_election_id}"},
                 payload=patch_payload,
-                optional_fields={"updated_by"},
+                optional_fields={"updated_by", "district"},
             )
 
         if has_term_values:
@@ -214,9 +227,15 @@ def api_admin_election(election_id):
         patch_payload = {
             "updated_at": _now_iso(),
             "updated_by": _session_user_id(),
-            "election_type": "\ub300\ud1b5\ub839",
         }
         has_editable_field = False
+
+        if "election_type" in payload:
+            try:
+                patch_payload["election_type"] = _normalize_election_type(payload.get("election_type"))
+            except ValueError as exc:
+                return jsonify({"error": str(exc)}), 400
+            has_editable_field = True
 
         if "title" in payload:
             try:
@@ -238,7 +257,7 @@ def api_admin_election(election_id):
             has_editable_field = True
 
         if not has_editable_field:
-            return jsonify({"error": "title or election_date is required"}), 400
+            return jsonify({"error": "title, election_date, or election_type is required"}), 400
 
         _supabase_patch_with_optional_fields(
             "elections",
