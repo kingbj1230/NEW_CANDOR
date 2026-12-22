@@ -26,6 +26,22 @@ class PledgeDetailPageTest(unittest.TestCase):
         self.assertIn("pledge-detail.js", template)
         self.assertIn("0점과 구분", template)
 
+    def test_leaf_percentage_scores_normalized_to_five_point_scale(self):
+        # Leaf progress_rate is a percentage (70 -> 3.5/5), summary is
+        # already the 0-5 average (3.75). Both must render on 0-5 scale.
+        js = read("static/js/pledge-detail.js")
+        self.assertIn("n > 5 ? n / 20 : n", js)
+        self.assertIn("Math.max(0, Math.min(5, score))", js)
+        template = read("templates/pledge_detail.html")
+        self.assertIn("css/pledge-detail.css', v='20261222r2'", template)
+        self.assertIn("js/pledge-detail.js', v='20261222r2'", template)
+
+    def test_mobile_no_horizontal_overflow_guards(self):
+        css = read("static/css/pledge-detail.css")
+        self.assertIn("overflow-x: clip", css)
+        self.assertIn(".pledge-detail-leaf-head span { flex: 1 1 auto; min-width: 0;", css)
+        self.assertIn("overflow-wrap: anywhere", css)
+
     def test_cards_link_to_pledge_detail_and_compact_list(self):
         browse = read("static/js/browse.js")
         self.assertIn("/api/promises?fields=compact", browse)

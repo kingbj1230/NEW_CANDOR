@@ -28,8 +28,15 @@
   }
 
   function scoreText(value) {
+    // Leaf node progress_rate is stored as a percentage (0-100, e.g. 70),
+    // while the pledge summary progress_rate is already the 0-5 average
+    // (e.g. 3.75). Normalize both to the 0-5 scale, matching
+    // politicianDetail.js toScoreValue: values above 5 are percentages.
     var n = Number(value);
-    return Number.isFinite(n) ? n.toFixed(2).replace(/0$/, "") : "-";
+    if (!Number.isFinite(n)) return "-";
+    var score = n > 5 ? n / 20 : n;
+    score = Math.max(0, Math.min(5, score));
+    return score.toFixed(2).replace(/0$/, "");
   }
 
   function setMeta(title, description) {

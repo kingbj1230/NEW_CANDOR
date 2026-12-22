@@ -4,7 +4,7 @@
 {% block description %}정치인의 공약 내용과 세부 항목별 이행 점수, 평가 근거 출처를 확인하세요. 미평가 공약은 0점과 구분해 표시합니다.{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pledge-detail.css', v='20261222r1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pledge-detail.css', v='20261222r2') }}">
 {% endblock %}
 
 {% block main %}
@@ -16,5 +16,5 @@
     </article>
     <noscript><p class="pledge-detail-loading">공약 상세는 자바스크립트가 켜진 환경에서 불러옵니다. 정치인·선거별 공약은 선거 확인과 정치인 화면에서 확인할 수 있습니다.</p></noscript>
 </section>
-<script defer src="{{ url_for('static', filename='js/pledge-detail.js', v='20261222r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/pledge-detail.js', v='20261222r2') }}"></script>
 {% endblock %}
