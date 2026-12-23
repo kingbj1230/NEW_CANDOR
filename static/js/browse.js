@@ -1230,7 +1230,8 @@ function bindPromisePage() {
       if (restoredState && navType === "back_forward" && Number(restoredState.scrollY) > 0) {
         window.requestAnimationFrame(() => window.scrollTo(0, Number(restoredState.scrollY)));
       }
-      setBrowseMessage("기본으로 당선된 정치인의 공약만 표시합니다. 선거를 선택하면 해당 선거 후보 전체의 공약을 볼 수 있습니다.", "info");
+      // 표시 범위 안내는 히어로 문단에 이미 있으므로 같은 문구를 배너로 중복 표시하지 않는다.
+      clearBrowseMessage();
     } catch (error) {
       if (!cachedPromiseCards.length) {
         renderPromises([]);

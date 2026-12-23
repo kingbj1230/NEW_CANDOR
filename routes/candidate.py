@@ -474,6 +474,89 @@ def candidate_page():
 def politicians_page():
     return render_template("politicians.html")
 
+
+def _format_ssr_date_label(value):
+    text = str(value or "").strip()
+    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", text)
+    if not match:
+        return text
+    return f"{match.group(1)}. {int(match.group(2))}. {int(match.group(3))}."
+
+
+def _build_politician_ssr_sections(candidate_id):
+    """Election sections + pledge summaries for the <noscript> fallback.
+
+    Shown only to visitors without JavaScript so the politician page has real
+    content in the raw HTML (ad review / no-JS crawlers); the client script
+    still renders the full interactive detail from the API.
+    """
+    cache_key = f"politician_ssr_sections:{candidate_id}"
+    cached = _cache_get(cache_key)
+    if isinstance(cached, dict) and isinstance(cached.get("sections"), list):
+        return cached["sections"]
+    rows, has_pledges_embed, _has_election_embed, _join_mode = _fetch_candidate_elections_joined(candidate_id)
+    candidate_election_ids = [
+        row.get("id") for row in rows or [] if isinstance(row, dict) and row.get("id") is not None
+    ]
+    pledges = _flatten_joined_pledges(rows, candidate_id) if has_pledges_embed else []
+    if not has_pledges_embed and candidate_election_ids:
+        pledge_filter = _to_in_filter(candidate_election_ids)
+        if pledge_filter:
+            try:
+                pledges = _supabase_get_with_select_fallback(
+                    "pledges",
+                    query_params={
+                        "candidate_election_id": pledge_filter,
+                        "order": "sort_order.asc.nullslast,created_at.desc",
+                        "limit": "1000",
+                    },
+                    select_candidates=[
+                        "id,candidate_election_id,sort_order,title,category,status,created_at",
+                        "id,candidate_election_id,sort_order,title,category,created_at",
+                        "id,candidate_election_id,title,category,status",
+                        "id,candidate_election_id,title,status",
+                        "id,candidate_election_id,title",
+                        "id,candidate_election_id",
+                    ],
+                ) or []
+            except Exception as exc:
+                app.logger.warning("politician_ssr pledges fetch failed: candidate_id=%s error=%s", candidate_id, exc)
+                pledges = []
+            for pledge in pledges:
+                if isinstance(pledge, dict):
+                    pledge["candidate_id"] = candidate_id
+    pledges = _filter_visible_pledges(pledges, False)
+    grouped = _group_pledges_by_candidate_election(_build_pledge_summary_rows(pledges))
+    election_links = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        link = dict(row)
+        link["election"] = _normalize_election_payload(link)
+        election_links.append(link)
+    sections = _build_election_sections(election_links, grouped, include_pledges=True)
+    compact = []
+    for section in sections:
+        election_info = section.get("election") or {}
+        compact.append({
+            "election_title": str(election_info.get("title") or "").strip(),
+            "election_date": _format_ssr_date_label(election_info.get("election_date")),
+            "party": str(section.get("party") or "").strip(),
+            "result": str(section.get("result") or "").strip(),
+            "pledge_count": int(section.get("pledge_count") or 0),
+            "pledges": [
+                {
+                    "id": str(pledge.get("id") or ""),
+                    "title": str(pledge.get("title") or "").strip(),
+                    "category": str(pledge.get("category") or "").strip(),
+                }
+                for pledge in (section.get("pledges") or [])
+                if isinstance(pledge, dict) and pledge.get("id")
+            ],
+        })
+    _cache_set(cache_key, {"sections": compact}, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+    return compact
+
 @app.route("/politicians/<candidate_id>")
 def politician_detail_page(candidate_id):
     candidate_id = str(candidate_id or "").strip()
@@ -518,10 +601,18 @@ def politician_detail_page(candidate_id):
         app.logger.warning("politician_detail_page name lookup failed: %s", exc)
     if not found and not lookup_failed:
         return _politician_not_found_response()
+    ssr_sections = []
+    if found:
+        try:
+            ssr_sections = _build_politician_ssr_sections(candidate_id)
+        except Exception as exc:
+            app.logger.warning("politician_detail_page ssr sections failed: %s", exc)
+            ssr_sections = []
     return render_template(
         "politician_detail.html",
         candidate_id=candidate_id,
         politician_name=politician_name,
+        ssr_sections=ssr_sections,
     )
 
 @app.route("/api/politicians", methods=["GET"])
