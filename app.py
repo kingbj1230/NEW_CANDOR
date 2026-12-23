@@ -1635,6 +1635,7 @@ import routes.election  # noqa: F401
 import routes.pledge  # noqa: F401
 import routes.progress  # noqa: F401
 import routes.recent_evaluations  # noqa: F401
+import routes.ai_room  # noqa: F401
 import routes.report  # noqa: F401
 import routes.static_pages  # noqa: F401
 import routes.admin_common  # noqa: F401
@@ -1648,6 +1649,7 @@ _ROUTE_MODULE_NAMES = (
     "routes.pledge",
     "routes.progress",
     "routes.recent_evaluations",
+    "routes.ai_room",
     "routes.report",
     "routes.static_pages",
     "routes.admin_common",
