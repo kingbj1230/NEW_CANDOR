@@ -37,7 +37,7 @@ class ElectionsPageTest(unittest.TestCase):
         self.assertIn("선거 확인", self.tpl)
         self.assertIn("제1대부터 제21대까지", self.tpl)
         self.assertIn("css/elections.css', v='20261222r2'", self.tpl)
-        self.assertIn("js/elections.js', v='20261222r2'", self.tpl)
+        self.assertIn("js/elections.js', v='20261224r1'", self.tpl)
 
     def test_elections_js_grouping_and_detail_link(self):
         self.assertIn("/api/progress-overview?limit=200&offset=0", self.js)
@@ -66,7 +66,7 @@ class ElectionsPageTest(unittest.TestCase):
         js = read("static", "js", "progress-admin.js")
         self.assertIn('scope !== "all"', js)
         self.assertIn('String(row?.result || "").includes("당선")', js)
-        self.assertIn("js/progress-admin.js', v='20261222r2'", self.progress)
+        self.assertIn("js/progress-admin.js', v='20261224r1'", self.progress)
 
     def test_progress_renamed(self):
         self.assertIn("{% block title %}역대 이행률{% endblock %}", self.progress)

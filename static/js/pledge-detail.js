@@ -67,17 +67,36 @@
     return out;
   }
 
+  function sourceDate(value) {
+    var text = String(value || "").trim();
+    var match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return text;
+    return match[1] + ". " + Number(match[2]) + ". " + Number(match[3]) + ".";
+  }
+
   function sourceItems(sources) {
-    return (sources || []).map(function (source) {
-      var title = String(source.title || source.name || source.source_title || "").trim();
-      var url = safeUrl(source.url || source.source_url || source.link);
-      var quoted = String(source.quoted_text || "").trim();
+    return (sources || []).map(function (row) {
+      if (!row || typeof row !== "object") return "";
+      // progress_sources rows nest the source metadata under `.source`
+      // (same shape the politician detail page reads); older flat rows keep
+      // title/url at the top level.
+      var src = row.source && typeof row.source === "object" ? row.source : row;
+      var title = String(src.title || src.name || src.source_title || row.title || "").trim();
+      var url = safeUrl(src.url || src.source_url || src.link || row.url);
+      var quoted = String(row.quoted_text || src.quoted_text || "").trim();
+      var publisher = String(src.publisher || "").trim();
+      var sourceType = String(src.source_type || "").trim();
+      var publishedAt = sourceDate(src.published_at || "");
       if (!title && !url) return "";
       var label = title || url;
       var link = url
         ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + "</a>"
         : esc(label) + " (원문 링크 없음)";
-      return "<li>" + link + (quoted ? '<blockquote>' + esc(quoted) + "</blockquote>" : "") + "</li>";
+      var metaParts = [sourceType, publisher, publishedAt].filter(Boolean);
+      var meta = metaParts.length
+        ? '<span class="pledge-detail-source-meta">' + esc(metaParts.join(" · ")) + "</span>"
+        : "";
+      return "<li>" + link + meta + (quoted ? '<blockquote>' + esc(quoted) + "</blockquote>" : "") + "</li>";
     }).filter(Boolean).join("");
   }
 

@@ -49,10 +49,10 @@ class AdsenseApplicationPrepTests(unittest.TestCase):
 
     def test_privacy_discloses_ad_cookies_and_opt_out(self):
         self.assertIn("쿠키와 광고", self.privacy)
-        self.assertIn("Google을 비롯한 제3자 광고 업체", self.privacy)
+        self.assertIn("Google AdSense를 비롯한 제3자 광고 업체", self.privacy)
         self.assertIn("https://adssettings.google.com/", self.privacy)
         self.assertIn("브라우저 설정에서 쿠키 저장을 거부", self.privacy)
-        self.assertIn("시행일: 2026-12-21", self.privacy)
+        self.assertIn("시행일: 2026-12-24", self.privacy)
 
     def test_hall_of_fame_menu_hidden_before_adsense(self):
         self.assertNotIn(">명예의 전당</a>", self.layout)

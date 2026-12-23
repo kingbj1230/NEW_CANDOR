@@ -37,7 +37,7 @@ class FrontendBackendIntegrationTest(unittest.TestCase):
 
     def test_beta_removed_and_static_summary(self):
         self.assertNotIn("BETA", self.index)
-        self.assertIn("역대 대통령 선거 당선자의 공약 이행 평가가 완료", self.index)
+        self.assertIn("역대 대통령 선거 당선자의 공약과 이행 평가를 공개", self.index)
         self.assertIn("역대 대통령 당선 임기의 공약 이행 점수", self.index)
 
     def test_list_pages_have_static_summary(self):

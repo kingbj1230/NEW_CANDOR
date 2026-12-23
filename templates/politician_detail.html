@@ -27,6 +27,29 @@
         <p class="detail-loading-sub">선거별 공약과 이행 정보를 준비하고 있습니다.</p>
     </section>
 
+    {% if ssr_sections %}
+    <noscript>
+        <section class="politician-ssr-summary" aria-label="공약 목록 요약">
+            <p class="politician-ssr-note">자바스크립트 없이 볼 수 있는 공약 목록 요약입니다. 세부 항목별 점수와 평가 근거는 자바스크립트를 켜면 화면에서 확인할 수 있습니다.</p>
+            {% for section in ssr_sections %}
+            <article class="politician-ssr-election">
+                <h2>{{ section.election_title or "선거 정보" }}{% if section.election_date %} <span>({{ section.election_date }})</span>{% endif %}</h2>
+                <p>{% if section.party %}{{ section.party }}{% endif %}{% if section.result %} · {{ section.result }}{% endif %} · 공약 {{ section.pledge_count }}건</p>
+                {% if section.pledges %}
+                <ul>
+                    {% for pledge in section.pledges %}
+                    <li><a href="/promises/{{ pledge.id }}">{{ pledge.title }}</a>{% if pledge.category %} <span>— {{ pledge.category }}</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p>이 선거에 등록된 공약이 없습니다.</p>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </section>
+    </noscript>
+    {% endif %}
+
     <section id="politicianDetailPanel" class="politician-detail" hidden>
         <article id="politicianProfile" class="politician-profile"></article>
 

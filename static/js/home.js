@@ -205,8 +205,14 @@
     elections.delete("");
     setMetric("elections", elections.size.toLocaleString("ko-KR") + "개");
 
-    var evaluatedSum = rows.reduce(function (sum, row) { return sum + Number(row?.evaluated_count || 0); }, 0);
-    var targetSum = rows.reduce(function (sum, row) { return sum + Number(row?.target_count || 0); }, 0);
+    // 이행 평가는 당선인 공약 항목을 대상으로 하므로 분모도 당선 행만 합산한다
+    // (낙선·사퇴 후보의 미평가 항목까지 섞이면 진행률이 실제보다 낮아 보인다).
+    var evaluatedRows = rows.filter(function (row) {
+      return String(row?.result || "").includes("당선");
+    });
+    var metricRows = evaluatedRows.length ? evaluatedRows : rows;
+    var evaluatedSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.evaluated_count || 0); }, 0);
+    var targetSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.target_count || 0); }, 0);
     setMetric(
       "evaluated",
       evaluatedSum.toLocaleString("ko-KR") + " / " + targetSum.toLocaleString("ko-KR") + "개"

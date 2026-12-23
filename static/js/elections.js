@@ -36,9 +36,15 @@
 
     listEl.innerHTML = elections.map(function (e, idx) {
       var winner = e.cands.find(isWinner);
+      // 이행 평가는 당선인 공약 항목을 대상으로 한다. 후보 전체 분모(낙선·사퇴 포함)를
+      // 보여주면 평가가 덜 끝난 것처럼 보이므로 당선인 기준 평가 항목 수를 우선 표기한다.
       var evaluated = e.cands.reduce(function (n, r) { return n + Number(r.evaluated_count || 0); }, 0);
       var target = e.cands.reduce(function (n, r) { return n + Number(r.target_count || 0); }, 0);
-      var evalText = target > 0 ? "평가 " + evaluated + "/" + target + "개 항목" : "공약 기록 없음";
+      var winnerEvaluated = winner ? Number(winner.evaluated_count || 0) : 0;
+      var winnerTarget = winner ? Number(winner.target_count || 0) : 0;
+      var evalText = winner && winnerTarget > 0
+        ? "당선인 공약 평가 " + winnerEvaluated + "/" + winnerTarget + "개 항목"
+        : (target > 0 ? "평가 " + evaluated + "/" + target + "개 항목" : "공약 기록 없음");
       var candHtml = e.cands.map(function (r) {
         var href = "/politicians/" + encodeURIComponent(r.candidate_id) + "?ce=" + encodeURIComponent(r.candidate_election_id);
         var num = Number(r.candidate_number);

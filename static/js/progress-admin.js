@@ -145,6 +145,13 @@ function hasEvaluation(row) {
   return avg !== null && avg !== undefined && avg !== "" && Number.isFinite(Number(avg));
 }
 
+function progressCountText(row) {
+  const target = Number(row?.target_count || 0);
+  if (!Number.isFinite(target) || target <= 0) return "평가 대상 없음";
+  const evaluated = Number(row?.evaluated_count || 0);
+  return `평가 ${evaluated.toLocaleString("ko-KR")}/${target.toLocaleString("ko-KR")}`;
+}
+
 function renderElectionTypeOptions() {
   if (!electionTypeSelect) return;
   const current = electionTypeSelect.value;
@@ -191,7 +198,7 @@ function renderList(filteredRows) {
           <div class="overview-main">
             <h4>${escapeHtml(row?.candidate_name || "이름 없음")}</h4>
             <p>${escapeHtml(row?.election_type || "기타")} · ${escapeHtml(formatPresidentialElectionTitle(row?.election_title))} · ${escapeHtml(toDateLabel(row?.election_date))}</p>
-            <p>${escapeHtml(row?.party || "-")} · ${escapeHtml(row?.result || "-")} · 평가 ${escapeHtml(String(row?.evaluated_count || 0))}/${escapeHtml(String(row?.target_count || 0))}</p>
+            <p>${escapeHtml(row?.party || "-")} · ${escapeHtml(row?.result || "-")} · ${escapeHtml(progressCountText(row))}</p>
           </div>
           <div class="overview-side">
             <div class="overview-bar" title="${hasAvg ? `평균 이행률 ${escapeHtml(formatRate(avg))}/5점` : "미평가"}">
@@ -254,7 +261,7 @@ function applyFilters() {
     const totalEvaluated = filtered.reduce((sum, row) => sum + (Number(row?.evaluated_count) || 0), 0);
     const totalTargets = filtered.reduce((sum, row) => sum + (Number(row?.target_count) || 0), 0);
     summaryEl.textContent = evaluatedRows.length
-      ? `평가가 있는 정치인·선거 ${evaluatedRows.length}건 · 평가 항목 ${totalEvaluated}/${totalTargets}개`
+      ? `평가가 있는 정치인·선거 ${evaluatedRows.length}건 · 평가 항목 ${totalEvaluated.toLocaleString("ko-KR")}/${totalTargets.toLocaleString("ko-KR")}개`
       : "아직 평가가 등록된 정치인·선거가 없습니다.";
   }
 
