@@ -672,8 +672,5 @@ def sitemap_xml():
 
 @app.get("/ads.txt")
 def ads_txt():
-    # No publisher ID exists yet. A comment-only file is valid ads.txt
-    # syntax and authorizes no sellers; replace it with the real
-    # google.com seller record when AdSense is approved.
-    body = "# AdSense publisher record will be added after approval.\n"
+    body = "google.com, pub-3089186928715025, DIRECT, f08c47fec0942fa0\n"
     return Response(body, mimetype="text/plain")
