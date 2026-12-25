@@ -77,6 +77,35 @@
     return String(parseFloat(num.toFixed(3)));
   }
 
+  function safeImageUrl(value) {
+    var url = String(value || "").trim();
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.charAt(0) === "/" && url.charAt(1) !== "/") return url;
+    return "";
+  }
+
+  // Politician photo thumbnail, tone-unified in CSS (near-grayscale).
+  // No photo -> initial placeholder, never a broken image.
+  function avatarMarkup(row, sizeClass, size) {
+    var name = String(row?.candidate_name || "정치인");
+    var url = safeImageUrl(row?.candidate_image);
+    if (url) {
+      return '<img class="home-avatar ' + sizeClass + '" src="' + escapeHtml(url) +
+        '" alt="' + escapeHtml(name) + '" width="' + size + '" height="' + size +
+        '" loading="lazy" decoding="async">';
+    }
+    return '<span class="home-avatar home-avatar-empty ' + sizeClass +
+      '" aria-hidden="true">' + escapeHtml(name.charAt(0) || "?") + "</span>";
+  }
+
+  function scoreBarMarkup(score, evaluated) {
+    // Unevaluated is not 0: no bar at all, the caller shows a 미평가 label.
+    if (!evaluated || score == null || !Number.isFinite(Number(score))) return "";
+    var width = Math.max(0, Math.min(100, (Number(score) / 5) * 100));
+    return '<span class="home-rank-bar" aria-hidden="true"><span style="width:' +
+      width.toFixed(1) + '%"></span></span>';
+  }
+
   function readCache(source) {
     try {
       var raw = sessionStorage.getItem(source.cacheKey);
@@ -154,11 +183,11 @@
       container.innerHTML = evaluated
         .map(function (row, index) {
           var score = Number(row.avg_progress);
-          var width = Math.max(0, Math.min(100, (score / 5) * 100));
           var detailUrl = "/politicians/" + encodeURIComponent(String(row.candidate_id || ""));
           return (
             '<a class="home-rank-row" href="' + detailUrl + '">' +
             '<span class="home-rank-no">' + (index + 1) + "</span>" +
+            avatarMarkup(row, "home-avatar-rank", 48) +
             '<span class="home-rank-main">' +
             '<span class="home-rank-name">' + escapeHtml(row.candidate_name) + "</span>" +
             '<span class="home-rank-sub">' +
@@ -167,7 +196,7 @@
             " · 평가 " + Number(row.evaluated_count || 0).toLocaleString("ko-KR") +
             "/" + Number(row.target_count || 0).toLocaleString("ko-KR") + "개 항목" +
             "</span>" +
-            '<span class="home-rank-bar" aria-hidden="true"><span style="width:' + width.toFixed(1) + '%"></span></span>' +
+            scoreBarMarkup(score, true) +
             "</span>" +
             '<span class="home-rank-score">' + formatScore(score) + "<small>/5점</small></span>" +
             "</a>"
@@ -256,12 +285,18 @@
           return eb - ea;
         }).slice(0, 3)
       : [];
+    var hasScore = evaluated > 0 && latest.avg_progress != null;
     container.innerHTML =
       '<p class="home-current-label">현 대통령</p>' +
       '<div class="home-current-head">' +
+      avatarMarkup(latest, "home-avatar-current", 72) +
+      '<span class="home-current-main">' +
       '<a class="home-current-name" href="/politicians/' + encodeURIComponent(String(latest.candidate_id || "")) + '">' +
       escapeHtml(latest.candidate_name) + "</a>" +
-      '<span class="home-current-score">' + escapeHtml(scoreText) + "</span></div>" +
+      '<span class="home-current-score">' + escapeHtml(scoreText) + "</span>" +
+      (hasScore ? scoreBarMarkup(latest.avg_progress, true)
+                : '<span class="home-unevaluated">미평가</span>') +
+      "</span></div>" +
       '<p class="home-current-sub">' +
       escapeHtml([latest.election_title, latest.party, term].filter(Boolean).join(" · ")) +
       (mine ? " · 등록 공약 " + mine.length.toLocaleString("ko-KR") + "건" : "") + "</p>" +

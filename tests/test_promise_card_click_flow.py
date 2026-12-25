@@ -51,7 +51,7 @@ class PromiseCardClickFlowTest(unittest.TestCase):
     def test_static_versions_bumped(self):
         self.assertIn("js/browse.js', v='20261222r12'", self.promises)
         self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
-        self.assertIn("js/politicianDetail.js', v='20261221r5'", self.detail_tpl)
+        self.assertIn("js/politicianDetail.js', v='20261225r1'", self.detail_tpl)
 
 
 if __name__ == "__main__":
