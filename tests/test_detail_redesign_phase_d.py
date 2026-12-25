@@ -57,8 +57,8 @@ class DetailRedesignPhaseDTest(unittest.TestCase):
         self.assertIn("미평가", self.js)
 
     def test_static_versions_bumped(self):
-        self.assertIn("css/browse.css', v='20261222r9'", self.tpl)
-        self.assertIn("js/politicianDetail.js', v='20261221r5'", self.tpl)
+        self.assertIn("css/browse.css', v='20261225r1'", self.tpl)
+        self.assertIn("js/politicianDetail.js', v='20261225r1'", self.tpl)
 
 
 if __name__ == "__main__":

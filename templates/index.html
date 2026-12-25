@@ -6,7 +6,7 @@
 {% block head %}
 <link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/politicians" crossorigin="use-credentials">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261222r3') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261225r1') }}">
 {% endblock %}
 
 {% block header %}
@@ -171,5 +171,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261224r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261225r1') }}"></script>
 {% endblock %}

@@ -905,15 +905,9 @@ function scoreBarMarkup(node) {
 
   if (!Number.isFinite(numeric) || !completed) {
     const tooltip = tooltipParts.length ? `${UNEVALUATED_LABEL} · ${tooltipParts.join(" · ")}` : UNEVALUATED_LABEL;
-    return {
-      html: `
-        <span class="score-bar" title="${escapeHtml(tooltip)}" aria-label="${escapeHtml(tooltip)}">
-          <span class="score-bar-fill pending" style="width:0%;"></span>
-        </span>
-      `,
-      numeric: null,
-      tooltip,
-    };
+    // Unevaluated is not 0점: render no bar at all; the 미평가 label
+    // next to it carries the state.
+    return { html: "", numeric: null, tooltip };
   }
 
   const clamped = numeric;
@@ -1512,6 +1506,45 @@ function renderPledgeCard(pledge) {
   `;
 }
 
+
+// Term (선거/임기) level score bar. The detail API's initial view has no
+// per-term aggregate, so reuse the existing public progress-overview
+// rows (same source as home/progress) matched by candidate_election_id.
+// No API contract change; values are the real evaluated/target counts.
+function termScoreMarkup(row) {
+  if (!row) return "";
+  const evaluated = Number(row?.evaluated_count || 0);
+  const target = Number(row?.target_count || 0);
+  const counts = `평가 ${evaluated.toLocaleString("ko-KR")}/${target.toLocaleString("ko-KR")}개 항목`;
+  if (!(evaluated > 0) || row?.avg_progress == null || !Number.isFinite(Number(row.avg_progress))) {
+    return `<span class="term-score"><span class="term-unevaluated">미평가</span><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
+  }
+  const score = Math.max(0, Math.min(5, Number(row.avg_progress)));
+  const percent = (score / 5) * 100;
+  return `<span class="term-score"><span class="term-score-bar" aria-hidden="true"><span style="width:${percent.toFixed(1)}%"></span></span><strong>${escapeHtml(formatScoreText(Math.round(score * 100) / 100))}/5점</strong><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
+}
+
+function applyTermScores(rows) {
+  const byCe = new Map((Array.isArray(rows) ? rows : []).map((row) => [String(row?.candidate_election_id || ""), row]));
+  document.querySelectorAll("[data-term-score]").forEach((el) => {
+    const row = byCe.get(String(el.getAttribute("data-term-score") || ""));
+    if (row) el.innerHTML = termScoreMarkup(row);
+  });
+}
+
+function loadTermScores() {
+  if (!document.querySelector("[data-term-score]")) return;
+  try {
+    const raw = sessionStorage.getItem("progress_overview_cache_v20261221");
+    const cached = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(cached?.rows) && cached.rows.length) applyTermScores(cached.rows);
+  } catch (_err) { /* cache is best-effort */ }
+  fetch("/api/progress-overview?limit=200&offset=0", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then((resp) => { if (!resp.ok) throw new Error("term score load failed"); return resp.json(); })
+    .then((payload) => applyTermScores(payload?.rows))
+    .catch(() => { /* leave placeholders empty rather than inventing scores */ });
+}
+
 function renderElectionSection(section, index) {
   const election = section?.election || {};
   const electionTitle = formatPresidentialElectionTitle(election?.title);
@@ -1549,6 +1582,7 @@ function renderElectionSection(section, index) {
           <span>${escapeHtml(result)}</span>
           <span>기호 ${escapeHtml(candidateNumber)}</span>
           <strong class="election-count-badge">${pledgeCount}개 공약</strong>
+          <span class="term-score-slot" data-term-score="${escapeHtml(String(section?.candidate_election_id || ""))}"></span>
         </div>
       </summary>
       <div class="election-section-body">
@@ -1580,7 +1614,7 @@ function renderDetail() {
 
   profileEl.innerHTML = `
     <div class="politician-profile-head">
-      ${safeProfileImage ? `<img src="${safeProfileImage}" alt="${escapeHtml(candidateData?.name || "정치인")}">` : '<div class="profile-empty-image">이미지 없음</div>'}
+      ${safeProfileImage ? `<img class="politician-photo" src="${safeProfileImage}" alt="${escapeHtml(candidateData?.name || "정치인")}" width="120" height="120" loading="lazy" decoding="async">` : `<div class="profile-empty-image" aria-hidden="true">${escapeHtml(String(candidateData?.name || "?").charAt(0))}</div>`}
       <div>
         <h3>${escapeHtml(candidateData?.name || "-")}</h3>
         <p>${escapeHtml(profileLine)}</p>
@@ -1609,6 +1643,7 @@ function renderDetail() {
     .map((section, index) => renderElectionSection(section, index))
     .join("")}</div>`;
   bindTreeAccordions();
+  loadTermScores();
 }
 
 async function reloadData() {

@@ -66,9 +66,9 @@ class PromiseExploreFollowupTests(unittest.TestCase):
         self.assertIn("등록된 공약이 있는 대상만 표시", self.promises)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("css/browse.css', v='20261222r9'", self.promises)
+        self.assertIn("css/browse.css', v='20261225r1'", self.promises)
         self.assertIn("js/browse.js', v='20261222r12'", self.promises)
-        self.assertIn("js/home.js', v='20261221r4'", self.index)
+        self.assertIn("js/home.js', v='20261225r1'", self.index)
 
 
 if __name__ == "__main__":

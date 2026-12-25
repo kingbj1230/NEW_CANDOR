@@ -2904,3 +2904,59 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Politician photo + term score bar (2026-12-23). Photo tone unified
+   near-grayscale, matching home thumbnails. */
+.politician-page .politician-profile-head img.politician-photo,
+.politician-page .profile-empty-image {
+  width: 120px;
+  height: 120px;
+  flex: 0 0 auto;
+}
+.politician-page .politician-profile-head img.politician-photo {
+  object-fit: cover;
+  filter: grayscale(85%) contrast(1.02);
+}
+.politician-page .profile-empty-image {
+  font-family: var(--candora-font-serif);
+  font-size: 2.4rem;
+  font-weight: 900;
+  color: var(--candora-muted);
+}
+.term-score-slot { display: inline-flex; }
+.term-score-slot:empty { display: none; }
+.term-score {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.term-score-bar {
+  display: inline-block;
+  width: 120px;
+  max-width: 40vw;
+  height: 6px;
+  background: var(--candora-accent-soft, #f3e3dc);
+}
+.term-score-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--candora-accent, #8c2f1b);
+}
+.term-score strong { color: var(--candora-ink); white-space: nowrap; }
+.term-score-counts { color: var(--candora-muted); font-size: 0.85rem; white-space: nowrap; }
+.term-unevaluated {
+  padding: 0.08rem 0.55rem;
+  border: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--candora-muted);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .politician-page .politician-profile-head img.politician-photo,
+  .politician-page .profile-empty-image { width: 84px; height: 84px; }
+  .term-score-bar { width: 88px; }
+}

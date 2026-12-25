@@ -522,3 +522,51 @@
 .home-current-reps a { color:var(--candora-ink,#1c1917); text-decoration:none; min-width:0; overflow-wrap:anywhere; }
 .home-current-reps span { flex:0 0 auto; font-weight:700; }
 .home-current-loading { color:var(--candora-muted,#6f675c); margin:0; }
+
+/* Politician photos (2026-12-23): tone unified near-grayscale so
+   photos from different sources sit quietly in the editorial layout. */
+.home-avatar {
+  flex: 0 0 auto;
+  object-fit: cover;
+  border: 1px solid var(--candora-rule, #ddd3c2);
+  border-radius: var(--candora-radius, 4px);
+  background: var(--candora-paper, #faf7f1);
+  filter: grayscale(85%) contrast(1.02);
+}
+.home-avatar-rank { width: 48px; height: 48px; }
+.home-avatar-current { width: 72px; height: 72px; }
+.home-avatar-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-weight: 900;
+  color: var(--candora-muted, #6f675c);
+  filter: none;
+}
+.home-avatar-rank.home-avatar-empty { font-size: 1.2rem; }
+.home-avatar-current.home-avatar-empty { font-size: 1.8rem; }
+.home-current-head { align-items: center; }
+.home-current-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.home-current-main .home-rank-bar { max-width: 420px; }
+.home-unevaluated {
+  align-self: flex-start;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--candora-muted, #6f675c);
+}
+@media (max-width: 640px) {
+  .home-rank-row { gap: 0.6rem; }
+  .home-rank-no { flex-basis: 1.4rem; font-size: 1.2rem; }
+  .home-avatar-rank { width: 40px; height: 40px; }
+  .home-avatar-current { width: 56px; height: 56px; }
+}
