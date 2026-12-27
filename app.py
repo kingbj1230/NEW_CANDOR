@@ -32,6 +32,7 @@ from services.pledge_read_service import (
 )
 from services import auth_session_service as _auth_session_service
 from services import http_security_service as _http_security_service
+from services import public_visibility_service as _public_visibility_service
 from services import supabase_service as _supabase_service
 from utils.app_value_utils import (
     _detect_image_signature,
@@ -765,7 +766,7 @@ def _is_elected_flag(value):
     return normalized in {"1", "true", "t", "yes", "y"}
 
 
-def _enrich_candidates_with_latest(rows):
+def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
     if not rows:
         return rows
 
@@ -828,6 +829,26 @@ def _enrich_candidates_with_latest(rows):
                 query_params={"select": "id,title,election_date", **election_query},
             ) or []
         election_map = {str(row.get("id")): row for row in election_rows if row.get("id") is not None}
+
+    if allowed_election_types is not None:
+        # Public visibility guard: keep only allowed election types for
+        # latest-election fields / terms and drop candidates whose every link
+        # belongs to a hidden election type.
+        all_links = list(candidate_elections or [])
+        candidate_elections = _public_visibility_service.filter_links_by_election_type(
+            all_links, election_map, allowed_election_types
+        )
+        terms = [
+            row
+            for row in (terms or [])
+            if _public_visibility_service.is_election_type_allowed(
+                _public_visibility_service.election_type_from_map(election_map, (row or {}).get("election_id")),
+                allowed_election_types,
+            )
+        ]
+        rows = _public_visibility_service.filter_candidates_by_visible_links(
+            rows, all_links, candidate_elections
+        )
 
     def _election_link_sort_key(row):
         election_info = election_map.get(str(row.get("election_id"))) or {}

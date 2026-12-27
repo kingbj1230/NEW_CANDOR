@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from routes_bootstrap import bind_core, runtime_error_response
 from services import progress_aggregate_service as _progress_aggregate_service
+from services import public_visibility_service as _public_visibility_service
 from services.pledge_read_service import (
     derive_progress_status_from_rate as _service_derive_progress_status_from_rate,
 )
@@ -149,12 +150,16 @@ def _is_progress_embed_unavailable_error(exc):
     return any(marker in message for marker in markers)
 
 
-def _build_overview_base_rows(candidate_elections, candidate_map, election_map, election_type_filter):
+def _build_overview_base_rows(candidate_elections, candidate_map, election_map, election_type_filter, allowed_election_types=None):
     rows = []
     for candidate_election in candidate_elections or []:
         election = election_map.get(str(candidate_election.get("election_id"))) or {}
         election_type = election.get("election_type")
         if election_type_filter and election_type_filter != _normalize_compact_text(election_type):
+            continue
+        if allowed_election_types is not None and not _public_visibility_service.is_election_type_allowed(
+            election_type, allowed_election_types
+        ):
             continue
 
         candidate = candidate_map.get(str(candidate_election.get("candidate_id"))) or {}
@@ -357,7 +362,16 @@ def api_progress_overview():
     limit, offset = _pagination_params(default_limit=PROGRESS_OVERVIEW_DEFAULT_LIMIT, max_limit=PROGRESS_OVERVIEW_MAX_LIMIT)
     election_type_filter = _normalize_compact_text(request.args.get("election_type"))
     is_admin = _session_is_admin()
-    cache_key = f"api_progress_overview:{'admin' if is_admin else 'public'}:{election_type_filter or '-'}:{limit}:{offset}"
+    allowed_election_types = _public_visibility_service.public_allowed_for_request(is_admin)
+    if (
+        allowed_election_types is not None
+        and election_type_filter
+        and not _public_visibility_service.is_election_type_allowed(election_type_filter, allowed_election_types)
+    ):
+        # Public visibility guard: ?election_type=국회의원 cannot reveal data
+        # that is not public yet.
+        return jsonify({"rows": [], "total": 0, "limit": limit, "offset": offset})
+    cache_key = f"api_progress_overview:{_public_visibility_service.visibility_cache_variant(is_admin)}:{election_type_filter or '-'}:{limit}:{offset}"
     cached = _cache_get(cache_key)
     if cached:
         return jsonify(
@@ -413,7 +427,9 @@ def api_progress_overview():
         )
         election_map = {str(row.get("id")): row for row in election_rows if row.get("id") is not None}
 
-        base_rows = _build_overview_base_rows(candidate_elections, candidate_map, election_map, election_type_filter)
+        base_rows = _build_overview_base_rows(
+            candidate_elections, candidate_map, election_map, election_type_filter, allowed_election_types
+        )
         total = len(base_rows)
         if total == 0:
             return jsonify({"rows": [], "total": 0, "limit": limit, "offset": offset})

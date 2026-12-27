@@ -17,6 +17,7 @@ from services.public_privacy_service import (
     mask_evaluator_value,
     sanitize_public_payload,
 )
+from services.public_visibility_service import is_election_type_allowed
 from utils.app_value_utils import (
     _format_presidential_election_title,
     _sanitize_target_url,
@@ -325,13 +326,54 @@ def _build_progress_sources_map(supabase_request, progress_ids):
     return result
 
 
-def build_recent_evaluations_payload(*, limit, supabase_request):
+def build_recent_evaluations_payload(*, limit, supabase_request, allowed_election_types=None):
     effective_limit = normalize_recent_limit(limit)
     selected = []
     seen_pledges = set()
     scanned = 0
     offset = 0
     page_size = min(max(effective_limit * 4, 60), PROGRESS_PAGE_SIZE_MAX)
+
+    # Small per-call caches so candidate_elections / elections rows fetched
+    # while checking election-type visibility are reused for the final items.
+    ce_cache = {}
+    election_cache = {}
+
+    def _candidate_election_map(ce_ids):
+        ids = _unique_values(ce_ids)
+        missing = [cid for cid in ids if str(cid) not in ce_cache]
+        if missing:
+            for row in _fetch_in_chunks(
+                supabase_request, "candidate_elections", "id", missing, _CANDIDATE_ELECTION_ATTEMPTS
+            ):
+                if row.get("id") is not None:
+                    ce_cache[str(row.get("id"))] = row
+        return {str(cid): ce_cache[str(cid)] for cid in ids if str(cid) in ce_cache}
+
+    def _election_map(election_ids):
+        ids = _unique_values(election_ids)
+        missing = [eid for eid in ids if str(eid) not in election_cache]
+        if missing:
+            for row in _fetch_in_chunks(supabase_request, "elections", "id", missing, _ELECTION_ATTEMPTS):
+                if row.get("id") is not None:
+                    election_cache[str(row.get("id"))] = row
+        return {str(eid): election_cache[str(eid)] for eid in ids if str(eid) in election_cache}
+
+    def _filter_public_election_pledges(pledge_rows):
+        """Drop pledges whose election type is not public (None = show all)."""
+        if allowed_election_types is None:
+            return pledge_rows
+        ce_map = _candidate_election_map(
+            [pledge.get("candidate_election_id") for pledge in pledge_rows]
+        )
+        el_map = _election_map([ce.get("election_id") for ce in ce_map.values()])
+        visible = []
+        for pledge in pledge_rows:
+            ce = ce_map.get(str(pledge.get("candidate_election_id"))) or {}
+            election = el_map.get(str(ce.get("election_id"))) or {}
+            if is_election_type_allowed(election.get("election_type"), allowed_election_types):
+                visible.append(pledge)
+        return visible
 
     while len(selected) < effective_limit and scanned < PROGRESS_SCAN_ROWS_MAX:
         rows = _fetch_progress_page(supabase_request, page_size, offset)
@@ -382,7 +424,7 @@ def build_recent_evaluations_payload(*, limit, supabase_request):
         )
         pledge_map = {
             str(pledge.get("id")): pledge
-            for pledge in pledges
+            for pledge in _filter_public_election_pledges(pledges)
             if pledge.get("id") is not None
         }
 
@@ -407,18 +449,7 @@ def build_recent_evaluations_payload(*, limit, supabase_request):
     candidate_election_ids = _unique_values(
         [entry["pledge"].get("candidate_election_id") for entry in selected]
     )
-    candidate_elections = _fetch_in_chunks(
-        supabase_request,
-        "candidate_elections",
-        "id",
-        candidate_election_ids,
-        _CANDIDATE_ELECTION_ATTEMPTS,
-    )
-    candidate_election_map = {
-        str(row.get("id")): row
-        for row in candidate_elections
-        if row.get("id") is not None
-    }
+    candidate_election_map = _candidate_election_map(candidate_election_ids)
 
     candidate_ids = _unique_values(
         [ce.get("candidate_id") for ce in candidate_election_map.values()]
@@ -435,14 +466,7 @@ def build_recent_evaluations_payload(*, limit, supabase_request):
     election_ids = _unique_values(
         [ce.get("election_id") for ce in candidate_election_map.values()]
     )
-    elections = _fetch_in_chunks(
-        supabase_request,
-        "elections",
-        "id",
-        election_ids,
-        _ELECTION_ATTEMPTS,
-    )
-    election_map = {str(row.get("id")): row for row in elections if row.get("id") is not None}
+    election_map = _election_map(election_ids)
 
     progress_ids = [
         entry["progress"].get("id")
