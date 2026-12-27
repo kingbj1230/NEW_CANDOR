@@ -1,6 +1,8 @@
 import copy
 import time
 
+from services.public_visibility_service import visibility_cache_variant
+
 
 def embedded_single_row(value):
     if isinstance(value, dict):
@@ -222,7 +224,7 @@ def filter_visible_pledges(pledges, is_admin):
 
 
 def detail_tree_cache_key(candidate_id, is_admin):
-    return f"{candidate_id}:{'admin' if is_admin else 'public'}"
+    return f"{candidate_id}:{visibility_cache_variant(bool(is_admin))}"
 
 
 def detail_tree_cache_get(cache_store, cache_lock, candidate_id, is_admin, *, ttl_seconds):

@@ -4,6 +4,7 @@ from routes_bootstrap import bind_core, build_pledge_patch_payload, runtime_erro
 from routes.admin_common import FOREIGN_KEY_DELETE_ERROR, NETWORK_DELETE_ERROR, _unlink_reports_from_pledge
 from services import pledge_source_service as _pledge_source_service
 from services import progress_aggregate_service as _progress_aggregate_service
+from services import public_visibility_service as _public_visibility_service
 from services.public_privacy_service import sanitize_public_payload
 
 bind_core(globals())
@@ -714,7 +715,8 @@ def api_promises():
     fields_mode = str(request.args.get("fields") or "").strip().lower()
     compact_rows = fields_mode == "compact"
     is_admin = _session_is_admin()
-    cache_key = f"api_promises:{'admin' if is_admin else 'public'}"
+    allowed_election_types = _public_visibility_service.public_allowed_for_request(is_admin)
+    cache_key = f"api_promises:{_public_visibility_service.visibility_cache_variant(is_admin)}"
     cached = _cache_get(cache_key)
     candidates = []
     cards = []
@@ -799,6 +801,21 @@ def api_promises():
             pledges = [p for p in pledges if str(p.get("status") or "active") != "deleted"]
             if not is_admin:
                 pledges = [p for p in pledges if str(p.get("status") or "active") != "hidden"]
+            if allowed_election_types is not None:
+                # Public visibility guard: hide pledges of non-public election
+                # types and candidates whose every election link is hidden.
+                pledges = [
+                    p for p in pledges
+                    if _public_visibility_service.is_election_type_allowed(
+                        p.get("election_type"), allowed_election_types
+                    )
+                ]
+                visible_candidate_elections = _public_visibility_service.filter_links_by_election_type(
+                    candidate_elections, election_map, allowed_election_types
+                )
+                candidates = _public_visibility_service.filter_candidates_by_visible_links(
+                    candidates, candidate_elections, visible_candidate_elections
+                )
 
             progress_stats_by_pledge = _build_pledge_progress_stats(
                 [p.get("id") for p in pledges],
@@ -1159,7 +1176,7 @@ def _load_pledge_detail_payload(pledge_id, *, is_admin=False, progress_history_l
 
     history_variant = "latest" if progress_history_limit else "full"
     cache_key = (
-        f"api_promise_detail:{pledge_id}:{'admin' if is_admin else 'public'}:{history_variant}"
+        f"api_promise_detail:{pledge_id}:{_public_visibility_service.visibility_cache_variant(is_admin)}:{history_variant}"
     )
     cached = _cache_get(cache_key)
     if isinstance(cached, dict) and isinstance(cached.get("pledge"), dict):
@@ -1176,6 +1193,12 @@ def _load_pledge_detail_payload(pledge_id, *, is_admin=False, progress_history_l
     pledge = dict(pledge_rows[0])
     if _pledge_is_publicly_hidden(pledge, is_admin):
         return None
+
+    context = _fetch_pledge_relation_context(pledge)
+    if not is_admin:
+        election = context.get("election") or {}
+        if not _public_visibility_service.is_election_type_public(election.get("election_type")):
+            return None
 
     warning = None
     try:
@@ -1197,7 +1220,6 @@ def _load_pledge_detail_payload(pledge_id, *, is_admin=False, progress_history_l
         warning = "pledge_tree_fallback"
     pledge = dict(processed_rows[0]) if processed_rows else pledge
 
-    context = _fetch_pledge_relation_context(pledge)
     payload = _build_public_pledge_detail_payload(
         pledge,
         context=context,

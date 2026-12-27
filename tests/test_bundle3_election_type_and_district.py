@@ -451,12 +451,14 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
         self.assertNotIn("district", promise_row)
 
     def test_general_election_public_apis_use_election_type_and_district(self):
+        # 국회의원 is opt-in for the public: the switch opens the same
+        # election_type/district fields that 대통령 uses.
         election = {"id": "e-1", "election_type": "국회의원", "title": 22, "election_date": "2024-04-10"}
         fake = self._fake_supabase(election=election, district_available=True)
 
-        with patch.object(app_module, "_session_is_admin", return_value=False), patch.object(
-            app_module, "_supabase_request", side_effect=fake
-        ):
+        with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령,국회의원"}), patch.object(
+            app_module, "_session_is_admin", return_value=False
+        ), patch.object(app_module, "_supabase_request", side_effect=fake):
             overview = self.client.get("/api/progress-overview?limit=200&election_type=국회의원")
             filtered_out = self.client.get("/api/progress-overview?limit=200&election_type=대통령")
             politicians = self.client.get("/api/politicians")
@@ -519,6 +521,7 @@ class PublicApiElectionGeneralizationTests(unittest.TestCase):
             return []
 
         with (
+            patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령,국회의원"}),
             patch.object(app_module, "_session_is_admin", return_value=False),
             patch.object(app_module, "_supabase_request", side_effect=fake_supabase_request),
             patch.object(app_module, "_attach_pledge_tree_rows", side_effect=lambda rows: rows),

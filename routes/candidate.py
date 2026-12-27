@@ -4,6 +4,7 @@ import time
 from threading import Lock
 
 from services import candidate_detail_service as _candidate_detail_service
+from services import public_visibility_service as _public_visibility_service
 from services.public_privacy_service import sanitize_public_payload
 from routes_bootstrap import bind_core, runtime_error_response
 
@@ -483,17 +484,97 @@ def _format_ssr_date_label(value):
     return f"{match.group(1)}. {int(match.group(2))}. {int(match.group(3))}."
 
 
-def _build_politician_ssr_sections(candidate_id):
+def _fetch_election_type_map(election_ids):
+    """elections rows (id, election_type) for the given ids; {} on failure."""
+    ids = []
+    for value in election_ids or []:
+        if value is None:
+            continue
+        text = str(value)
+        if text and text not in ids:
+            ids.append(text)
+    election_filter = _to_in_filter(ids)
+    if not election_filter:
+        return {}
+    try:
+        rows = _supabase_get_with_select_fallback(
+            "elections",
+            query_params={"id": election_filter, "limit": "5000"},
+            select_candidates=["id,election_type", "id"],
+        ) or []
+    except Exception as exc:
+        app.logger.warning("election type lookup failed: %s", exc)
+        return {}
+    return {
+        str(row.get("id")): row
+        for row in rows
+        if isinstance(row, dict) and row.get("id") is not None
+    }
+
+
+def _election_type_by_election_id(election_links, election_map=None):
+    """election_id(str) -> election_type from normalized links (+ election_map)."""
+    types = {}
+    for row in election_links or []:
+        if not isinstance(row, dict):
+            continue
+        info = row.get("election") or {}
+        election_id = info.get("id") if info.get("id") is not None else row.get("election_id")
+        if election_id is None:
+            continue
+        key = str(election_id)
+        if info.get("election_type") is not None:
+            types[key] = info.get("election_type")
+        elif key not in types:
+            types[key] = (election_map or {}).get(key, {}).get("election_type") if isinstance((election_map or {}).get(key), dict) else None
+    return types
+
+
+def _filter_terms_by_election_visibility(terms, known_type_by_election_id, allowed_election_types):
+    """Drop terms whose election type is not public (unknown type -> 대통령)."""
+    if allowed_election_types is None:
+        return list(terms or [])
+    type_by_election_id = dict(known_type_by_election_id or {})
+    unknown_ids = []
+    for row in terms or []:
+        if not isinstance(row, dict):
+            continue
+        election_id = row.get("election_id")
+        if election_id is None:
+            continue
+        key = str(election_id)
+        if key not in type_by_election_id or type_by_election_id.get(key) is None:
+            unknown_ids.append(election_id)
+    if unknown_ids:
+        for key, value in _fetch_election_type_map(unknown_ids).items():
+            type_by_election_id[str(key)] = value.get("election_type")
+    visible = []
+    for row in terms or []:
+        if not isinstance(row, dict):
+            continue
+        election_id = row.get("election_id")
+        election_type = type_by_election_id.get(str(election_id)) if election_id is not None else None
+        if _public_visibility_service.is_election_type_allowed(election_type, allowed_election_types):
+            visible.append(row)
+    return visible
+
+
+def _build_politician_ssr_data(candidate_id, is_admin=False):
     """Election sections + pledge summaries for the <noscript> fallback.
 
     Shown only to visitors without JavaScript so the politician page has real
     content in the raw HTML (ad review / no-JS crawlers); the client script
     still renders the full interactive detail from the API.
+
+    Returns {"sections": [...], "hidden": bool}. `hidden` is True when the
+    candidate has election links but none is publicly visible (e.g. a
+    국회의원-only politician while only 대통령 is public).
     """
-    cache_key = f"politician_ssr_sections:{candidate_id}"
+    variant = _public_visibility_service.visibility_cache_variant(is_admin)
+    cache_key = f"politician_ssr_sections:{candidate_id}:{variant}"
     cached = _cache_get(cache_key)
     if isinstance(cached, dict) and isinstance(cached.get("sections"), list):
-        return cached["sections"]
+        return cached
     rows, has_pledges_embed, _has_election_embed, _join_mode = _fetch_candidate_elections_joined(candidate_id)
     candidate_election_ids = [
         row.get("id") for row in rows or [] if isinstance(row, dict) and row.get("id") is not None
@@ -525,8 +606,6 @@ def _build_politician_ssr_sections(candidate_id):
             for pledge in pledges:
                 if isinstance(pledge, dict):
                     pledge["candidate_id"] = candidate_id
-    pledges = _filter_visible_pledges(pledges, False)
-    grouped = _group_pledges_by_candidate_election(_build_pledge_summary_rows(pledges))
     election_links = []
     for row in rows or []:
         if not isinstance(row, dict):
@@ -534,7 +613,44 @@ def _build_politician_ssr_sections(candidate_id):
         link = dict(row)
         link["election"] = _normalize_election_payload(link)
         election_links.append(link)
-    sections = _build_election_sections(election_links, grouped, include_pledges=True)
+    type_by_election_id = _election_type_by_election_id(election_links)
+    unknown_election_ids = [
+        (link.get("election") or {}).get("id") or link.get("election_id")
+        for link in election_links
+        if not (link.get("election") or {}).get("election_type")
+        and ((link.get("election") or {}).get("id") is not None or link.get("election_id") is not None)
+    ]
+    if unknown_election_ids:
+        for key, value in _fetch_election_type_map(unknown_election_ids).items():
+            type_by_election_id[str(key)] = value.get("election_type")
+    allowed = _public_visibility_service.public_allowed_for_request(is_admin)
+
+    def _link_election_type(link):
+        info = link.get("election") or {}
+        if info.get("election_type") is not None:
+            return info.get("election_type")
+        election_id = info.get("id") if info.get("id") is not None else link.get("election_id")
+        if election_id is None:
+            return None
+        return type_by_election_id.get(str(election_id))
+
+    visible_links = []
+    hidden_links = []
+    for link in election_links:
+        if _public_visibility_service.is_election_type_allowed(_link_election_type(link), allowed):
+            visible_links.append(link)
+        else:
+            hidden_links.append(link)
+    hidden = not _public_visibility_service.is_candidate_publicly_visible(visible_links, election_links)
+    hidden_link_ids = {str(link.get("id")) for link in hidden_links if link.get("id") is not None}
+    if hidden_link_ids:
+        pledges = [
+            p for p in pledges
+            if str((p or {}).get("candidate_election_id")) not in hidden_link_ids
+        ]
+    pledges = _filter_visible_pledges(pledges, is_admin)
+    grouped = _group_pledges_by_candidate_election(_build_pledge_summary_rows(pledges))
+    sections = _build_election_sections(visible_links, grouped, include_pledges=True)
     compact = []
     for section in sections:
         election_info = section.get("election") or {}
@@ -554,14 +670,24 @@ def _build_politician_ssr_sections(candidate_id):
                 if isinstance(pledge, dict) and pledge.get("id")
             ],
         })
-    _cache_set(cache_key, {"sections": compact}, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
-    return compact
+    data = {"sections": compact, "hidden": hidden}
+    _cache_set(cache_key, data, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+    return data
+
+
+def _build_politician_ssr_sections(candidate_id, is_admin=False):
+    return _build_politician_ssr_data(candidate_id, is_admin=is_admin).get("sections") or []
 
 @app.route("/politicians/<candidate_id>")
 def politician_detail_page(candidate_id):
     candidate_id = str(candidate_id or "").strip()
     if not _is_valid_candidate_detail_id(candidate_id):
         return _politician_not_found_response()
+    try:
+        is_admin = _session_is_admin()
+    except Exception as exc:
+        app.logger.warning("politician_detail_page admin check failed: %s", exc)
+        is_admin = False
     # Server-render the politician name into title/meta/h1 so crawlers and
     # ad review see real content before JS loads. A missing candidate is a
     # 404; a temporary lookup failure still falls back to the generic shell
@@ -570,7 +696,8 @@ def politician_detail_page(candidate_id):
     found = False
     lookup_failed = False
     try:
-        cached = _cache_get("api_politicians:public")
+        list_cache_key = f"api_politicians:{_public_visibility_service.visibility_cache_variant(is_admin)}"
+        cached = _cache_get(list_cache_key)
         rows = cached.get("politicians") if isinstance(cached, dict) else None
         cached_rows = rows if isinstance(rows, list) else None
         match_row = None
@@ -604,7 +731,12 @@ def politician_detail_page(candidate_id):
     ssr_sections = []
     if found:
         try:
-            ssr_sections = _build_politician_ssr_sections(candidate_id)
+            ssr_data = _build_politician_ssr_data(candidate_id, is_admin=is_admin)
+            ssr_sections = ssr_data.get("sections") or []
+            if ssr_data.get("hidden"):
+                # Non-admin visitor asked for a politician whose every election
+                # is outside the public election types: treat as not found.
+                return _politician_not_found_response()
         except Exception as exc:
             app.logger.warning("politician_detail_page ssr sections failed: %s", exc)
             ssr_sections = []
@@ -617,7 +749,12 @@ def politician_detail_page(candidate_id):
 
 @app.route("/api/politicians", methods=["GET"])
 def api_politicians():
-    cache_key = "api_politicians:public"
+    try:
+        is_admin = _session_is_admin()
+    except Exception as exc:
+        app.logger.warning("api_politicians admin check failed: %s", exc)
+        is_admin = False
+    cache_key = f"api_politicians:{_public_visibility_service.visibility_cache_variant(is_admin)}"
     cached = _cache_get(cache_key)
     if cached:
         return jsonify(cached)
@@ -631,9 +768,12 @@ def api_politicians():
             "limit": "500",
         },
     ) or []
-    rows = _enrich_candidates_with_latest(rows)
+    rows = _enrich_candidates_with_latest(
+        rows,
+        allowed_election_types=_public_visibility_service.public_allowed_for_request(is_admin),
+    )
     payload = {"politicians": sanitize_public_payload(rows)}
-    _cache_set(cache_key, payload, ttl_seconds=PUBLIC_API_CACHE_TTL_SECONDS)
+    _cache_set(cache_key, payload, ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS)
     return jsonify(payload)
 
 @app.route("/api/politicians/<candidate_id>", methods=["GET"])
@@ -715,91 +855,6 @@ def api_politician_detail(candidate_id):
         view=view_mode,
     )
 
-    pledges_fetch_started_at = _detail_perf_now()
-    candidate_election_ids = [row.get("id") for row in candidate_elections_for_candidate if row.get("id") is not None]
-    pledges = _flatten_joined_pledges(candidate_elections_for_candidate, candidate_id) if has_pledges_embed else []
-    if not has_pledges_embed:
-        pledge_filter = _to_in_filter(candidate_election_ids)
-        if pledge_filter:
-            try:
-                pledges = _supabase_get_with_select_fallback(
-                    "pledges",
-                    query_params={
-                        "candidate_election_id": pledge_filter,
-                        "order": "sort_order.asc.nullslast,created_at.desc",
-                        "limit": "1000",
-                    },
-                    select_candidates=[
-                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at,created_by,updated_at,updated_by",
-                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at,updated_at",
-                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at",
-                        "id,candidate_election_id,sort_order,title,raw_text,category,status,created_at",
-                        "id,candidate_election_id,sort_order,title,raw_text,category,status",
-                        "id,candidate_election_id,title,raw_text,category,status",
-                        "id,candidate_election_id,title,raw_text",
-                        "*",
-                    ],
-                )
-            except Exception as exc:
-                app.logger.exception("api_politician_detail pledges fetch failed: candidate_id=%s error=%s", candidate_id, exc)
-                pledges = []
-                detail_warnings.append("pledges")
-            for pledge in pledges:
-                pledge["candidate_id"] = candidate_id
-    pledges_fetch_ms = _detail_perf_ms(pledges_fetch_started_at)
-    _detail_perf_log(
-        candidate_id,
-        "pledges_fetch",
-        pledges_fetch_ms,
-        mode="embedded" if has_pledges_embed else "direct",
-        candidate_elections=len(candidate_election_ids),
-        rows=len(pledges),
-        view=view_mode,
-    )
-
-    pledges = _filter_visible_pledges(pledges, is_admin)
-    pledge_tree_postprocess_started_at = _detail_perf_now()
-    if is_initial_view:
-        fallback_goal_count = 0
-        tree_cache_state = "skipped_initial_view"
-    else:
-        cached_pledges, cached_fallback_goal_count, tree_cache_state = _detail_tree_cache_get(candidate_id, is_admin)
-        _detail_perf_log(
-            candidate_id,
-            "pledge_tree_cache",
-            0.0,
-            state=tree_cache_state,
-            ttl_seconds=DETAIL_TREE_CACHE_TTL_SECONDS,
-            join_mode=join_mode,
-            view=view_mode,
-        )
-        if tree_cache_state == "hit":
-            pledges = cached_pledges
-            fallback_goal_count = cached_fallback_goal_count
-        else:
-            tree_attach_failed = False
-            try:
-                pledges = _attach_pledge_tree_rows(pledges)
-            except Exception as exc:
-                tree_attach_failed = True
-                app.logger.exception("api_politician_detail pledge tree attach failed: candidate_id=%s error=%s", candidate_id, exc)
-                detail_warnings.append("pledge_tree")
-            fallback_goal_count = _hydrate_missing_pledge_goals(pledges)
-            if not tree_attach_failed:
-                _detail_tree_cache_set(candidate_id, is_admin, pledges, fallback_goal_count)
-        if fallback_goal_count:
-            detail_warnings.append("pledge_tree_fallback")
-    pledge_tree_postprocess_ms = _detail_perf_ms(pledge_tree_postprocess_started_at)
-    _detail_perf_log(
-        candidate_id,
-        "pledge_tree_postprocess",
-        pledge_tree_postprocess_ms,
-        rows=len(pledges),
-        fallback_goals=fallback_goal_count,
-        cache_state=tree_cache_state,
-        view=view_mode,
-    )
-
     election_links = candidate_elections_for_candidate
 
     for row in election_links:
@@ -808,7 +863,7 @@ def api_politician_detail(candidate_id):
     election_ids = []
     for row in election_links:
         existing = row.get("election") or {}
-        if existing.get("id") is not None and has_election_embed:
+        if existing.get("id") is not None:
             continue
         eid = row.get("election_id")
         if eid is None:
@@ -855,6 +910,112 @@ def api_politician_detail(candidate_id):
             "election_date": fallback_info.get("election_date"),
         }
 
+    # Public visibility guard: non-admin visitors only see allowed election types.
+    allowed_election_types = _public_visibility_service.public_allowed_for_request(is_admin)
+    visible_election_links = []
+    hidden_election_link_ids = set()
+    for row in election_links:
+        election_type = (row.get("election") or {}).get("election_type")
+        if _public_visibility_service.is_election_type_allowed(election_type, allowed_election_types):
+            visible_election_links.append(row)
+        elif row.get("id") is not None:
+            hidden_election_link_ids.add(str(row.get("id")))
+    if not _public_visibility_service.is_candidate_publicly_visible(visible_election_links, election_links):
+        _detail_perf_log(candidate_id, "total", _detail_perf_ms(total_started_at), result="not_found_hidden_election_type")
+        return jsonify({"error": "not found"}), 404
+    link_election_type_by_id = _election_type_by_election_id(election_links, election_map)
+    election_links = visible_election_links
+
+    pledges_fetch_started_at = _detail_perf_now()
+    candidate_election_ids = [row.get("id") for row in election_links if row.get("id") is not None]
+    pledges = _flatten_joined_pledges(candidate_elections_for_candidate, candidate_id) if has_pledges_embed else []
+    if not has_pledges_embed:
+        pledge_filter = _to_in_filter(candidate_election_ids)
+        if pledge_filter:
+            try:
+                pledges = _supabase_get_with_select_fallback(
+                    "pledges",
+                    query_params={
+                        "candidate_election_id": pledge_filter,
+                        "order": "sort_order.asc.nullslast,created_at.desc",
+                        "limit": "1000",
+                    },
+                    select_candidates=[
+                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at,created_by,updated_at,updated_by",
+                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at,updated_at",
+                        "id,candidate_election_id,sort_order,title,raw_text,category,timeline_text,finance_text,parse_type,structure_version,fulfillment_rate,status,created_at",
+                        "id,candidate_election_id,sort_order,title,raw_text,category,status,created_at",
+                        "id,candidate_election_id,sort_order,title,raw_text,category,status",
+                        "id,candidate_election_id,title,raw_text,category,status",
+                        "id,candidate_election_id,title,raw_text",
+                        "*",
+                    ],
+                )
+            except Exception as exc:
+                app.logger.exception("api_politician_detail pledges fetch failed: candidate_id=%s error=%s", candidate_id, exc)
+                pledges = []
+                detail_warnings.append("pledges")
+            for pledge in pledges:
+                pledge["candidate_id"] = candidate_id
+    pledges_fetch_ms = _detail_perf_ms(pledges_fetch_started_at)
+    _detail_perf_log(
+        candidate_id,
+        "pledges_fetch",
+        pledges_fetch_ms,
+        mode="embedded" if has_pledges_embed else "direct",
+        candidate_elections=len(candidate_election_ids),
+        rows=len(pledges),
+        view=view_mode,
+    )
+
+    if hidden_election_link_ids:
+        pledges = [
+            pledge for pledge in pledges
+            if str(pledge.get("candidate_election_id")) not in hidden_election_link_ids
+        ]
+    pledges = _filter_visible_pledges(pledges, is_admin)
+    pledge_tree_postprocess_started_at = _detail_perf_now()
+    if is_initial_view:
+        fallback_goal_count = 0
+        tree_cache_state = "skipped_initial_view"
+    else:
+        cached_pledges, cached_fallback_goal_count, tree_cache_state = _detail_tree_cache_get(candidate_id, is_admin)
+        _detail_perf_log(
+            candidate_id,
+            "pledge_tree_cache",
+            0.0,
+            state=tree_cache_state,
+            ttl_seconds=DETAIL_TREE_CACHE_TTL_SECONDS,
+            join_mode=join_mode,
+            view=view_mode,
+        )
+        if tree_cache_state == "hit":
+            pledges = cached_pledges
+            fallback_goal_count = cached_fallback_goal_count
+        else:
+            tree_attach_failed = False
+            try:
+                pledges = _attach_pledge_tree_rows(pledges)
+            except Exception as exc:
+                tree_attach_failed = True
+                app.logger.exception("api_politician_detail pledge tree attach failed: candidate_id=%s error=%s", candidate_id, exc)
+                detail_warnings.append("pledge_tree")
+            fallback_goal_count = _hydrate_missing_pledge_goals(pledges)
+            if not tree_attach_failed:
+                _detail_tree_cache_set(candidate_id, is_admin, pledges, fallback_goal_count)
+        if fallback_goal_count:
+            detail_warnings.append("pledge_tree_fallback")
+    pledge_tree_postprocess_ms = _detail_perf_ms(pledge_tree_postprocess_started_at)
+    _detail_perf_log(
+        candidate_id,
+        "pledge_tree_postprocess",
+        pledge_tree_postprocess_ms,
+        rows=len(pledges),
+        fallback_goals=fallback_goal_count,
+        cache_state=tree_cache_state,
+        view=view_mode,
+    )
+
     pledges_for_response = _build_pledge_summary_rows(pledges) if is_initial_view else pledges
     pledges_by_candidate_election = _group_pledges_by_candidate_election(pledges_for_response)
     election_sections = _build_election_sections(
@@ -870,6 +1031,7 @@ def api_politician_detail(candidate_id):
         app.logger.exception("api_politician_detail terms fetch failed: candidate_id=%s error=%s", candidate_id, exc)
         terms = []
         detail_warnings.append("terms")
+    terms = _filter_terms_by_election_visibility(terms, link_election_type_by_id, allowed_election_types)
     terms_fetch_ms = _detail_perf_ms(terms_fetch_started_at)
     _detail_perf_log(candidate_id, "terms_fetch", terms_fetch_ms, rows=len(terms), view=view_mode)
     _detail_perf_log(
@@ -930,11 +1092,33 @@ def _fetch_single_visible_pledge_for_candidate(candidate_id, pledge_id, is_admin
             "limit": "1000",
         },
         select_candidates=[
+            "id,election_id",
             "id",
             "id,candidate_id",
             "*",
         ],
     )
+    if not is_admin:
+        allowed_election_types = _public_visibility_service.public_allowed_election_types()
+        type_by_election_id = _election_type_by_election_id(candidate_election_rows)
+        unknown_election_ids = [
+            row.get("election_id") for row in candidate_election_rows
+            if isinstance(row, dict)
+            and row.get("election_id") is not None
+            and type_by_election_id.get(str(row.get("election_id"))) is None
+        ]
+        if unknown_election_ids:
+            for key, value in _fetch_election_type_map(unknown_election_ids).items():
+                type_by_election_id[str(key)] = value.get("election_type")
+        candidate_election_rows = [
+            row for row in candidate_election_rows
+            if isinstance(row, dict)
+            and _public_visibility_service.is_election_type_allowed(
+                type_by_election_id.get(str(row.get("election_id")))
+                if row.get("election_id") is not None else None,
+                allowed_election_types,
+            )
+        ]
     candidate_election_ids = [row.get("id") for row in candidate_election_rows if row.get("id") is not None]
     candidate_election_filter = _to_in_filter(candidate_election_ids)
     if not candidate_election_filter:
