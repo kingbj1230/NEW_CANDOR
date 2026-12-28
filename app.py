@@ -152,13 +152,16 @@ RESOLVED_REPORT_STATUS_MARKERS = {"resolved", "done", "closed", "처리완료", 
 REJECTED_REPORT_STATUS_MARKERS = {"rejected", "반려"}
 API_CACHE_TTL_SECONDS = max(0, _env_int("API_CACHE_TTL_SECONDS", 30))
 PUBLIC_API_CACHE_TTL_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_TTL_SECONDS", 60))
-# Longer CDN TTLs keep the public read APIs warm across quiet periods: 5
-# minutes of fresh CDN cache, then up to an hour serving the stale copy
-# immediately while the CDN revalidates in the background. That hides the
-# multi-second origin cold fetch from visitors.
-PUBLIC_API_CACHE_S_MAXAGE_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_S_MAXAGE_SECONDS", 300))
+# Longer CDN TTLs keep the public read APIs warm across quiet periods: 30
+# minutes of fresh CDN cache, then up to 24 hours serving the stale copy
+# immediately while the CDN revalidates in the background. The stale window
+# has to survive overnight/quiet gaps so the first visitor after a break is
+# never the one paying the multi-second origin fetch. Vercel's CDN stores
+# only responses it fetches itself, so s-maxage+stale-while-revalidate are
+# the whole mechanism.
+PUBLIC_API_CACHE_S_MAXAGE_SECONDS = max(0, _env_int("PUBLIC_API_CACHE_S_MAXAGE_SECONDS", 1800))
 PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS = max(
-    0, _env_int("PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 3600)
+    0, _env_int("PUBLIC_API_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 86400)
 )
 PUBLIC_API_CACHE_PATHS = (
     "/api/politicians",
@@ -225,7 +228,17 @@ PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS = max(
     0,
     _env_int(
         "PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS",
-        300 if IS_PRODUCTION else 0,
+        1800 if IS_PRODUCTION else 0,
+    ),
+)
+# Public HTML pages (home, /promises/<id> SSR, /politicians/<id> SSR, ...) used
+# to have only a 60s stale window, so after a quiet minute the next visitor
+# waited for the full SSR/origin fetch. Keep the stale copy servable for a day.
+PUBLIC_PAGE_CACHE_STALE_WHILE_REVALIDATE_SECONDS = max(
+    0,
+    _env_int(
+        "PUBLIC_PAGE_CACHE_STALE_WHILE_REVALIDATE_SECONDS",
+        86400 if IS_PRODUCTION else 0,
     ),
 )
 
@@ -367,6 +380,7 @@ def _apply_cache_policy(response):
         static_default_max_age_seconds=STATIC_DEFAULT_CACHE_MAX_AGE_SECONDS,
         public_page_cache_max_age_seconds=PUBLIC_PAGE_CACHE_MAX_AGE_SECONDS,
         public_page_cache_s_maxage_seconds=PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS,
+        public_page_cache_swr_seconds=PUBLIC_PAGE_CACHE_STALE_WHILE_REVALIDATE_SECONDS,
         public_api_cache_paths=PUBLIC_API_CACHE_PATHS,
         public_api_cache_path_prefixes=PUBLIC_API_CACHE_PATH_PREFIXES,
         public_api_cache_s_maxage_seconds=PUBLIC_API_CACHE_S_MAXAGE_SECONDS,
@@ -671,6 +685,69 @@ def _supabase_get_with_select_fallback(table, query_params, select_candidates):
     )
 
 
+SUPABASE_PAGE_SIZE = 1000
+SUPABASE_MAX_PAGES = 200
+
+def _supabase_fetch_all_rows(table, query_params=None, *, page_size=SUPABASE_PAGE_SIZE, max_pages=SUPABASE_MAX_PAGES):
+    """Fetch every matching row, paging with limit/offset past the 1000 row cap.
+
+    Supabase PostgREST caps every response at db-max-rows (1000) even when a
+    larger limit is requested. Any public list that filters rows in memory
+    afterwards (status hidden/deleted, election visibility) must read all
+    pages first, otherwise newer rows of another group silently push older
+    public rows past the cap. Callers should pass a deterministic `order`.
+    """
+    base = dict(query_params or {})
+    base.pop("limit", None)
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(max(1, int(max_pages or 1))):
+        params = dict(base)
+        params["limit"] = str(size)
+        params["offset"] = str(offset)
+        page = _supabase_request("GET", table, query_params=params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
+
+def _supabase_fetch_all_with_select_fallback(
+    table,
+    query_params,
+    select_candidates,
+    *,
+    page_size=SUPABASE_PAGE_SIZE,
+    max_pages=SUPABASE_MAX_PAGES,
+):
+    """Same offset paging as _supabase_fetch_all_rows, with select fallback."""
+    base = dict(query_params or {})
+    base.pop("limit", None)
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(max(1, int(max_pages or 1))):
+        params = dict(base)
+        params["limit"] = str(size)
+        params["offset"] = str(offset)
+        page = _supabase_get_with_select_fallback(table, params, select_candidates) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
+
 def _fetch_terms_rows(candidate_filter=None, candidate_id=None, limit="5000"):
     query_base = {"limit": str(limit)}
     if candidate_filter:
@@ -775,27 +852,47 @@ def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
     if not candidate_filter:
         return rows
 
-    candidate_elections = _supabase_get_with_select_fallback(
-        "candidate_elections",
-        query_params={
-            "candidate_id": candidate_filter,
-            "limit": "5000",
-        },
-        select_candidates=[
-            "id,candidate_id,election_id,party,result,is_elect,district,created_at",
-            "id,candidate_id,election_id,party,result,is_elect,district",
-            "id,candidate_id,election_id,party,result,is_elect,created_at",
-            "id,candidate_id,election_id,party,result,is_elect",
-            "id,candidate_id,election_id,party,result,created_at",
-            "id,candidate_id,election_id,party,result",
-            "id,candidate_id,election_id,party,created_at",
-            "id,candidate_id,election_id,party",
-            "id,candidate_id,election_id",
-            "*",
-        ],
-    )
+    # Keep each in.(...) filter far below PostgREST's ~25KB URL limit: a full
+    # 국회의원+대통령 candidate table can exceed 550 UUIDs, which used to make
+    # this public list query fail. Each chunk is paged so the 1000 row cap
+    # never truncates either.
+    candidate_id_chunks = [
+        candidate_ids[idx: idx + 180] for idx in range(0, len(candidate_ids), 180)
+    ]
 
-    terms = _fetch_terms_rows(candidate_filter=candidate_filter, limit="5000")
+    candidate_elections = []
+    for chunk in candidate_id_chunks:
+        chunk_filter = _to_in_filter(chunk)
+        if not chunk_filter:
+            continue
+        candidate_elections.extend(
+            _supabase_fetch_all_with_select_fallback(
+                "candidate_elections",
+                {
+                    "candidate_id": chunk_filter,
+                    "order": "id.asc",
+                },
+                [
+                    "id,candidate_id,election_id,party,result,is_elect,district,created_at",
+                    "id,candidate_id,election_id,party,result,is_elect,district",
+                    "id,candidate_id,election_id,party,result,is_elect,created_at",
+                    "id,candidate_id,election_id,party,result,is_elect",
+                    "id,candidate_id,election_id,party,result,created_at",
+                    "id,candidate_id,election_id,party,result",
+                    "id,candidate_id,election_id,party,created_at",
+                    "id,candidate_id,election_id,party",
+                    "id,candidate_id,election_id",
+                    "*",
+                ],
+            )
+        )
+
+    terms = []
+    for chunk in candidate_id_chunks:
+        chunk_filter = _to_in_filter(chunk)
+        if not chunk_filter:
+            continue
+        terms.extend(_fetch_terms_rows(candidate_filter=chunk_filter, limit=str(SUPABASE_PAGE_SIZE)))
 
     election_ids = []
     for row in candidate_elections:

@@ -759,13 +759,11 @@ def api_politicians():
     if cached:
         return jsonify(cached)
 
-    rows = _supabase_request(
-        "GET",
+    rows = _supabase_fetch_all_rows(
         "candidates",
-        query_params={
+        {
             "select": "id,name,image",
-            "order": "name.asc",
-            "limit": "500",
+            "order": "name.asc,id.asc",
         },
     ) or []
     rows = _enrich_candidates_with_latest(

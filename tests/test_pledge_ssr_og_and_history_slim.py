@@ -404,8 +404,8 @@ class PledgeHistorySlimTests(_FakeSupabaseMixin, unittest.TestCase):
         for resp in (default, slim):
             cache_control = resp.headers.get("Cache-Control", "")
             self.assertIn("public", cache_control)
-            self.assertIn("s-maxage=300", cache_control)
-            self.assertIn("stale-while-revalidate=3600", cache_control)
+            self.assertIn("s-maxage=1800", cache_control)
+            self.assertIn("stale-while-revalidate=86400", cache_control)
             self.assertNotIn("Cookie", resp.headers.get("Vary", ""))
         self.assertEqual(slim.headers.get("Cache-Control"), default.headers.get("Cache-Control"))
 

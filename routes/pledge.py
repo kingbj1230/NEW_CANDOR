@@ -725,16 +725,15 @@ def api_promises():
         cards = cached.get("cards") or []
     else:
         try:
-            candidates = _supabase_request(
-                "GET",
+            candidates = _supabase_fetch_all_rows(
                 "candidates",
-                query_params={"select": "id,name", "order": "name.asc", "limit": "500"},
-            ) or []
+                {"select": "id,name", "order": "name.asc,id.asc"},
+            )
 
-            candidate_elections = _supabase_get_with_select_fallback(
+            candidate_elections = _supabase_fetch_all_with_select_fallback(
                 "candidate_elections",
-                query_params={"limit": "5000"},
-                select_candidates=[
+                {"order": "id.asc"},
+                [
                     "id,candidate_id,election_id,party,result,candidate_number,district",
                     "id,candidate_id,election_id,party,result,district",
                     "id,candidate_id,election_id,party,result,candidate_number",
@@ -762,26 +761,31 @@ def api_promises():
             election_map = {}
             election_filter = _to_in_filter(election_ids)
             if election_filter:
-                elections = _supabase_request(
-                    "GET",
+                elections = _supabase_fetch_all_rows(
                     "elections",
-                    query_params={
+                    {
                         "select": "id,election_type,title,election_date",
                         "id": election_filter,
-                        "limit": "5000",
+                        "order": "id.asc",
                     },
-                ) or []
+                )
                 election_map = {str(row.get("id")): row for row in elections if row.get("id") is not None}
 
-            pledges = _supabase_request(
-                "GET",
+            # Hidden/deleted pledges must be filtered in the database query, not
+            # only in memory: Supabase caps each response at 1000 rows, and 22대
+            # hidden pledges (newest created_at) filled 851 of the top 1000,
+            # leaving only 149 of the 640 active pledges while the rest were cut
+            # off past the cap. Filtering by status first and paging until the
+            # last short page keeps every active pledge even past 1000 rows.
+            pledge_status_filter = "not.in.(deleted)" if is_admin else "not.in.(hidden,deleted)"
+            pledges = _supabase_fetch_all_rows(
                 "pledges",
-                query_params={
+                {
                     "select": "id,candidate_election_id,sort_order,title,category,status,created_at,fulfillment_rate",
-                    "order": "sort_order.asc.nullslast,created_at.desc",
-                    "limit": "1000",
+                    "order": "sort_order.asc.nullslast,created_at.desc,id.asc",
+                    "status": pledge_status_filter,
                 },
-            ) or []
+            )
 
             for pledge in pledges:
                 candidate_election = candidate_election_map.get(str(pledge.get("candidate_election_id"))) or {}
