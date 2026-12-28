@@ -475,6 +475,9 @@ async function apiGet(url) {
 }
 
 async function reportTarget({ candidateId = null, pledgeId = null }) {
+  if (!String(window.APP_CONTEXT?.userId || "").trim()) {
+    throw new Error("로그인 후 신고할 수 있습니다.");
+  }
   const reason = prompt("신고 사유를 입력해 주세요.", "부적합한 내용");
   if (reason === null) return;
   if (!reason.trim()) throw new Error("신고 사유를 입력해 주세요.");
@@ -1169,7 +1172,7 @@ function bindPromisePage() {
         populatePartyFilter();
         populateCategoryFilter();
         renderFiltered();
-        setBrowseMessage("신고가 접수되었고 숨김 처리되었습니다.", "success");
+        setBrowseMessage("신고가 접수되었습니다.", "success");
       } catch (error) {
         setBrowseMessage(error.message || "신고 처리 실패", "error");
       }

@@ -51,8 +51,8 @@ class FrontendPerceivedSpeedTest(unittest.TestCase):
 
     def test_changed_static_assets_bumped(self):
         self.assertIn("js/home.js', v='20261228r1'", self.index)
-        self.assertIn("js/browse.js', v='20261228r1'", self.politicians)
-        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r2'", self.politicians)
+        self.assertIn("js/browse.js', v='20261228r2'", self.promises)
         self.assertIn("js/site-search.js', v='20261228r1'", self.layout)
         self.assertIn("js/list-prefetch.js', v='20261228r1'", self.layout)
 

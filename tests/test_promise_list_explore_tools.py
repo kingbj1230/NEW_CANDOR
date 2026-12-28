@@ -52,9 +52,9 @@ class PromiseListExploreToolsTest(unittest.TestCase):
         # browse.js / browse.css without bumping ?v= leaves visitors on
         # the old files.
         self.assertIn("css/browse.css', v='20261225r1'", self.promises)
-        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r2'", self.promises)
         self.assertIn("css/browse.css', v='20261225r1'", self.politicians)
-        self.assertIn("js/browse.js', v='20261228r1'", self.politicians)
+        self.assertIn("js/browse.js', v='20261228r2'", self.politicians)
         self.assertIn("css/browse.css', v='20261225r1'", self.detail)
         self.assertIn(".promise-result-count", self.css)
 
