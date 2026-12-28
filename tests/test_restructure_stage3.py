@@ -15,7 +15,7 @@ class Stage3Tests(unittest.TestCase):
         self.assertIn("/pledges/${encodeURIComponent(id)}/detail", js)
         self.assertIn("detail_loaded: false", js)
         tpl = read("templates", "politician_detail.html")
-        self.assertIn("js/politicianDetail.js', v='20261225r1'", tpl)
+        self.assertIn("js/politicianDetail.js', v='20261228r2'", tpl)
 
     def test_header_auth_rendered_client_side(self):
         layout = read("templates", "layout.html")

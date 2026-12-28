@@ -58,9 +58,9 @@ class UnevaluatedLabelAndEditButtonTests(unittest.TestCase):
         promises = _read(os.path.join("templates", "promises.html"))
         politicians = _read(os.path.join("templates", "politicians.html"))
         detail_tpl = _read(os.path.join("templates", "politician_detail.html"))
-        self.assertIn("js/browse.js', v='20261228r1'", promises)
-        self.assertIn("js/browse.js', v='20261228r1'", politicians)
-        self.assertIn("js/politicianDetail.js', v='20261225r1'", detail_tpl)
+        self.assertIn("js/browse.js', v='20261228r2'", promises)
+        self.assertIn("js/browse.js', v='20261228r2'", politicians)
+        self.assertIn("js/politicianDetail.js', v='20261228r2'", detail_tpl)
 
 
 if __name__ == "__main__":

@@ -20,17 +20,17 @@ def upload_image():
         extension = _normalize_image_extension(MIME_TO_EXT[image_file.mimetype])
 
     if extension not in {_normalize_image_extension(ext) for ext in ALLOWED_IMAGE_EXTENSIONS}:
-        return jsonify({"error": "??롢걵?????뵬 ?類ㅼ삢?癒?뿯??덈뼄."}), 400
+        return jsonify({"error": "잘못된 파일 확장자입니다."}), 400
 
     image_bytes = image_file.read()
     if not image_bytes:
-        return jsonify({"error": "???筌왖 ???뵬????쑴堉???됰뮸??덈뼄."}), 400
+        return jsonify({"error": "이미지 파일이 비어 있습니다."}), 400
 
     detected_ext, detected_mime = _detect_image_signature(image_bytes)
     if not detected_ext:
-        return jsonify({"error": "???筌왖 ??볥젃??됱퓗???類ㅼ뵥??????용뮉 ???뵬??낅빍??"}), 400
+        return jsonify({"error": "이미지 시그니처를 확인할 수 없는 파일입니다."}), 400
     if extension and extension != detected_ext:
-        return jsonify({"error": "???뵬 ?類ㅼ삢?癒? ??쇱젫 ???筌왖 ?類ㅻ뻼????깊뒄??? ??녿뮸??덈뼄."}), 400
+        return jsonify({"error": "파일 확장자와 실제 이미지 형식이 일치하지 않습니다."}), 400
 
     saved_name = f"{uuid4().hex}.{detected_ext}"
     object_path = f"{SUPABASE_CANDIDATE_IMAGE_FOLDER}/{saved_name}" if SUPABASE_CANDIDATE_IMAGE_FOLDER else saved_name
@@ -241,15 +241,15 @@ def api_candidate_admin_candidate_elections():
         ],
     )
     if duplicate_rows:
-        return jsonify({"error": "?대? 媛숈? ?꾨낫?먯? ?좉굅 議고빀???깅줉?섏뼱 ?덉뒿?덈떎."}), 409
+        return jsonify({"error": "이미 같은 후보자와 선거 조합이 등록되어 있습니다."}), 409
 
     is_elect = 1 if _is_elected_result(result) else 0
     has_term_payload = bool(term_position or term_start or term_end)
     if has_term_payload:
         if not is_elect:
-            return jsonify({"error": "?뱀꽑 寃곌낵???뚮쭔 ?뱀꽑 寃쎈젰???낅젰?????덉뒿?덈떎."}), 400
+            return jsonify({"error": "당선 결과일 때만 당선 경력을 입력할 수 있습니다."}), 400
         if not term_position or not term_start:
-            return jsonify({"error": "?뱀꽑 寃쎈젰????ν븯?ㅻ㈃ 吏곸콉怨??꾧린 ?쒖옉?쇱씠 ?꾩슂?⑸땲??"}), 400
+            return jsonify({"error": "당선 경력을 입력하시려면 직책과 임기 시작일이 필요합니다."}), 400
         if term_end and term_end < term_start:
             return jsonify({"error": "term_end must be greater than or equal to term_start"}), 400
 

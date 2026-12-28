@@ -14,11 +14,11 @@ def api_report():
     pledge_id = payload.get("pledge_id") or None
     reason = (payload.get("reason") or "").strip()
     try:
-        report_type = _normalize_report_type(payload.get("report_type"), default="?좉퀬")
+        report_type = _normalize_report_type(payload.get("report_type"), default="신고")
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     reason_category = (payload.get("reason_category") or "").strip() or None
-    status = "?묒닔"
+    status = "접수"
     target_url = _sanitize_target_url(payload.get("target_url")) or _sanitize_target_url(request.headers.get("Referer"))
     now = _now_iso()
 
@@ -28,8 +28,8 @@ def api_report():
         return jsonify({"error": "reason is too long (max 2000 chars)"}), 400
     if candidate_id and pledge_id:
         return jsonify({"error": "candidate_id and pledge_id cannot both be set"}), 400
-    if report_type == "?좉퀬" and not (candidate_id or pledge_id):
-        return jsonify({"error": "?좉퀬???꾨낫???먮뒗 怨듭빟 ??곸쓣 吏?뺥빐???⑸땲??"}), 400
+    if report_type == "신고" and not (candidate_id or pledge_id):
+        return jsonify({"error": "신고는 후보자 또는 공약 대상을 지정해야 합니다."}), 400
 
     if candidate_id:
         candidate_rows = _supabase_request(
@@ -48,11 +48,11 @@ def api_report():
         if not pledge_rows:
             return jsonify({"error": "pledge not found"}), 404
 
-    if report_type == "?좉퀬":
+    if report_type == "신고":
         duplicate_query = {
             "select": "id,status",
             "user_id": f"eq.{uid}",
-            "report_type": "eq.?좉퀬",
+            "report_type": "eq.신고",
             "limit": "50",
             "order": "created_at.desc",
         }
@@ -62,7 +62,7 @@ def api_report():
             duplicate_query["pledge_id"] = f"eq.{pledge_id}"
         duplicates = _supabase_request("GET", "reports", query_params=duplicate_query) or []
         if any(str(row.get("status") or "").strip() in OPEN_REPORT_STATUS_CHOICES for row in duplicates):
-            return jsonify({"error": "?대? ?묒닔/寃?좎쨷???좉퀬媛 ?덉뒿?덈떎."}), 409
+            return jsonify({"error": "이미 접수/검토중인 신고가 있습니다."}), 409
 
     _supabase_request(
         "POST",

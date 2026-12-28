@@ -185,8 +185,8 @@ class WinnerScopedCountsTests(unittest.TestCase):
 
     def test_browse_does_not_duplicate_scope_banner(self):
         self.assertNotIn('setBrowseMessage("기본으로 당선된 정치인의 공약만 표시합니다', self.browse_js)
-        self.assertIn("js/browse.js', v='20261228r1'", self.politicians_tpl)
-        self.assertIn("js/browse.js', v='20261228r1'", self.promises_tpl)
+        self.assertIn("js/browse.js', v='20261228r2'", self.politicians_tpl)
+        self.assertIn("js/browse.js', v='20261228r2'", self.promises_tpl)
 
 
 if __name__ == "__main__":

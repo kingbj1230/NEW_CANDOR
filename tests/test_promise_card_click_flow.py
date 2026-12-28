@@ -49,9 +49,9 @@ class PromiseCardClickFlowTest(unittest.TestCase):
         self.assertIn('"back_forward"', self.browse)
 
     def test_static_versions_bumped(self):
-        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
-        self.assertIn("js/browse.js', v='20261228r1'", self.politicians)
-        self.assertIn("js/politicianDetail.js', v='20261225r1'", self.detail_tpl)
+        self.assertIn("js/browse.js', v='20261228r2'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r2'", self.politicians)
+        self.assertIn("js/politicianDetail.js', v='20261228r2'", self.detail_tpl)
 
 
 if __name__ == "__main__":

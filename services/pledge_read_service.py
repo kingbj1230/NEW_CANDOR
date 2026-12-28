@@ -527,7 +527,7 @@ def build_progress_node_context(
         return "item" if is_leaf_node(row.get("is_leaf")) else "promise"
 
     def _node_title(row):
-        return str(row.get("content") or "").strip() or "(?댁슜 ?놁쓬)"
+        return str(row.get("content") or "").strip() or "(내용 없음)"
 
     all_nodes = []
     node_meta_by_id = {}
