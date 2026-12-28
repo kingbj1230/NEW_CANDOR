@@ -3,6 +3,7 @@ let cachedPromiseCards = [];
 let candidateMap = new Map();
 const PROMISE_CACHE_KEY = "promise_cards_cache_v20261222";
 const PROMISE_CACHE_TTL_MS = 90 * 1000;
+const PROMISE_CACHE_STALE_MS = 10 * 60 * 1000;
 const POLITICIAN_CACHE_KEY = "politician_list_cache_v20261222";
 const POLITICIAN_CACHE_TTL_MS = 90 * 1000;
 // A slightly stale list is still useful for first paint while the network
@@ -164,10 +165,11 @@ function readPromiseCardsCache() {
     const parsed = JSON.parse(raw);
     const savedAt = Number(parsed?.savedAt || 0);
     const age = Date.now() - savedAt;
-    if (!savedAt || age < 0 || age > PROMISE_CACHE_TTL_MS) return null;
+    if (!savedAt || age < 0 || age > PROMISE_CACHE_STALE_MS) return null;
     const candidates = Array.isArray(parsed?.candidates) ? parsed.candidates : [];
     const promises = Array.isArray(parsed?.promises) ? parsed.promises : [];
-    return { candidates, promises };
+    if (!promises.length) return null;
+    return { candidates, promises, isFresh: age <= PROMISE_CACHE_TTL_MS };
   } catch (_err) {
     return null;
   }
@@ -937,21 +939,33 @@ async function fetchPoliticians() {
   }
 }
 
-async function fetchPromiseCards(forceRefresh = false) {
-  if (!forceRefresh) {
-    const cached = readPromiseCardsCache();
-    if (cached) {
-      cachedPromiseCards = cached.promises;
-      candidateMap = new Map((cached.candidates || []).map((row) => [String(row.id), row]));
-      return;
-    }
+async function fetchPromiseCards(forceRefresh = false, onCachedPaint = null) {
+  // Stale-while-revalidate, same pattern as the politician list: paint a
+  // slightly stale session cache immediately, then replace it with the
+  // network result. A failed/warning refresh keeps the cached list.
+  const cached = forceRefresh ? null : readPromiseCardsCache();
+  if (cached) {
+    cachedPromiseCards = cached.promises;
+    candidateMap = new Map((cached.candidates || []).map((row) => [String(row.id), row]));
+    if (cached.isFresh) return { fromCache: true, refreshFailed: false };
+    if (onCachedPaint) onCachedPaint();
   }
 
-  const payload = await apiGet("/api/promises?fields=compact");
+  let payload;
+  try {
+    payload = await apiGet("/api/promises?fields=compact");
+  } catch (error) {
+    if (cached) return { fromCache: true, refreshFailed: true };
+    throw error;
+  }
+  if (payload?.warning && cached) {
+    return { fromCache: true, refreshFailed: true };
+  }
   cachedPromiseCards = payload.promises || [];
   const candidates = payload.candidates || [];
   candidateMap = new Map(candidates.map((row) => [String(row.id), row]));
   writePromiseCardsCache({ candidates, promises: cachedPromiseCards });
+  return { fromCache: false, refreshFailed: false };
 }
 
 function bindPoliticianPage() {
@@ -1195,11 +1209,19 @@ function bindPromisePage() {
   });
 
   const refresh = async () => {
-    if (!cachedPromiseCards.length) {
+    if (!cachedPromiseCards.length && !readPromiseCardsCache()) {
       renderBrowseSkeleton("promiseList", "공약 목록을 불러오는 중입니다...", 3);
     }
     try {
-      await fetchPromiseCards();
+      const result = await fetchPromiseCards(false, () => {
+        populateCandidateFilter();
+        populateOfficeFilter();
+        populateElectionFilter();
+        populatePartyFilter();
+        populateCategoryFilter();
+        restorePromiseListState();
+        renderFiltered();
+      });
       populateCandidateFilter();
       populateOfficeFilter();
       populateElectionFilter();
@@ -1231,7 +1253,11 @@ function bindPromisePage() {
         window.requestAnimationFrame(() => window.scrollTo(0, Number(restoredState.scrollY)));
       }
       // 표시 범위 안내는 히어로 문단에 이미 있으므로 같은 문구를 배너로 중복 표시하지 않는다.
-      clearBrowseMessage();
+      if (result?.refreshFailed) {
+        setBrowseMessage("저장된 공약 목록을 표시 중입니다. 최신 정보를 불러오지 못했습니다.", "info");
+      } else {
+        clearBrowseMessage();
+      }
     } catch (error) {
       if (!cachedPromiseCards.length) {
         renderPromises([]);

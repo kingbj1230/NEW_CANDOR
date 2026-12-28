@@ -68,8 +68,8 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
     def test_cache_first_rendering_shared_with_list_pages(self):
         for key in (
             "progress_overview_cache_v20261221",
-            "politician_list_cache_v20261221",
-            "promise_cards_cache_v20260325",
+            "politician_list_cache_v20261222",
+            "promise_cards_cache_v20261222",
         ):
             self.assertIn(key, self.home_js)
         self.assertIn("home-skeleton", self.index)
@@ -88,7 +88,7 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("css/index.css', v='20261225r1'", self.index)
-        self.assertIn("js/home.js', v='20261225r1'", self.index)
+        self.assertIn("js/home.js', v='20261228r1'", self.index)
         self.assertIn("var(--candora-paper,", self.index_css)
         self.assertIn("var(--candora-font-serif,", self.index_css)
 

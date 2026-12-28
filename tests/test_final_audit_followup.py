@@ -20,7 +20,7 @@ class FinalAuditFollowupTests(unittest.TestCase):
     def test_integrated_search_in_header(self):
         self.assertIn('id="siteSearchForm"', self.layout)
         self.assertIn("정치인 · 공약 · 선거 검색", self.layout)
-        self.assertIn("js/site-search.js', v='20261222r1'", self.layout)
+        self.assertIn("js/site-search.js', v='20261228r1'", self.layout)
 
     def test_search_uses_existing_apis_and_groups(self):
         self.assertIn("/api/politicians", self.search_js)

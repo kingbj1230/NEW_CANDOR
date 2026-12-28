@@ -94,7 +94,7 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("css/browse.css', v='20261225r1'", self.promises)
-        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
 
 
 if __name__ == "__main__":
