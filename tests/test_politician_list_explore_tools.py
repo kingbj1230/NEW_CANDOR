@@ -52,7 +52,7 @@ class PoliticianListExploreToolsTest(unittest.TestCase):
     def test_static_asset_versions_bumped(self):
         for tpl in (self.politicians, self.promises):
             self.assertIn("css/browse.css', v='20261225r1'", tpl)
-            self.assertIn("js/browse.js', v='20261222r12'", tpl)
+            self.assertIn("js/browse.js', v='20261228r1'", tpl)
         self.assertIn("css/browse.css', v='20261225r1'", self.detail)
 
 

@@ -48,7 +48,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         self.assertIn("writePoliticiansCache(cachedPoliticians);", self.browse)
 
     def test_nav_intent_prefetch_warms_list_caches(self):
-        self.assertIn("js/list-prefetch.js', v='20261221r2'", self.layout)
+        self.assertIn("js/list-prefetch.js', v='20261228r1'", self.layout)
         self.assertIn('"/politicians"', self.prefetch)
         self.assertIn('"/promises"', self.prefetch)
         self.assertIn('"politician_list_cache_v20261222"', self.prefetch)
@@ -62,7 +62,7 @@ class PoliticianListCacheTest(unittest.TestCase):
         # Versioned static assets are cached immutably for a year; changing
         # browse.js without bumping ?v= leaves visitors on the old file.
         for tpl in (self.politicians, self.promises):
-            self.assertIn("js/browse.js', v='20261222r12'", tpl)
+            self.assertIn("js/browse.js', v='20261228r1'", tpl)
 
 
 if __name__ == "__main__":

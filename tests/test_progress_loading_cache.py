@@ -90,7 +90,7 @@ class ProgressLoadingCacheTest(unittest.TestCase):
         # Versioned static assets are cached immutably for a year.
         self.assertIn("css/progress.css', v='20261221r6'", self.tpl)
         self.assertIn("js/progress-admin.js', v='20261221r8'", self.tpl)
-        self.assertIn("js/list-prefetch.js', v='20261221r2'", self.layout)
+        self.assertIn("js/list-prefetch.js', v='20261228r1'", self.layout)
 
 
 if __name__ == "__main__":

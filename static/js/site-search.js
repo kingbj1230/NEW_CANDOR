@@ -17,12 +17,59 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  var SESSION_CACHES = [
+    { key: "politician_list_cache_v20261222", field: "politicians" },
+    { key: "promise_cards_cache_v20261222", field: "promises" }
+  ];
+  var SESSION_STALE_MS = 10 * 60 * 1000;
+
+  function readSessionCache(spec) {
+    try {
+      var raw = sessionStorage.getItem(spec.key);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      var age = Date.now() - Number(parsed?.savedAt || 0);
+      if (!parsed?.savedAt || age < 0 || age > SESSION_STALE_MS) return null;
+      return Array.isArray(parsed[spec.field]) && parsed[spec.field].length
+        ? parsed : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function writeSessionCache(spec, payload) {
+    try {
+      var row = {};
+      row[spec.field] = Array.isArray(payload?.[spec.field]) ? payload[spec.field] : [];
+      if (spec.field === "promises") {
+        row.candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
+      }
+      row.savedAt = Date.now();
+      sessionStorage.setItem(spec.key, JSON.stringify(row));
+    } catch (_err) {
+      // Ignore cache write failures (quota/private mode).
+    }
+  }
+
+  function loadPart(index, url) {
+    var spec = SESSION_CACHES[index];
+    var cached = readSessionCache(spec);
+    if (cached) return Promise.resolve(cached);
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("search data failed");
+      return r.json();
+    }).then(function (payload) {
+      if (!payload?.warning) writeSessionCache(spec, payload);
+      return payload;
+    });
+  }
+
   function load() {
     if (cache) return Promise.resolve(cache);
     if (loading) return loading;
     loading = Promise.all([
-      fetch("/api/politicians").then(function (r) { return r.json(); }),
-      fetch("/api/promises?fields=compact").then(function (r) { return r.json(); })
+      loadPart(0, "/api/politicians"),
+      loadPart(1, "/api/promises?fields=compact")
     ]).then(function (parts) {
       var politicians = (parts[0] && parts[0].politicians) || [];
       var promises = (parts[1] && parts[1].promises) || [];

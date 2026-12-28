@@ -58,8 +58,8 @@ class FrontendBackendIntegrationTest(unittest.TestCase):
         self.assertIn("row.district", self.election_js)
 
     def test_static_versions_bumped(self):
-        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
-        self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
+        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r1'", self.politicians)
         self.assertIn("js/election-admin.js', v='20261222r5'", self.election)
 
 

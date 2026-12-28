@@ -67,7 +67,7 @@ class PhotoScoreBarsTest(unittest.TestCase):
 
     def test_static_versions_bumped(self):
         self.assertIn("css/index.css', v='20261225r1'", self.index_tpl)
-        self.assertIn("js/home.js', v='20261225r1'", self.index_tpl)
+        self.assertIn("js/home.js', v='20261228r1'", self.index_tpl)
         self.assertIn("css/browse.css', v='20261225r1'", self.detail_tpl)
         self.assertIn("js/politicianDetail.js', v='20261225r1'", self.detail_tpl)
         for tpl in ("politicians.html", "promises.html"):

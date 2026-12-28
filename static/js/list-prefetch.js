@@ -5,6 +5,32 @@
 // are the slowest endpoints, so only fetch on a clear navigation signal.
 (function () {
   var TARGETS = {
+    "/": [
+      {
+        api: "/api/progress-overview?limit=200&offset=0",
+        cacheKey: "progress_overview_cache_v20261221",
+        build: function (payload) {
+          return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
+        },
+      },
+      {
+        api: "/api/politicians",
+        cacheKey: "politician_list_cache_v20261222",
+        build: function (payload) {
+          return { politicians: Array.isArray(payload?.politicians) ? payload.politicians : [] };
+        },
+      },
+      {
+        api: "/api/promises?fields=compact",
+        cacheKey: "promise_cards_cache_v20261222",
+        build: function (payload) {
+          return {
+            candidates: Array.isArray(payload?.candidates) ? payload.candidates : [],
+            promises: Array.isArray(payload?.promises) ? payload.promises : [],
+          };
+        },
+      },
+    ],
     "/politicians": {
       api: "/api/politicians",
       cacheKey: "politician_list_cache_v20261222",
@@ -27,7 +53,7 @@
       },
     },
     "/promises": {
-      api: "/api/promises",
+      api: "/api/promises?fields=compact",
       cacheKey: "promise_cards_cache_v20261222",
       build: function (payload) {
         return {
@@ -53,8 +79,15 @@
   }
 
   function prefetch(path) {
-    var target = TARGETS[path];
-    if (!target || inFlight.has(path) || cacheIsFresh(target.cacheKey)) return;
+    var targets = TARGETS[path];
+    if (!targets) return;
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (target) {
+      prefetchTarget(path + ":" + target.cacheKey, target);
+    });
+  }
+
+  function prefetchTarget(path, target) {
+    if (inFlight.has(path) || cacheIsFresh(target.cacheKey)) return;
     inFlight.add(path);
     fetch(target.api, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (resp) {

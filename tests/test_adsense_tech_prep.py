@@ -103,8 +103,8 @@ class AdsenseTechPrepTests(unittest.TestCase):
 
     def test_beta_wording_kept_and_asset_version_bumped(self):
         self.assertNotIn("BETA", self.index)
-        self.assertIn("js/browse.js', v='20261222r12'", self.politicians)
-        self.assertIn("js/browse.js', v='20261222r12'", self.promises)
+        self.assertIn("js/browse.js', v='20261228r1'", self.politicians)
+        self.assertIn("js/browse.js', v='20261228r1'", self.promises)
 
 
 if __name__ == "__main__":

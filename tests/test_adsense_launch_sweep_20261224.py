@@ -170,7 +170,7 @@ class WinnerScopedCountsTests(unittest.TestCase):
         self.assertIn("평가 항목 (당선인 기준)", self.index)
         self.assertIn('String(row?.result || "").includes("당선")', self.home_js)
         self.assertIn("metricRows.reduce", self.home_js)
-        self.assertIn("js/home.js', v='20261225r1'", self.index)
+        self.assertIn("js/home.js', v='20261228r1'", self.index)
 
     def test_elections_card_labels_winner_evaluation_count(self):
         self.assertIn("당선인 공약 평가 ", self.elections_js)
@@ -185,8 +185,8 @@ class WinnerScopedCountsTests(unittest.TestCase):
 
     def test_browse_does_not_duplicate_scope_banner(self):
         self.assertNotIn('setBrowseMessage("기본으로 당선된 정치인의 공약만 표시합니다', self.browse_js)
-        self.assertIn("js/browse.js', v='20261224r1'", self.politicians_tpl)
-        self.assertIn("js/browse.js', v='20261224r1'", self.promises_tpl)
+        self.assertIn("js/browse.js', v='20261228r1'", self.politicians_tpl)
+        self.assertIn("js/browse.js', v='20261228r1'", self.promises_tpl)
 
 
 if __name__ == "__main__":

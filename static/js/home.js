@@ -26,7 +26,7 @@
     },
     politicians: {
       api: "/api/politicians",
-      cacheKey: "politician_list_cache_v20261221",
+      cacheKey: "politician_list_cache_v20261222",
       pick: function (payload) {
         return { politicians: Array.isArray(payload?.politicians) ? payload.politicians : [] };
       },
