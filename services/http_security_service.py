@@ -266,6 +266,11 @@ def build_csp_header(
 
     frame_parts = [
         "'self'",
+        # AdSense tries to frame https://www.google.com/ on every page (live
+        # console: "Framing 'https://www.google.com/' violates ... frame-src").
+        # Allow only that exact origin in frame-src; script-src/connect-src
+        # stay unchanged.
+        "https://www.google.com",
         "https://googleads.g.doubleclick.net",
         "https://tpc.googlesyndication.com",
         "https://pagead2.googlesyndication.com",
