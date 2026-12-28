@@ -377,8 +377,8 @@ class RecentEvaluationsApiTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         cache_control = resp.headers.get("Cache-Control", "")
         self.assertIn("public", cache_control)
-        self.assertIn("s-maxage=300", cache_control)
-        self.assertIn("stale-while-revalidate=3600", cache_control)
+        self.assertIn("s-maxage=1800", cache_control)
+        self.assertIn("stale-while-revalidate=86400", cache_control)
         self.assertNotIn("Cookie", resp.headers.get("Vary", ""))
 
         calls_after_first = len(fake.calls)

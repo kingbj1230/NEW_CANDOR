@@ -59,6 +59,29 @@ def _sitemap_fetch_rows(table, select_candidates, query_params=None):
     return []
 
 
+def _sitemap_fetch_all_rows(table, select_candidates, query_params=None, *, page_size=1000, max_pages=200):
+    """Page through PostgREST with limit/offset so the 1000 row cap never truncates."""
+    base = dict(query_params or {})
+    base.pop("limit", None)
+    rows = []
+    offset = 0
+    size = max(1, int(page_size or 1))
+    for _ in range(max(1, int(max_pages or 1))):
+        params = dict(base)
+        params["limit"] = str(size)
+        params["offset"] = str(offset)
+        page = _sitemap_fetch_rows(table, select_candidates, params) or []
+        if isinstance(page, dict):
+            page = [page]
+        if not page:
+            break
+        rows.extend(page)
+        if len(page) < size:
+            break
+        offset += len(page)
+    return rows
+
+
 def _sitemap_election_type_map(link_rows):
     """election_id(str) -> election_type for candidate_election links.
 
@@ -112,20 +135,20 @@ def _sitemap_politician_ids():
         rows = cached_list.get("politicians") if isinstance(cached_list, dict) else None
         used_cached_list = isinstance(rows, list)
         if not used_cached_list:
-            rows = _supabase_request(
-                "GET",
+            rows = _sitemap_fetch_all_rows(
                 "candidates",
-                query_params={"select": "id,name", "order": "name.asc", "limit": "500"},
+                ["id,name"],
+                {"order": "name.asc,id.asc"},
             ) or []
 
         ids = _sitemap_politician_ids_from_rows(rows)
         if not used_cached_list:
             # The cached /api/politicians list is already visibility-filtered;
             # a direct candidates read still needs the election-type guard.
-            links = _sitemap_fetch_rows(
+            links = _sitemap_fetch_all_rows(
                 "candidate_elections",
                 ["id,candidate_id,election_id", "id,candidate_id"],
-                {"limit": "1000"},
+                {"order": "id.asc"},
             )
             all_links = [row for row in links if isinstance(row, dict)]
             if all_links:
@@ -162,10 +185,10 @@ def _sitemap_winner_pledge_ids():
         cached_ids = _cache_get(_SITEMAP_PLEDGE_IDS_CACHE_KEY)
         if isinstance(cached_ids, list):
             return [str(value) for value in cached_ids if str(value or "").strip()]
-        links = _sitemap_fetch_rows(
+        links = _sitemap_fetch_all_rows(
             "candidate_elections",
             ["id,election_id,result", "id,result"],
-            {"limit": "1000"},
+            {"order": "id.asc"},
         )
         election_type_by_election_id = _sitemap_election_type_map(links)
         allowed_election_types = _public_visibility_service.public_allowed_election_types()
@@ -178,14 +201,14 @@ def _sitemap_winner_pledge_ids():
         }
         if not winner_link_ids:
             return []
-        pledges = _supabase_request(
-            "GET",
+        pledges = _sitemap_fetch_all_rows(
             "pledges",
-            query_params={
-                "select": "id,candidate_election_id,status",
-                "limit": "2000",
+            ["id,candidate_election_id,status"],
+            {
+                "order": "id.asc",
+                "status": "not.in.(hidden,deleted)",
             },
-        ) or []
+        )
         ids = []
         seen = set()
         for row in pledges:
@@ -261,12 +284,12 @@ def _sitemap_public_entries():
         return cached["politicians"], cached["pledges"]
 
     try:
-        candidates = _sitemap_fetch_rows(
+        candidates = _sitemap_fetch_all_rows(
             "candidates",
             ["id,updated_at,created_at", "id,created_at", "id"],
-            {"order": "name.asc", "limit": "500"},
+            {"order": "name.asc,id.asc"},
         )
-        links = _sitemap_fetch_rows(
+        links = _sitemap_fetch_all_rows(
             "candidate_elections",
             [
                 "id,candidate_id,election_id,result,updated_at,created_at",
@@ -277,16 +300,19 @@ def _sitemap_public_entries():
                 "id,candidate_id,result",
                 "id,result",
             ],
-            {"limit": "1000"},
+            {"order": "id.asc"},
         )
-        pledges = _sitemap_fetch_rows(
+        pledges = _sitemap_fetch_all_rows(
             "pledges",
             [
                 "id,candidate_election_id,status,updated_at,created_at",
                 "id,candidate_election_id,status,created_at",
                 "id,candidate_election_id,status",
             ],
-            {"limit": "2000"},
+            {
+                "order": "id.asc",
+                "status": "not.in.(hidden,deleted)",
+            },
         )
         election_type_by_election_id = _sitemap_election_type_map(links)
     except Exception as exc:

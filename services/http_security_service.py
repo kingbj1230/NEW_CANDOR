@@ -97,7 +97,16 @@ def set_no_store_cache_headers(response):
 
 def is_sensitive_cache_path(path, path_prefixes):
     text = str(path or "")
-    return any(text.startswith(prefix) for prefix in (path_prefixes or []))
+    for prefix in path_prefixes or []:
+        prefix_text = str(prefix or "")
+        if not prefix_text:
+            continue
+        if prefix_text.endswith("/"):
+            if text.startswith(prefix_text) or text == prefix_text.rstrip("/"):
+                return True
+        elif text == prefix_text or text.startswith(prefix_text + "/"):
+            return True
+    return False
 
 
 def apply_cache_policy(
@@ -119,6 +128,7 @@ def apply_cache_policy(
     public_api_cache_path_prefixes=(),
     public_api_cache_s_maxage_seconds=0,
     public_api_cache_swr_seconds=0,
+    public_page_cache_swr_seconds=0,
 ):
     if str(method or "").upper() not in {"GET", "HEAD"} or int(status_code or 200) >= 400:
         set_no_store_cache_headers(response)
@@ -156,9 +166,21 @@ def apply_cache_policy(
             "max-age=0",
             f"s-maxage={int(public_api_cache_s_maxage_seconds)}",
         ]
+        cdn_parts = [
+            "public",
+            f"s-maxage={int(public_api_cache_s_maxage_seconds)}",
+        ]
         if int(public_api_cache_swr_seconds or 0) > 0:
-            cache_parts.append(f"stale-while-revalidate={int(public_api_cache_swr_seconds)}")
+            swr_part = f"stale-while-revalidate={int(public_api_cache_swr_seconds)}"
+            cache_parts.append(swr_part)
+            cdn_parts.append(swr_part)
         response.headers["Cache-Control"] = ", ".join(cache_parts)
+        # Vercel consumes s-maxage/stale-while-revalidate from Cache-Control only
+        # and strips them before the browser sees the response. Repeating the
+        # CDN policy in CDN-Cache-Control makes Vercel forward Cache-Control as
+        # is (so the live headers stay verifiable) and lets other shared caches
+        # honor the same TTLs. Browsers keep max-age=0 from Cache-Control.
+        response.headers["CDN-Cache-Control"] = ", ".join(cdn_parts)
         response.headers.pop("Pragma", None)
         response.headers.pop("Expires", None)
         # Do not add Vary: Cookie here. Vercel's CDN refuses to store responses
@@ -177,7 +199,12 @@ def apply_cache_policy(
         cache_parts = [f"public, max-age={int(public_page_cache_max_age_seconds)}"]
         if int(public_page_cache_s_maxage_seconds) > 0:
             cache_parts.append(f"s-maxage={int(public_page_cache_s_maxage_seconds)}")
-            cache_parts.append("stale-while-revalidate=60")
+            cdn_parts = ["public", f"s-maxage={int(public_page_cache_s_maxage_seconds)}"]
+            page_swr = int(public_page_cache_swr_seconds or 0)
+            if page_swr > 0:
+                cache_parts.append(f"stale-while-revalidate={page_swr}")
+                cdn_parts.append(f"stale-while-revalidate={page_swr}")
+            response.headers["CDN-Cache-Control"] = ", ".join(cdn_parts)
         response.headers["Cache-Control"] = ", ".join(cache_parts)
         response.headers.pop("Pragma", None)
         response.headers.pop("Expires", None)

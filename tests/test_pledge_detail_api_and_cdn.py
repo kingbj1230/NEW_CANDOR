@@ -277,8 +277,8 @@ class PromiseDetailApiTests(unittest.TestCase):
         cache_control = resp.headers.get("Cache-Control", "")
         self.assertIn("public", cache_control)
         self.assertIn("max-age=0", cache_control)
-        self.assertIn("s-maxage=300", cache_control)
-        self.assertIn("stale-while-revalidate=3600", cache_control)
+        self.assertIn("s-maxage=1800", cache_control)
+        self.assertIn("stale-while-revalidate=86400", cache_control)
         self.assertNotIn("Cookie", resp.headers.get("Vary", ""))
 
     def test_authenticated_request_is_never_public_cached(self):
@@ -509,14 +509,14 @@ class PromiseCompactAndCdnCacheTests(unittest.TestCase):
         with patch.object(app_module, "_supabase_request", side_effect=lambda *a, **k: []):
             politicians = self.client.get("/api/politicians")
         self.assertEqual(politicians.status_code, 200)
-        self.assertIn("s-maxage=300", politicians.headers.get("Cache-Control", ""))
-        self.assertIn("stale-while-revalidate=3600", politicians.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=1800", politicians.headers.get("Cache-Control", ""))
+        self.assertIn("stale-while-revalidate=86400", politicians.headers.get("Cache-Control", ""))
         self.assertNotIn("Cookie", politicians.headers.get("Vary", ""))
 
         # /api/promises
         promises = self._get()
-        self.assertIn("s-maxage=300", promises.headers.get("Cache-Control", ""))
-        self.assertIn("stale-while-revalidate=3600", promises.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=1800", promises.headers.get("Cache-Control", ""))
+        self.assertIn("stale-while-revalidate=86400", promises.headers.get("Cache-Control", ""))
         self.assertNotIn("Cookie", promises.headers.get("Vary", ""))
 
         # /api/progress-overview
@@ -526,8 +526,8 @@ class PromiseCompactAndCdnCacheTests(unittest.TestCase):
         ):
             overview = self.client.get("/api/progress-overview?limit=200")
         self.assertEqual(overview.status_code, 200)
-        self.assertIn("s-maxage=300", overview.headers.get("Cache-Control", ""))
-        self.assertIn("stale-while-revalidate=3600", overview.headers.get("Cache-Control", ""))
+        self.assertIn("s-maxage=1800", overview.headers.get("Cache-Control", ""))
+        self.assertIn("stale-while-revalidate=86400", overview.headers.get("Cache-Control", ""))
 
     def test_cdn_policy_does_not_open_other_api_paths(self):
         def _apply(path, has_user_session=False):
@@ -555,8 +555,8 @@ class PromiseCompactAndCdnCacheTests(unittest.TestCase):
 
         # New single-pledge path is public-cacheable.
         detail_cache = _apply(f"/api/promises/{PLEDGE_ID}")
-        self.assertIn("s-maxage=300", detail_cache)
-        self.assertIn("stale-while-revalidate=3600", detail_cache)
+        self.assertIn("s-maxage=1800", detail_cache)
+        self.assertIn("stale-while-revalidate=86400", detail_cache)
         # Authenticated/admin session keep no-store even on that path.
         authed_cache = _apply(f"/api/promises/{PLEDGE_ID}", has_user_session=True)
         self.assertIn("no-store", authed_cache)

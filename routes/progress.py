@@ -384,24 +384,19 @@ def api_progress_overview():
         )
 
     try:
-        candidates = _supabase_request(
-            "GET",
+        candidates = _fetch_rows_with_offset_pages(
             "candidates",
-            query_params={
+            {
                 "select": "id,name,image",
-                "order": "name.asc",
-                "limit": "2000",
+                "order": "name.asc,id.asc",
             },
-        ) or []
+        )
         candidate_map = {str(row.get("id")): row for row in candidates if row.get("id") is not None}
 
-        candidate_elections = _supabase_get_with_select_fallback(
+        candidate_elections = _supabase_fetch_all_with_select_fallback(
             "candidate_elections",
-            query_params={
-                "order": "created_at.desc",
-                "limit": "10000",
-            },
-            select_candidates=[
+            {"order": "id.asc"},
+            [
                 "id,candidate_id,election_id,party,result,is_elect,candidate_number,district,created_at",
                 "id,candidate_id,election_id,party,result,is_elect,candidate_number,district",
                 "id,candidate_id,election_id,party,result,is_elect,candidate_number,created_at",
