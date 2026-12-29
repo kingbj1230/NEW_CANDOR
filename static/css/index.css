@@ -1,112 +1,10 @@
-/* Home (redesign phase B): data-journalism layout on phase A tokens.
-   Ruled dividers and serif headlines instead of gradient cards;
-   office sections (대통령/국회의원) share the same ranking styles. */
+/* Home — leftover rules still used by templates/index.html and home.js.
+   The old phase-B home markup (hero, metrics, ranking rows, tracking cards,
+   topics grid, card grid) was replaced by the v3 editorial home in v3.css
+   (2026-12-29), so only the skeleton, trust, CTA, current-president and
+   avatar styles that the live markup still references are kept here. */
 
-.home-hero {
-  border-bottom: 3px double var(--candora-rule-strong, #1c1917);
-  background: var(--candora-paper, #faf7f1);
-}
-
-.home-hero-inner {
-  /* .container의 좌우 거터를 덮어쓰지 않도록 가로 여백을 유지한다. */
-  padding: 3.2rem 1rem 2.2rem;
-  animation: homeFadeIn 0.55s ease-out;
-}
-
-.home-eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.9rem;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--candora-accent, #8c2f1b);
-}
-
-.home-beta-badge {
-  padding: 0.12rem 0.5rem;
-  border: 1px solid var(--candora-accent, #8c2f1b);
-  border-radius: var(--candora-radius, 2px);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-}
-
-.home-hero h1 {
-  margin: 0 0 1rem;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: clamp(2rem, 4.6vw, 3.4rem);
-  line-height: 1.22;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-  word-break: keep-all;
-  overflow-wrap: break-word;
-}
-
-.home-subtitle {
-  max-width: 760px;
-  margin: 0;
-  color: var(--candora-ink-soft, #3f3a35);
-  font-size: 1.03rem;
-  line-height: 1.65;
-}
-
-.home-beta-note {
-  max-width: 780px;
-  margin: 1.1rem 0 0;
-  color: var(--candora-muted, #6f675c);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.home-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  margin-top: 1.6rem;
-}
-
-.home-light-btn {
-  border-color: var(--candora-rule, #ddd3c2);
-  color: var(--candora-ink, #1c1917);
-  background: var(--candora-paper-raised, #fffdf8);
-}
-
-.home-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin: 2rem 0 0;
-  border-top: 1px solid var(--candora-rule-strong, #1c1917);
-  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
-}
-
-.home-metric {
-  padding: 0.9rem 1rem 0.9rem 0;
-}
-
-.home-metric + .home-metric {
-  padding-left: 1rem;
-  border-left: 1px solid var(--candora-rule, #ddd3c2);
-}
-
-.home-metric dt {
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--candora-muted, #6f675c);
-}
-
-.home-metric dd {
-  margin: 0.25rem 0 0;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: clamp(1.25rem, 2.6vw, 1.8rem);
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-  white-space: nowrap;
-}
-
+/* loading skeletons (templates/index.html, before the API answers) */
 .home-skeleton {
   display: inline-block;
   width: 3.2em;
@@ -116,137 +14,6 @@
   animation: homePulse 1.2s ease-in-out infinite;
 }
 
-.home-section {
-  margin-bottom: 2.8rem;
-}
-
-.home-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.6rem 1.2rem;
-  padding-bottom: 0.7rem;
-  border-bottom: 2px solid var(--candora-rule-strong, #1c1917);
-}
-
-.home-section-title h2 {
-  margin: 0;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.55rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-section-title p {
-  margin: 0.45rem 0 0;
-  color: var(--candora-muted, #6f675c);
-  line-height: 1.55;
-}
-
-.home-section-link {
-  font-weight: 700;
-  color: var(--candora-accent, #8c2f1b);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.home-section-link:hover {
-  text-decoration: underline;
-}
-
-.home-section-note {
-  margin: 0.7rem 0 0;
-  color: var(--candora-muted, #6f675c);
-  font-size: 0.9rem;
-}
-
-.home-empty {
-  margin: 0;
-  padding: 1.1rem 0;
-  color: var(--candora-muted, #6f675c);
-}
-
-.home-ranking {
-  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
-}
-
-.home-rank-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.95rem 0.2rem;
-  border-top: 1px solid var(--candora-rule, #ddd3c2);
-  color: inherit;
-  text-decoration: none;
-}
-
-.home-rank-row:first-child {
-  border-top: 0;
-}
-
-.home-rank-row:hover .home-rank-name {
-  color: var(--candora-accent, #8c2f1b);
-  text-decoration: underline;
-}
-
-.home-rank-no {
-  flex: 0 0 2rem;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: var(--candora-accent, #8c2f1b);
-  text-align: center;
-}
-
-.home-rank-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
-}
-
-.home-rank-name {
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-rank-sub {
-  color: var(--candora-muted, #6f675c);
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-
-.home-rank-bar {
-  display: block;
-  height: 5px;
-  margin-top: 0.3rem;
-  background: var(--candora-accent-soft, #f3e3dc);
-}
-
-.home-rank-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--candora-accent, #8c2f1b);
-}
-
-.home-rank-score {
-  flex: 0 0 auto;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.7rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-  white-space: nowrap;
-}
-
-.home-rank-score small {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--candora-muted, #6f675c);
-}
-
 .home-ranking-skeleton {
   height: 4.4rem;
   border-top: 1px solid var(--candora-rule, #ddd3c2);
@@ -254,90 +21,16 @@
   animation: homePulse 1.2s ease-in-out infinite;
 }
 
-.home-tracking-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.2rem;
-  padding: 1.2rem 0.2rem;
-  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
-  color: inherit;
-  text-decoration: none;
+@keyframes homePulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
-.home-tracking-main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.home-tracking-name {
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.6rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-tracking-card:hover .home-tracking-name {
-  color: var(--candora-accent, #8c2f1b);
-  text-decoration: underline;
-}
-
-.home-tracking-sub,
-.home-tracking-status {
-  color: var(--candora-muted, #6f675c);
-  line-height: 1.5;
-}
-
-.home-tracking-count {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.15rem;
-}
-
-.home-tracking-count strong {
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.6rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-tracking-count small {
-  color: var(--candora-muted, #6f675c);
-  font-weight: 700;
-}
-
-.home-topics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--candora-rule, #ddd3c2);
-}
-
-.home-topic {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 1rem 0.9rem 1rem 0;
-  border-top: 1px solid var(--candora-rule, #ddd3c2);
-  color: var(--candora-ink, #1c1917);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.home-topic strong {
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  color: var(--candora-accent, #8c2f1b);
-  white-space: nowrap;
-}
-
-.home-topic:hover span {
-  text-decoration: underline;
-}
-
+/* "평가를 믿을 수 있게" trust grid (templates/index.html #secTrust) */
 .home-trust-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -374,65 +67,13 @@
   text-decoration: underline;
 }
 
-.home-card-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.home-card-link {
-  text-decoration: none;
-}
-
-.home-card {
-  height: 100%;
-  padding: 1.2rem 1.1rem 1.1rem;
-  border: 1px solid var(--candora-rule, #ddd3c2);
-  border-radius: var(--candora-radius, 2px);
-  background: var(--candora-paper-raised, #fffdf8);
-  transition: border-color 0.2s ease;
-}
-
-.home-card:hover {
-  border-color: var(--candora-rule-strong, #1c1917);
-}
-
-.home-card-tag {
-  margin: 0 0 0.6rem;
-  font-size: 0.74rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--candora-muted, #6f675c);
-}
-
-.home-card h3 {
-  margin: 0 0 0.45rem;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.14rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-card p {
-  margin: 0;
-  color: var(--candora-ink-soft, #3f3a35);
-  line-height: 1.6;
-}
-
+/* admin / participation CTA panels (templates/index.html) */
 .home-admin-panel,
 .home-cta-panel {
   padding: 1.2rem;
   border: 1px solid var(--candora-rule, #ddd3c2);
   border-radius: var(--candora-radius, 2px);
   background: var(--candora-paper-raised, #fffdf8);
-}
-
-.home-admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1rem;
 }
 
 .home-cta-panel h2 {
@@ -448,80 +89,49 @@
   color: var(--candora-muted, #6f675c);
 }
 
-@keyframes homeFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* 현 대통령 block rendered by home.js (#homeCurrentPresident) */
+.home-current-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.3rem;
 }
-
-@keyframes homePulse {
-  0%, 100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
+.home-current-name {
+  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  font-weight: 900;
+  color: var(--candora-ink, #1c1917);
+  text-decoration: none;
 }
-
-@media (max-width: 992px) {
-  .home-card-grid,
-  .home-trust-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-topics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.home-current-score {
+  font-weight: 700;
+  color: var(--candora-ink-soft, #3f3a35);
 }
-
-@media (max-width: 768px) {
-  .home-hero-inner {
-    padding: 2.4rem 1rem 1.8rem;
-  }
-
-  .home-subtitle {
-    font-size: 0.97rem;
-  }
-
-  .home-hero-actions .btn {
-    width: 100%;
-  }
-
-  .home-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-metric:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .home-card-grid,
-  .home-trust-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .home-rank-score {
-    font-size: 1.35rem;
-  }
+.home-current-sub {
+  margin: 0.3rem 0 0;
+  color: var(--candora-muted, #6f675c);
 }
-
-.home-current { margin-top: 1.8rem; padding: 1.1rem 0; border-top: 3px double var(--candora-rule-strong,#1c1917); border-bottom: 1px solid var(--candora-rule,#ddd3c2); }
-.home-current-label { margin:0; font-size:.8rem; font-weight:700; letter-spacing:.08em; color:var(--candora-accent,#8c2f1b); }
-.home-current-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem 1rem; margin-top:.3rem; }
-.home-current-name { font-family:var(--candora-font-serif,"Noto Serif KR",serif); font-size:clamp(1.7rem,4vw,2.4rem); font-weight:900; color:var(--candora-ink,#1c1917); text-decoration:none; }
-.home-current-score { font-weight:700; color:var(--candora-ink-soft,#3f3a35); }
-.home-current-sub { margin:.3rem 0 0; color:var(--candora-muted,#6f675c); }
-.home-current-reps { list-style:none; margin:.8rem 0 0; padding:0; }
-.home-current-reps li { display:flex; justify-content:space-between; gap:1rem; padding:.45rem 0; border-top:1px solid var(--candora-rule,#ddd3c2); }
-.home-current-reps a { color:var(--candora-ink,#1c1917); text-decoration:none; min-width:0; overflow-wrap:anywhere; }
-.home-current-reps span { flex:0 0 auto; font-weight:700; }
-.home-current-loading { color:var(--candora-muted,#6f675c); margin:0; }
+.home-current-loading {
+  color: var(--candora-muted, #6f675c);
+  margin: 0;
+}
+.home-current-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.home-unevaluated {
+  align-self: flex-start;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--candora-rule-strong, #1c1917);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--candora-muted, #6f675c);
+}
 
 /* Politician photos (2026-12-23): tone unified near-grayscale so
    photos from different sources sit quietly in the editorial layout. */
@@ -546,27 +156,20 @@
 }
 .home-avatar-rank.home-avatar-empty { font-size: 1.2rem; }
 .home-avatar-current.home-avatar-empty { font-size: 1.8rem; }
-.home-current-head { align-items: center; }
-.home-current-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+
+@media (max-width: 992px) {
+  .home-trust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.home-current-main .home-rank-bar { max-width: 420px; }
-.home-unevaluated {
-  align-self: flex-start;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--candora-rule-strong, #1c1917);
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--candora-muted, #6f675c);
+
+@media (max-width: 768px) {
+  .home-trust-grid {
+    grid-template-columns: 1fr;
+  }
 }
+
 @media (max-width: 640px) {
-  .home-rank-row { gap: 0.6rem; }
-  .home-rank-no { flex-basis: 1.4rem; font-size: 1.2rem; }
   .home-avatar-rank { width: 40px; height: 40px; }
   .home-avatar-current { width: 56px; height: 56px; }
 }

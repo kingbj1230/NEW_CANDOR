@@ -7,10 +7,9 @@
 // home paints from the same sessionStorage caches the list pages use (shared
 // keys) and refreshes in the background when the cache is stale.
 //
-// PUBLIC_ALLOWED_ELECTION_TYPES compatibility: the 국회의원 tab only renders
-// members the public API returned (election_title contains 국회의원). With the
-// default 대통령-only switch the API returns none, so the tab shows the honest
-// "공개 준비 중" state with an empty 17 시·도 map and no fabricated numbers.
+// 국회의원 tab: renders only the members the public API returned
+// (election_title contains 국회의원). While the API returns none, the tab shows
+// an empty 17 시·도 map with a neutral "차례로 공개" note and no fabricated numbers.
 (function () {
   "use strict";
 
@@ -478,7 +477,7 @@
           '<span class="pcard-info">' +
             '<span class="pcard-name">' + escapeHtml(row.candidate_name) + "</span>" +
             '<span class="pcard-meta">' + escapeHtml(person.range) + (row.party ? " · " + escapeHtml(row.party) : "") + "</span>" +
-            '<span class="pcard-meta">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "개</span>" +
+            '<span class="pcard-meta">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · <span class=\"pcard-meta-keep\">세부 항목 " + formatInt(st.evaluated) + "개</span></span>" +
           "</span>" +
           '<span class="pcard-grade grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span>" +
         "</span>" +
@@ -1009,8 +1008,8 @@
         '<div class="sel-name">' + escapeHtml(state.region === "all" ? "전체" : state.region) + "</div>" +
         '<div class="sel-count"><b>' + selectedList.length + "</b><span>명</span></div>" +
         '<div class="sel-bar">' + barSegsHtml(bd) + "</div>" +
-        '<div class="sel-legend">' + (dots || '<span>국회의원 데이터 공개 준비 중</span>') + "</div>" +
-        '<div class="sel-hint">' + (total ? "지도나 아래 칩을 눌러 다른 시·도를 골라요" : "공개 설정이 켜지면 시·도별 국회의원이 표시됩니다") + "</div>";
+        '<div class="sel-legend">' + (dots || '<span>표시할 국회의원이 없습니다</span>') + "</div>" +
+        '<div class="sel-hint">' + (total ? "지도나 아래 칩을 눌러 다른 시·도를 골라요" : "국회의원 공약이 공개되면 시·도별로 표시됩니다") + "</div>";
     }
 
     var rn = document.getElementById("resName"), rf = document.getElementById("resFull"), rc = document.getElementById("resCount"), rb = document.getElementById("resBar"), rk = document.getElementById("resKicker");
@@ -1047,7 +1046,7 @@
     if (grid) {
       if (!list.length) {
         grid.innerHTML = '<div class="empty-note" style="grid-column:1 / -1">' +
-          (total ? "조건에 맞는 국회의원이 없습니다." : "국회의원 공약 데이터는 공개 준비 중입니다. 지도와 지역 칩은 공개 설정(PUBLIC_ALLOWED_ELECTION_TYPES)이 켜지면 자동으로 채워집니다.") +
+          (total ? "조건에 맞는 국회의원이 없습니다." : "국회의원 공약 데이터는 평가가 완료된 공약부터 차례로 공개됩니다.") +
           "</div>";
       } else {
         var show = list.slice(0, state.asmLimit);
@@ -1240,6 +1239,9 @@
       }
     });
     document.addEventListener("click", function (ev) {
+      // 인기 검색 칩 클릭은 무시한다 — 칩 핸들러가 renderDrop()으로 연 드롭다운을
+      // 이 document 핸들러가 "drop 밖 클릭"으로 판정해 즉시 닫아버리던 버그(F1).
+      if (ev.target && ev.target.closest && ev.target.closest("[data-v3-quick]")) return;
       if (!drop.contains(ev.target) && ev.target !== input) drop.classList.remove("open");
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-v3-quick]"), function (chip) {

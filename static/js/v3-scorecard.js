@@ -65,10 +65,6 @@
     var m = String(title || "").match(/제\s*(\d+)\s*대/);
     return m ? m[1] : "";
   }
-  function termLabel(t) {
-    var no = termNo(t.election_title);
-    return (no ? "제" + no + "대 " : "") + (t.election_title || "").replace(/^제\s*\d+\s*대\s*/, "") || "대통령";
-  }
 
   function apiGet(url) {
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {

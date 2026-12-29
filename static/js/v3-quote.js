@@ -113,7 +113,7 @@
     if (typeof util.copyText !== "function") return;
     util.copyText(text).then(function (ok) {
       if (typeof util.toast === "function") {
-        util.toast(ok ? "인용 문구를 복사했어요: " + text : "복사에 실패했어요. 문구를 길게 눌러 복사해 주세요.");
+        util.toast(ok ? "인용 문구를 복사했어요" : "복사에 실패했어요. 문구를 길게 눌러 복사해 주세요.");
       }
     });
   }

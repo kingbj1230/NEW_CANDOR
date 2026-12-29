@@ -90,8 +90,8 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
             self.assertIn(href, self.index)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("css/index.css', v='20261225r1'", self.index)
-        self.assertIn("js/home.js', v='20261229r3'", self.index)
+        self.assertIn("css/index.css', v='20261229r1'", self.index)
+        self.assertIn("js/home.js', v='20261229r4'", self.index)
         self.assertIn("var(--candora-paper,", self.index_css)
         self.assertIn("var(--candora-font-serif,", self.index_css)
 

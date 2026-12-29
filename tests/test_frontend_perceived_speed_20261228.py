@@ -50,7 +50,7 @@ class FrontendPerceivedSpeedTest(unittest.TestCase):
         self.assertIn("writeSessionCache", self.search)
 
     def test_changed_static_assets_bumped(self):
-        self.assertIn("js/home.js', v='20261229r3'", self.index)
+        self.assertIn("js/home.js', v='20261229r4'", self.index)
         self.assertIn("js/browse.js', v='20261228r2'", self.politicians)
         self.assertIn("js/browse.js', v='20261228r2'", self.promises)
         self.assertIn("js/site-search.js', v='20261228r1'", self.layout)

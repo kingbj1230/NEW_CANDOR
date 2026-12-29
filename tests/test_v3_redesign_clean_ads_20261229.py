@@ -116,14 +116,14 @@ class V3HomeStructureTests(unittest.TestCase):
         self.assertIn('id="homeMetrics"', self.index)
         for metric in ("politicians", "promises", "elections", "evaluated"):
             self.assertIn(f'data-metric="{metric}"', self.index)
-        self.assertIn("js/home.js', v='20261229r3'", self.index)
+        self.assertIn("js/home.js', v='20261229r4'", self.index)
         self.assertIn("js/sido-geo.js", self.index)
 
     def test_home_numbers_come_from_public_apis(self):
         for api in ("/api/progress-overview", "/api/politicians", "/api/promises?fields=compact", "/api/recent-evaluations?limit=12"):
             self.assertIn(api, self.home_js)
         # no hard-coded example scores/counts in the template
-        for example in ("3.71", "74.1", "1,588", "640건", "300명"):
+        for example in ("3.71", "74.1", "1,588", "640건", "21회"):
             self.assertNotIn(example, self.index)
 
     def test_assembly_map_is_sgis_cc_by_and_switch_compatible(self):
@@ -135,7 +135,8 @@ class V3HomeStructureTests(unittest.TestCase):
         # assembly members are only what the public API returned (no static 300 roster)
         self.assertIn("isAssemblyType", self.home_js)
         self.assertNotIn("members_v2", self.home_js)
-        self.assertIn("PUBLIC_ALLOWED_ELECTION_TYPES", self.index)
+        # the public-visibility switch stays server-side only — the template no longer names the env var
+        self.assertNotIn("PUBLIC_ALLOWED_ELECTION_TYPES", self.index)
 
     def test_public_visibility_default_still_presidential_only(self):
         from services import public_visibility_service as vis
@@ -502,7 +503,9 @@ class StatBarAndFeedbackFabPolishTests(unittest.TestCase):
         self.assertIn("function setMetricSub", self.home_js)
 
     def test_mobile_feedback_fab_hidden_and_footer_button_opens_modal(self):
-        self.assertIn("@media (max-width:899px){\n  .feedback-fab{display:none}\n}", self.v3_css)
+        # D1 (2026-12-29): the fixed FAB is hidden at every width, PC included; footer button only
+        self.assertIn("\n.feedback-fab{display:none}\n", self.v3_css)
+        self.assertNotIn("@media (max-width:899px){\n  .feedback-fab{display:none}", self.v3_css)
         foot = self.layout.split("<footer", 1)[1].split("</footer>", 1)[0]
         self.assertIn('class="foot-feedback-btn" data-feedback-open', foot)
         # policy pages stay linked from the v3 footer

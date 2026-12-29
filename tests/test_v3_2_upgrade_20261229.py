@@ -82,7 +82,7 @@ class V32TermChipTests(unittest.TestCase):
         card = self.scorecard_tpl.split('id="scCard"', 1)[1].split('<div class="sc-id">', 1)[0]
         self.assertIn('class="sc-termbar" id="scTermbar" hidden', card)
         self.assertIn('aria-label="임기 전환"', card)
-        self.assertIn("js/v3-scorecard.js', v='20261229r2'", self.scorecard_tpl)
+        self.assertIn("js/v3-scorecard.js', v='20261229r3'", self.scorecard_tpl)
 
     def test_scorecard_js_groups_persons_and_renders_chips_only_for_multi_term(self):
         self.assertIn("model.persons = persons;", self.scorecard_js)
@@ -263,7 +263,7 @@ class V32PreservationTests(unittest.TestCase):
         layout = _read("templates", "layout.html")
         self.assertIn("ca-pub-3089186928715025", layout)
         self.assertIn('name="theme-color" content="#F5F4EF"', layout)
-        self.assertIn("css/v3.css', v='20261229r3'", layout)
+        self.assertIn("css/v3.css', v='20261229r4'", layout)
         self.assertIn("js/v3-auth.js', v='20261229r2'", layout)
         self.assertIn('id="feedbackFabBtn"', layout)
         self.assertIn("href=\"#cd-emblem\"", layout)
