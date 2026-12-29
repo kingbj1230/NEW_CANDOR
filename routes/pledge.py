@@ -4,6 +4,7 @@ from routes_bootstrap import bind_core, build_pledge_patch_payload, runtime_erro
 from routes.admin_common import FOREIGN_KEY_DELETE_ERROR, NETWORK_DELETE_ERROR, _unlink_reports_from_pledge
 from services import pledge_source_service as _pledge_source_service
 from services import progress_aggregate_service as _progress_aggregate_service
+from services import progress_stats_service as _progress_stats_service
 from services import public_visibility_service as _public_visibility_service
 from services.public_privacy_service import sanitize_public_payload
 
@@ -473,6 +474,8 @@ def api_pledges():
             app.logger.exception("Unexpected pledge source save error for pledge_id=%s: %s", pledge_id, exc)
             return jsonify({"error": str(exc) if not IS_PRODUCTION else "공약 출처 저장 중 알 수 없는 오류가 발생했습니다."}), 500
 
+    _refresh_pledge_progress_stats(pledge_id)
+
     return jsonify(
         {
             "ok": True,
@@ -667,6 +670,38 @@ def _build_pledge_progress_stats(pledge_ids, candidate_election_ids=None):
     stats = _zero_pledge_progress_stats(pledge_ids)
     if not stats:
         return stats
+
+    if _progress_stats_service.precompute_enabled():
+        # PROGRESS_STATS_PRECOMPUTE=1: read the per-pledge precomputed table
+        # instead of loading every pledge tree. Any missing row (coverage < 100%)
+        # or fetch failure falls back to the live calculation below, so an
+        # incomplete table can never be served/cached as zero stats.
+        try:
+            precomputed = _progress_stats_service.fetch_pledge_stats(
+                list(stats.keys()),
+                supabase_request=_supabase_request,
+            )
+            missing = [pledge_id for pledge_id in stats if pledge_id not in precomputed]
+            if not missing:
+                for pledge_id in stats:
+                    row = precomputed.get(pledge_id) or {}
+                    evaluated_count = int(row.get("evaluated_count") or 0)
+                    stats[pledge_id] = {
+                        "target_count": int(row.get("target_count") or 0),
+                        "evaluated_count": evaluated_count,
+                        "score_sum": float(row.get("score_sum") or 0),
+                        "score_count": evaluated_count,
+                    }
+                return stats
+            app.logger.warning(
+                "api_promises precompute coverage incomplete (%s missing of %s); falling back to live calculation",
+                len(missing),
+                len(stats),
+            )
+        except Exception as exc:
+            app.logger.warning(
+                "api_promises precompute fetch failed; falling back to live calculation: %s", exc
+            )
 
     try:
         try:
@@ -1259,6 +1294,29 @@ def _pledge_tree_needs_rebuild(validated, current_pledge):
     return new_raw_text != current_raw_text
 
 
+def _refresh_pledge_progress_stats(pledge_id):
+    """Best-effort precomputed stats refresh for one pledge (never raises)."""
+    pledge_id_text = str(pledge_id or "").strip()
+    if not pledge_id_text:
+        return False
+    try:
+        node_rows = _fetch_pledge_nodes(pledge_id_text) or []
+        node_ids = [row.get("id") for row in node_rows if row.get("id") is not None]
+        progress_rows = _fetch_progress_rows_for_node_ids(node_ids) if node_ids else []
+    except Exception as exc:
+        app.logger.warning(
+            "pledge progress stats snapshot failed (pledge_id=%s): %s", pledge_id_text, exc
+        )
+        return False
+    return _progress_stats_service.refresh_pledge_stats(
+        pledge_id_text,
+        node_rows=node_rows,
+        progress_rows=progress_rows,
+        supabase_request=_supabase_request,
+        logger=app.logger,
+    )
+
+
 def _fetch_progress_rows_for_node_ids(node_ids):
     rows = []
     for chunk in _chunk_ids_for_in_filter(node_ids):
@@ -1641,6 +1699,7 @@ def api_mypage_pledge_update(pledge_id):
                 )
                 if restore_summary.get("failed"):
                     patch_result["warning"] = "pledge_patch_restore_partial"
+            _refresh_pledge_progress_stats(pledge_id)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         except RuntimeError as exc:
@@ -1744,6 +1803,7 @@ def api_admin_pledge(pledge_id):
                         )
                         if restore_summary.get("failed"):
                             patch_result["warning"] = "pledge_patch_restore_partial"
+                    _refresh_pledge_progress_stats(pledge_id)
                 except ValueError as exc:
                     return jsonify({"error": str(exc)}), 400
                 except RuntimeError as exc:

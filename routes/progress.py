@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from routes_bootstrap import bind_core, runtime_error_response
 from services import progress_aggregate_service as _progress_aggregate_service
+from services import progress_stats_service as _progress_stats_service
 from services import public_visibility_service as _public_visibility_service
 from services.pledge_read_service import (
     derive_progress_status_from_rate as _service_derive_progress_status_from_rate,
@@ -238,6 +239,35 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
     if not ce_ids:
         return stats_by_candidate_election
 
+    if _progress_stats_service.precompute_enabled():
+        # PROGRESS_STATS_PRECOMPUTE=1: one small read of the precomputed rollup
+        # view instead of loading every pledge tree. Falls back to the live
+        # calculation when the view is missing/unreachable or any pledge in the
+        # page has no precomputed row (never caches zero stats on a gap).
+        try:
+            precomputed = _progress_stats_service.fetch_candidate_election_stats(
+                ce_ids,
+                is_admin=is_admin,
+                supabase_request=_supabase_request,
+            )
+            if _progress_stats_service.overview_stats_cover_all(ce_ids, precomputed):
+                for ce_key, stat in precomputed.items():
+                    evaluated_count = int(stat.get("evaluated_count") or 0)
+                    stats_by_candidate_election[ce_key] = {
+                        "target_count": int(stat.get("target_count") or 0),
+                        "evaluated_count": evaluated_count,
+                        "rate_sum": float(stat.get("score_sum") or 0),
+                        "rate_count": evaluated_count,
+                    }
+                return stats_by_candidate_election
+            app.logger.warning(
+                "progress overview precompute coverage incomplete; falling back to live calculation"
+            )
+        except Exception as exc:
+            app.logger.warning(
+                "progress overview precompute fetch failed; falling back to live calculation: %s", exc
+            )
+
     try:
         try:
             pledge_rows, nodes_by_pledge, progress_rows = _progress_aggregate_service.fetch_embedded_progress_snapshot(
@@ -349,6 +379,16 @@ def _sync_pledge_fulfillment_rate(pledge_id, now=None):
         query_params={"id": f"eq.{pledge_id_text}"},
         payload=payload,
         optional_fields={"updated_at"},
+    )
+    # Best-effort precomputed stats refresh (reuses the node/progress snapshot
+    # already loaded above; a failure only logs a warning and never affects the
+    # fulfillment_rate save).
+    _progress_stats_service.refresh_pledge_stats(
+        pledge_id_text,
+        node_rows=node_rows,
+        latest_progress_by_node=latest_progress_by_node,
+        supabase_request=_supabase_request,
+        logger=app.logger,
     )
     return fulfillment_rate
 
