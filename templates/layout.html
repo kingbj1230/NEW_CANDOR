@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v='20261222r7') }}">
     {% block head %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css', v='20261222r4') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/v3.css', v='20261229r2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v3.css', v='20261229r3') }}">
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3089186928715025" crossorigin="anonymous"></script>
 </head>
@@ -59,19 +59,6 @@
                 <a class="{% if current_path.startswith('/promises') %}active{% endif %}" href="/promises">공약</a>
                 <a class="{% if current_path.startswith('/politicians') %}active{% endif %}" href="/politicians">정치인</a>
                 <a class="{% if current_path.startswith('/methodology') %}active{% endif %}" href="/methodology">평가 기준</a>
-                <span class="nav-lock" data-auth-nav="in"{% if not session.get("user_id") %} hidden{% endif %}>
-                    <a href="/candidate">후보자 등록</a>
-                    <a href="/election">선거 등록</a>
-                    <a href="/pledge">공약 등록</a>
-                    {% if is_admin_user %}<a href="/admin/static-pages">페이지 수정</a>{% endif %}
-                </span>
-                <span class="nav-lock" data-auth-nav="out"{% if session.get("user_id") %} hidden{% endif %}>
-                    <a class="app-nav-locked-link" href="/login" data-locked-nav-link aria-label="로그인 후 이용 가능합니다." title="로그인 후 이용 가능합니다.">
-                        <span class="app-nav-lock-label">등록</span>
-                        <span class="app-nav-lock-icon" aria-hidden="true">🔒</span>
-                        <span class="app-nav-lock-chip">로그인 필요</span>
-                    </a>
-                </span>
             </nav>
             <span class="topbar-note">한국 정치 공약 아카이브 · 대선 1~21대</span>
             <div class="top-right">
@@ -80,6 +67,14 @@
                     <input id="siteSearchInput" class="site-search-input" type="search" placeholder="정치인 · 공약 · 선거 검색" aria-label="정치인, 공약, 선거 통합 검색">
                     <div id="siteSearchResults" class="site-search-results" hidden></div>
                 </form>
+                {# [관리자 전용 · 기본 숨김] + 등록 — role=admin 세션에서만 노출한다.
+                   기본은 hidden이고, v3-auth.js applyAdminGate()가 APP_CONTEXT.isAdmin(서버 판정)일 때만 연다.
+                   (data-auth-nav 를 주지 않는다 — 로그인 여부만으로 일반 사용자에게 열리면 안 된다.)
+                   서버에서도 등록 페이지(/candidate, /election, /pledge)는 관리자만 열 수 있다. #}
+                <a class="tb-link tb-admin nav-admin-register" id="btnAdminRegister" href="/candidate" data-admin-only hidden aria-hidden="true" aria-label="관리자 전용 등록">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                    등록
+                </a>
                 <button class="login-btn" id="btnOpenLogin" type="button" aria-haspopup="dialog" data-auth-nav="out"{% if session.get("user_id") %} hidden{% endif %}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c.8-3.5 3.7-5.4 7.2-5.4s6.4 1.9 7.2 5.4"/></svg>
                     로그인
@@ -144,7 +139,10 @@
         <div class="wrap">
             <div class="foot-grid">
                 <div class="foot-brand">
-                    <span class="brand-name">Candora</span>
+                    <span class="foot-brand-row">
+                        <svg class="emblem" width="24" height="24" aria-hidden="true"><use href="#cd-emblem"></use></svg>
+                        <span class="brand-name">Candora</span><span class="brand-dot"></span>
+                    </span>
                     <p>약속은 기록되고, 이행은 숫자로 남습니다. 역대 대선과 국회의 공약을 1차 출처와 함께 검증하는 정치 데이터 아카이브.</p>
                 </div>
                 <div class="foot-col">
@@ -327,7 +325,7 @@
         };
     </script>
     <script defer src="{{ url_for('static', filename='js/userAuth.js', v='20261229r1') }}"></script>
-    <script defer src="{{ url_for('static', filename='js/v3-auth.js', v='20261229r1') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/v3-auth.js', v='20261229r2') }}"></script>
     {% block page_scripts %}{% endblock %}
     <script defer src="{{ url_for('static', filename='js/v3-quote.js', v='20261229r1') }}"></script>
     <script defer src="{{ url_for('static', filename='js/feedback-widget.js', v='20261229r1') }}"></script>

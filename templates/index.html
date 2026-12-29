@@ -52,7 +52,7 @@
 <div class="wrap">
     <div class="stat-strip" id="homeMetrics" role="group" aria-label="Candora 현황 지표 · 평가 항목 (당선인 기준)">
         <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
-        <div class="stat"><span class="stat-label">당선인 평가 완료</span><div class="stat-val" data-metric="terms"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">평가 항목 <span data-metric-sub="evaluatedRatio">…</span></span><div class="stat-val" data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
@@ -74,7 +74,7 @@
             <div class="sec-head">
                 <div>
                     <h2 id="featTitle">대표 성적표</h2>
-                    <p id="featSub">현 대통령과 역대 최고 이행률 임기 · 한 장 성적표로 자세히 보기</p>
+                    <p id="featSub">현 대통령과 역대 최고 이행률 인물 · 인물당 1장(평가 완료 임기 중 최신 임기) · 한 장 성적표로 자세히 보기</p>
                 </div>
                 <div class="sec-tools">
                     <a class="v3-link" href="/scorecard">전체 성적표 →</a>
@@ -104,7 +104,7 @@
             <div class="sec-head">
                 <div>
                     <h2 id="chartTitle">한눈에 보는 역대 이행률</h2>
-                    <p id="chartSub">역대 대통령 당선 임기의 공약 이행 점수 · 당선된 임기 중 평가가 완료된 항목이 있는 경우만 표시합니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+                    <p id="chartSub">역대 대통령 당선인을 1명당 1건으로 묶어 대표 임기(평가 완료 임기 중 가장 최신) 기준으로 표시합니다. 다임기 인물은 성적표·맞비교에서 임기 전환 칩으로 바꿔 볼 수 있습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
                 </div>
                 <div class="sec-tools" id="chartSort"></div>
             </div>
@@ -263,7 +263,7 @@
         </div>
     </section>
 
-    {% if session.get("user_id") %}
+    {% if is_admin_user %}
     <section class="home-cta-v3 home-admin-panel">
         <h2>관리 작업</h2>
         <p>등록·수정 업무를 빠르게 처리할 수 있도록 관리 도구를 모아두었습니다.</p>
@@ -276,9 +276,9 @@
     {% else %}
     <section class="home-cta-v3 home-cta-panel">
         <h2>직접 참여할 수 있어요</h2>
-        <p>로그인하면 후보·선거·공약·이행 평가 정보를 등록·보완하고, 잘못된 내용을 신고할 수 있습니다. 운영 방식과 평가 기준은 평가 기준 페이지에서 확인할 수 있습니다.</p>
+        <p>로그인하면 의견 보내기와 신고, 내 정보 관리 기능을 이용할 수 있습니다. 운영 방식과 평가 기준은 평가 기준 페이지에서 확인할 수 있습니다.</p>
         <div class="home-cta-actions">
-            <a href="/login" class="v3-btn navy">로그인하기</a>
+            {% if not session.get("user_id") %}<a href="/login" class="v3-btn navy">로그인하기</a>{% endif %}
             <a href="/politicians" class="v3-btn ghost">정치인 찾기</a>
             <a href="/progress" class="v3-btn ghost">역대 이행률</a>
         </div>
@@ -293,5 +293,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r2') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r3') }}"></script>
 {% endblock %}

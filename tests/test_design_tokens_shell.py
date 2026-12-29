@@ -52,8 +52,10 @@ class DesignTokensShellTests(unittest.TestCase):
         self.assertIn("var(--candora-paper)", self.main_css)
         self.assertIn("var(--candora-font-serif)", self.main_css)
         self.assertNotIn("명예의 전당", self.layout)
-        self.assertIn("app-nav-lock-chip", self.layout)
-        self.assertIn("로그인 필요", self.layout)
+        # v3.2 — + 등록 버튼은 관리자 전용 게이트(기본 hidden, data-admin-only)로 바뀌었다.
+        self.assertIn("data-admin-only", self.layout)
+        self.assertIn('id="btnAdminRegister"', self.layout)
+        self.assertIn("hidden", self.layout.split('id="btnAdminRegister"', 1)[1].split(">", 1)[0])
         for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"'):
             self.assertIn(href, self.layout)
 

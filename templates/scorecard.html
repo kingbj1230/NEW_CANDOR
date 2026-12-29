@@ -90,6 +90,8 @@
     </div>
 
     <div class="scorecard" id="scCard">
+        <!-- 다임기 인물(박정희 제5~7대 · 이승만 제2~3대)만 노출되는 [제N대] 임기 전환 칩 (v3-scorecard.js) -->
+        <div class="sc-termbar" id="scTermbar" hidden aria-label="임기 전환"></div>
         <div class="sc-id">
             <div class="sc-photo-wrap">
                 <img id="scPhoto" alt="" src="" hidden>
@@ -138,5 +140,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r2') }}"></script>
 {% endblock %}

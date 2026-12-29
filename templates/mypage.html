@@ -15,8 +15,10 @@
             <p>내 프로필과 내가 등록한 후보·공약을 한 번에 관리할 수 있습니다.</p>
         </div>
         <div class="mypage-hero-actions">
+            {% if is_admin_user %}
             <a href="/candidate" class="mypage-link-btn">후보자 등록</a>
             <a href="/pledge" class="mypage-link-btn">공약 등록</a>
+            {% endif %}
             <a href="/methodology" class="mypage-link-btn">평가 기준</a>
             {% if is_admin_user %}
             <a href="/admin/static-pages" class="mypage-link-btn">정적 페이지 수정</a>

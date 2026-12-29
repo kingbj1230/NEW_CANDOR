@@ -18,7 +18,7 @@
     { label: "농림·수산", keywords: ["농림", "수산", "농민"] },
   ];
 
-  var model = { terms: [], loaded: false, byCe: {} };
+  var model = { terms: [], persons: [], personByTermCe: {}, byCe: {}, loaded: false };
 
   function $(id) { return document.getElementById(id); }
   function esc(v) {
@@ -141,6 +141,44 @@
     model.terms = terms;
     model.byCe = {};
     terms.forEach(function (t) { model.byCe[t.ce] = t; });
+    // v3.2 — 인물(정치인) 1명당 1건 묶기: 같은 인물의 여러 임기(박정희 제5~7대, 이승만 제2~3대)를 묶는다.
+    // 대표(기본) 임기는 평가 완료 임기 중 가장 최신(예: 박정희 제7대, 이승만 제3대).
+    var persons = [];
+    var byPerson = {};
+    var personByTermCe = {};
+    terms.forEach(function (t) {
+      var key = t.candidateId || t.name;
+      var p = byPerson[key];
+      if (!p) {
+        p = { key: key, name: t.name, party: t.party, candidateId: t.candidateId, terms: [] };
+        byPerson[key] = p;
+        persons.push(p);
+      }
+      p.terms.push(t);
+      personByTermCe[t.ce] = p;
+    });
+    persons.forEach(function (p) {
+      p.terms.sort(function (a, b) {
+        return String(a.electionDate || "").localeCompare(String(b.electionDate || ""));
+      });
+      p.primary = p.terms[p.terms.length - 1];
+      p.multi = p.terms.length > 1;
+      var nos = p.terms.map(function (t) { return parseInt(termNo(t.electionTitle), 10); }).filter(function (n) { return Number.isFinite(n); });
+      var contiguous = nos.length > 1 && nos.every(function (n, i) { return i === 0 || n === nos[i - 1] + 1; });
+      p.range = nos.length
+        ? (nos.length > 1
+          ? (contiguous ? "제" + nos[0] + "~" + nos[nos.length - 1] + "대" : nos.map(function (n) { return "제" + n + "대"; }).join("·"))
+          : "제" + nos[0] + "대")
+        : p.primary.electionTitle;
+      p.rangeShort = nos.length
+        ? (nos.length > 1
+          ? (contiguous ? nos[0] + "~" + nos[nos.length - 1] + "대" : nos.join("·") + "대")
+          : nos[0] + "대")
+        : "";
+    });
+    model.persons = persons;
+    model.personByTermCe = personByTermCe;
+    model.personByKey = byPerson;
     model.loaded = true;
   }
 
@@ -207,17 +245,45 @@
   function renderPersonStrip(active) {
     var strip = $("personStrip");
     if (!strip) return;
-    strip.innerHTML = model.terms.map(function (t) {
-      var no = termNo(t.electionTitle);
-      return '<button type="button" class="pchip ' + (t.ce === active.ce ? "active" : "") + '" data-ce="' + esc(t.ce) + '">' +
-        '<span class="pchip-initial" aria-hidden="true">' + esc(t.name.charAt(0)) + "</span>" +
-        esc(t.name) + " <small>" + esc(no ? no + "대" : t.electionTitle) + "</small></button>";
+    // 인물 1명당 칩 1개(다임기 인물은 임기 범위 표기). 현재 인물 칩은 현재 보고 있는 임기를 유지한다.
+    var activePerson = model.personByTermCe[active.ce] || null;
+    strip.innerHTML = (model.persons || []).map(function (p) {
+      var isActive = activePerson && p.key === activePerson.key;
+      var target = isActive ? active : p.primary;
+      return '<button type="button" class="pchip ' + (isActive ? "active" : "") + '" data-ce="' + esc(target.ce) + '" aria-pressed="' + (isActive ? "true" : "false") + '">' +
+        '<span class="pchip-initial" aria-hidden="true">' + esc(p.name.charAt(0)) + "</span>" +
+        esc(p.name) + " <small>" + esc(p.rangeShort || ((termNo(p.primary.electionTitle) ? termNo(p.primary.electionTitle) + "대" : p.primary.electionTitle))) + "</small></button>";
     }).join("");
+    // 현재 인물 칩이 보이도록 가로 스트립을 중앙 정렬
+    var actChip = strip.querySelector(".pchip.active");
+    if (actChip && strip.clientWidth > 0) {
+      var sr = strip.getBoundingClientRect(), cr = actChip.getBoundingClientRect();
+      strip.scrollLeft += (cr.left - sr.left) - (sr.width - cr.width) / 2;
+    }
   }
 
   function renderScorecard(term) {
     if (!term) return;
     renderPersonStrip(term);
+    var person = model.personByTermCe[term.ce] || null;
+    // 상세 성적표 맨 위 [제N대] 임기 전환 칩 — 임기가 2개 이상인 인물만 노출 (단임 인물은 미노출)
+    var termbar = $("scTermbar");
+    var scCard = $("scCard");
+    if (scCard) scCard.classList.toggle("has-terms", Boolean(person && person.multi));
+    if (termbar) {
+      if (person && person.multi) {
+        termbar.hidden = false;
+        termbar.innerHTML = '<span class="stb-label">임기</span><div class="term-chips" role="tablist" aria-label="' + esc(person.name) + ' 임기 선택">' +
+          person.terms.map(function (x) {
+            var on = x.ce === term.ce;
+            var no = termNo(x.electionTitle);
+            return '<button type="button" class="term-chip ' + (on ? "active" : "") + '" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-term-switch="' + esc(x.ce) + '" aria-label="' + esc(person.name) + " 제" + esc(no) + '대 성적표 보기"><b>제' + esc(no) + '대</b><span>' + x.pct.toFixed(1) + "%</span></button>";
+          }).join("") + "</div>";
+      } else {
+        termbar.hidden = true;
+        termbar.innerHTML = "";
+      }
+    }
     var crumb = $("scCrumbName");
     if (crumb) crumb.textContent = term.name + (termNo(term.electionTitle) ? " (제" + termNo(term.electionTitle) + "대)" : "");
     var photo = $("scPhoto");
@@ -329,13 +395,16 @@
   function fillSelects() {
     var a = $("cmpA"), b = $("cmpB");
     if (!a || !b) return;
-    var opts = model.terms.map(function (t) {
-      return '<option value="' + esc(t.ce) + '">' + esc(t.name + " · " + t.electionTitle) + "</option>";
+    // 맞비교 선택기도 인물 1명당 1개 옵션 (15개 임기 → 12명). value는 대표(기본) 임기 ce.
+    var opts = (model.persons || []).map(function (p) {
+      return '<option value="' + esc(p.primary.ce) + '">' + esc(p.name + " · " + p.range) + "</option>";
     }).join("");
     a.innerHTML = opts;
     b.innerHTML = opts;
-    a.value = compareState.a;
-    b.value = compareState.b;
+    var pa = model.personByTermCe[compareState.a];
+    var pb = model.personByTermCe[compareState.b];
+    a.value = pa ? pa.primary.ce : "";
+    b.value = pb ? pb.primary.ce : "";
   }
 
   function compareParams() {
@@ -348,6 +417,11 @@
     if (!model.byCe[bCe] || bCe === aCe) {
       var other = list.filter(function (t) { return t.ce !== aCe; })[0];
       bCe = other ? other.ce : aCe;
+    }
+    var pa = model.personByTermCe[aCe], pb = model.personByTermCe[bCe];
+    if (pa && pb && pa.key === pb.key) {
+      var another = (model.persons || []).filter(function (p) { return p.key !== pa.key; })[0];
+      if (another) bCe = another.primary.ce;
     }
     compareState.a = aCe;
     compareState.b = bCe;
@@ -384,6 +458,16 @@
     var hero = function (t, side) {
       var color = side === "a" ? "var(--series-a)" : "var(--series-b)";
       var img = safeImageUrl(t.image);
+      // 다임기 인물만 맞비교 카드에 [제N대] 임기 전환 칩 노출 (단임 인물은 미노출)
+      var p = model.personByTermCe[t.ce];
+      var termChips = (p && p.multi)
+        ? '<div class="ch-terms" role="tablist" aria-label="' + esc(p.name) + ' 임기 선택">' +
+          p.terms.map(function (x) {
+            var on = x.ce === t.ce;
+            var no = termNo(x.electionTitle);
+            return '<button type="button" class="ch-term ' + (on ? "active" : "") + '" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-cmp-term="' + side + ":" + esc(x.ce) + '" aria-label="' + esc(p.name) + " 제" + esc(no) + '대 비교">제' + esc(no) + "대</button>";
+          }).join("") + "</div>"
+        : "";
       return '<div class="cmp-hero ' + side + '" style="--sc:' + color + '">' +
         '<div class="ch-photo-wrap">' + (img
           ? '<img src="' + esc(img) + '" alt="' + esc(t.name) + '" width="70" height="86" loading="lazy" decoding="async">'
@@ -391,6 +475,7 @@
           '<span class="ch-tag">' + side.toUpperCase() + "</span></div>" +
         "<h3>" + esc(t.name) + "</h3>" +
         '<p class="ch-meta">' + esc(t.electionTitle) + (t.party ? " · " + esc(t.party) : "") + " · " + esc(t.statusLabel) + "</p>" +
+        termChips +
         '<div class="ch-big"><b>' + t.pct.toFixed(1) + '%</b><small>' + fmtScore(t.score) + "점 / 5 · 등급 " + esc(t.band.g) + "</small></div>" +
         '<span class="bar"><i style="width:' + t.pct.toFixed(1) + "%;background:" + color + '"></i></span>' +
         '<a class="ch-link" href="/scorecard?ce=' + encodeURIComponent(t.ce) + '">성적표 자세히 →</a>' +
@@ -568,10 +653,48 @@
     }
   }
 
+  function personKeyOfCe(ce) {
+    var p = model.personByTermCe[ce];
+    return p ? p.key : "";
+  }
+
+  function otherPersonPrimaryCe(key) {
+    var other = (model.persons || []).filter(function (p) { return p.key !== key; })[0];
+    return other ? other.primary.ce : "";
+  }
+
   function bindCompare() {
     var a = $("cmpA"), b = $("cmpB");
-    if (a) a.addEventListener("change", function () { compareState.a = a.value; if (compareState.a === compareState.b) { compareState.b = model.terms.filter(function (t) { return t.ce !== compareState.a; })[0].ce; } renderCompare(); });
-    if (b) b.addEventListener("change", function () { compareState.b = b.value; if (compareState.a === compareState.b) { compareState.a = model.terms.filter(function (t) { return t.ce !== compareState.b; })[0].ce; } renderCompare(); });
+    if (a) a.addEventListener("change", function () {
+      compareState.a = a.value;
+      if (personKeyOfCe(compareState.a) === personKeyOfCe(compareState.b)) {
+        var altB = otherPersonPrimaryCe(personKeyOfCe(compareState.a));
+        if (altB) compareState.b = altB;
+      }
+      renderCompare();
+    });
+    if (b) b.addEventListener("change", function () {
+      compareState.b = b.value;
+      if (personKeyOfCe(compareState.a) === personKeyOfCe(compareState.b)) {
+        var altA = otherPersonPrimaryCe(personKeyOfCe(compareState.b));
+        if (altA) compareState.a = altA;
+      }
+      renderCompare();
+    });
+    // v3.2 맞비교 카드 [제N대] 임기 전환 칩 — 그 임기의 점수·공약·표본·인용 문구가 즉시 전환된다.
+    var heroes = $("cmpHeroes");
+    if (heroes) heroes.addEventListener("click", function (ev) {
+      var chip = ev.target && ev.target.closest ? ev.target.closest("[data-cmp-term]") : null;
+      if (!chip) return;
+      var parts = String(chip.getAttribute("data-cmp-term") || "").split(":");
+      var side = parts[0], ce = parts[1];
+      if (!model.byCe[ce]) return;
+      if (side === "a") compareState.a = ce;
+      else if (side === "b") compareState.b = ce;
+      else return;
+      if (compareState.a === compareState.b) return;
+      renderCompare();
+    });
     var swap = $("cmpSwap");
     if (swap) swap.addEventListener("click", function () {
       var tmp = compareState.a; compareState.a = compareState.b; compareState.b = tmp;
@@ -596,16 +719,29 @@
     });
   }
 
+  function switchTerm(ce) {
+    var term = model.byCe[ce];
+    if (!term) return;
+    try { window.history.replaceState(null, "", "/scorecard?ce=" + encodeURIComponent(term.ce)); } catch (_e) {}
+    renderScorecard(term);
+  }
+
   function bindScorecard() {
     var strip = $("personStrip");
     if (strip) {
       strip.addEventListener("click", function (ev) {
         var btn = ev.target && ev.target.closest ? ev.target.closest("[data-ce]") : null;
         if (!btn) return;
-        var term = model.byCe[btn.getAttribute("data-ce")];
-        if (!term) return;
-        try { window.history.replaceState(null, "", "/scorecard?ce=" + encodeURIComponent(term.ce)); } catch (_e) {}
-        renderScorecard(term);
+        switchTerm(btn.getAttribute("data-ce"));
+      });
+    }
+    // v3.2 상세 성적표 맨 위 [제N대] 임기 전환 칩
+    var termbar = $("scTermbar");
+    if (termbar) {
+      termbar.addEventListener("click", function (ev) {
+        var chip = ev.target && ev.target.closest ? ev.target.closest("[data-term-switch]") : null;
+        if (!chip) return;
+        switchTerm(chip.getAttribute("data-term-switch"));
       });
     }
   }

@@ -80,8 +80,11 @@ class TrustAndTerminologyTests(unittest.TestCase):
         self.assertNotIn('"노드 없음"', self.detail_js)
 
     def test_locked_registration_menu_explains_login(self):
-        self.assertIn("app-nav-lock-chip", self.layout)
-        self.assertIn("로그인 필요", self.layout)
+        # v3.2 — 등록 진입은 로그인 잠금 배너 대신 관리자(role=admin) 전용 게이트로 숨긴다.
+        self.assertIn("data-admin-only", self.layout)
+        self.assertIn('id="btnAdminRegister"', self.layout)
+        self.assertNotIn("app-nav-lock-chip", self.layout)
+        self.assertNotIn("data-locked-nav-link", self.layout)
 
 
 if __name__ == "__main__":

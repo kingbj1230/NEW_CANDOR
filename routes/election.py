@@ -4,7 +4,7 @@ from routes.admin_common import FOREIGN_KEY_DELETE_ERROR, NETWORK_DELETE_ERROR, 
 bind_core(globals())
 
 @app.route("/election")
-@login_required
+@admin_page_required  # v3.2 — 등록 페이지는 관리자(role=admin) 전용. 비로그인은 /login 으로, 일반 로그인 사용자는 404.
 def election_page():
     return render_template("election.html")
 

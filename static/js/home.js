@@ -289,6 +289,62 @@
     })[0] || null;
   }
 
+  /* ---------------- 인물(정치인) 묶기 — v3.2 ----------------
+     임기별 카드 중복 제거: 역대 대통령 15개 평가 완료 임기 = 12명.
+     한 사람이 여러 임기를 가진 경우(박정희 제5~7대, 이승만 제2~3대)는
+     카드·랭킹·검색에서 인물 1건으로만 보여주고, 성적표·맞비교의
+     [제N대] 임기 전환 칩으로 임기를 바꾼다.
+     - 대표(기본) 임기: 평가 완료 임기 중 가장 최신(대선일 기준)
+     - range / rangeShort: 보유 임기 범위 라벨 (예: 제5~7대 / 5~7대) */
+  function personKeyOf(row) {
+    return String(row?.candidate_id || row?.candidate_name || "");
+  }
+
+  function electionNoOf(title) {
+    var m = String(title || "").match(/제\s*(\d+)\s*대/);
+    return m ? parseInt(m[1], 10) : NaN;
+  }
+
+  function groupPersons(rows) {
+    var byPerson = {};
+    var list = [];
+    (rows || []).forEach(function (row) {
+      var key = personKeyOf(row);
+      if (!key) return;
+      var p = byPerson[key];
+      if (!p) {
+        p = { key: key, name: row.candidate_name, party: row.party || "", candidateId: row.candidate_id || "", terms: [] };
+        byPerson[key] = p;
+        list.push(p);
+      }
+      p.terms.push(row);
+    });
+    list.forEach(function (p) {
+      p.terms.sort(function (a, b) {
+        return String(a.election_date || "").localeCompare(String(b.election_date || ""));
+      });
+      p.primary = p.terms[p.terms.length - 1]; // 대선일 오름차순의 마지막 = 가장 최신 임기
+      p.multi = p.terms.length > 1;
+      var nos = p.terms.map(function (r) { return electionNoOf(r.election_title); }).filter(function (n) { return Number.isFinite(n); });
+      var contiguous = nos.length > 1 && nos.every(function (n, i) { return i === 0 || n === nos[i - 1] + 1; });
+      p.range = nos.length
+        ? (nos.length > 1
+          ? (contiguous ? "제" + nos[0] + "~" + nos[nos.length - 1] + "대" : nos.map(function (n) { return "제" + n + "대"; }).join("·"))
+          : "제" + nos[0] + "대")
+        : String(p.primary.election_title || "");
+      p.rangeShort = nos.length
+        ? (nos.length > 1
+          ? (contiguous ? nos[0] + "~" + nos[nos.length - 1] + "대" : nos.join("·") + "대")
+          : nos[0] + "대")
+        : "";
+    });
+    return list;
+  }
+
+  function evaluatedPersons() {
+    return groupPersons(evaluatedWinnerTerms());
+  }
+
   function pledgesByCe() {
     var map = {};
     var rows = Array.isArray(state.promises?.promises) ? state.promises.promises : [];
@@ -348,12 +404,19 @@
       var metricRows = evaluatedRows.length ? evaluatedRows : presidentRows;
       var evaluatedSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.evaluated_count || 0); }, 0);
       var targetSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.target_count || 0); }, 0);
-      // 당선인 평가 완료 임기 = 평가가 시작된(evaluated_count>0, 점수 있음) 당선 행 수
-      var completedTerms = evaluatedRows.filter(function (row) {
+      // 평가가 시작된(evaluated_count>0, 점수 있음) 당선 임기 → 인물 1명당 1건으로 묶어 센다.
+      // v3.2 통계 바: 21회 역대 대선 / 12명 대통령 당선인 · 15개 임기 / 640건 공약 · 세부 1,588항목 / 100% 평가 항목
+      var completedTermRows = evaluatedRows.filter(function (row) {
         return Number(row?.evaluated_count || 0) > 0 && row?.avg_progress != null;
-      }).length;
+      });
+      var personKeys = {};
+      completedTermRows.forEach(function (row) {
+        var key = personKeyOf(row);
+        if (key) personKeys[key] = true;
+      });
       var completionRate = targetSum > 0 ? Math.round((evaluatedSum / targetSum) * 100) : 0;
-      setMetric("terms", formatInt(completedTerms), "개 임기");
+      setMetric("persons", formatInt(Object.keys(personKeys).length), "명");
+      setMetricSub("terms", formatInt(completedTermRows.length));
       setMetric("evaluated", formatInt(completionRate), "%");
       setMetricSub("target", formatInt(targetSum));
       setMetricSub("evaluatedRatio", formatInt(evaluatedSum) + " / " + formatInt(targetSum));
@@ -372,22 +435,22 @@
     return '<span class="' + cls + ' pcard-photo-empty" aria-hidden="true">' + escapeHtml(name.charAt(0) || "?") + "</span>";
   }
 
-  function featuredTerms() {
-    var evaluated = evaluatedWinnerTerms().slice().sort(function (a, b) {
-      return Number(b.avg_progress) - Number(a.avg_progress);
+  function featuredPersons() {
+    // 인물 1명당 카드 1장 — 대표(기본) 임기 기준. 현 대통령 인물을 먼저, 나머지는 대표 임기 점수순.
+    var persons = evaluatedPersons().slice().sort(function (a, b) {
+      return Number(b.primary.avg_progress) - Number(a.primary.avg_progress);
     });
     var current = latestWinnerTerm();
+    var currentKey = current ? personKeyOf(current) : "";
     var picked = [];
     var seen = {};
-    function push(row) {
-      if (!row) return;
-      var key = String(row.candidate_election_id || row.candidate_id || "");
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      picked.push(row);
+    function push(p) {
+      if (!p || seen[p.key]) return;
+      seen[p.key] = true;
+      picked.push(p);
     }
-    if (current && isEvaluatedRow(current)) push(current);
-    evaluated.forEach(push);
+    persons.forEach(function (p) { if (p.key === currentKey) push(p); });
+    persons.forEach(push);
     return picked.slice(0, 4);
   }
 
@@ -396,24 +459,25 @@
     if (!grid) return;
     var byCe = pledgesByCe();
     var current = latestWinnerTerm();
-    var list = featuredTerms();
+    var list = featuredPersons();
     if (!list.length) {
       grid.innerHTML = '<p class="empty-note">아직 평가가 완료된 대통령 임기가 없습니다.</p>';
       updateScrollHint();
       return;
     }
-    grid.innerHTML = list.map(function (row) {
+    grid.innerHTML = list.map(function (person) {
+      var row = person.primary;
       var st = termStats(row, byCe);
       var isCurrent = current && String(current.candidate_election_id) === String(row.candidate_election_id);
       var href = "/scorecard?ce=" + encodeURIComponent(String(row.candidate_election_id || ""));
-      return '<a class="pcard" href="' + href + '" aria-label="' + escapeHtml(row.candidate_name) + ' 한 장 성적표 보기">' +
+      return '<a class="pcard" href="' + href + '" aria-label="' + escapeHtml(person.name) + " " + escapeHtml(person.range) + ' 한 장 성적표 보기">' +
         '<span class="pcard-top">' +
           '<span class="pcard-photo-wrap">' + heroImageMarkup(row, "pcard-photo") +
             (isCurrent ? '<span class="pcard-badge">현 대통령</span>' : "") +
           "</span>" +
           '<span class="pcard-info">' +
             '<span class="pcard-name">' + escapeHtml(row.candidate_name) + "</span>" +
-            '<span class="pcard-meta">' + escapeHtml(row.election_title || "") + (row.party ? " · " + escapeHtml(row.party) : "") + "</span>" +
+            '<span class="pcard-meta">' + escapeHtml(person.range) + (row.party ? " · " + escapeHtml(row.party) : "") + "</span>" +
             '<span class="pcard-meta">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "개</span>" +
           "</span>" +
           '<span class="pcard-grade grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span>" +
@@ -476,12 +540,12 @@
         '<button type="button" data-chart-sort="era" class="' + (state.chartSort === "era" ? "active" : "") + '">대수순</button>' +
         "</div>";
     }
-    var list = evaluatedWinnerTerms().slice();
+    var list = evaluatedPersons();
     if (state.chartSort === "score") {
-      list.sort(function (a, b) { return Number(b.avg_progress) - Number(a.avg_progress); });
+      list.sort(function (a, b) { return Number(b.primary.avg_progress) - Number(a.primary.avg_progress); });
     } else {
       list.sort(function (a, b) {
-        return String(b.election_date || "").localeCompare(String(a.election_date || ""));
+        return String(b.primary.election_date || "").localeCompare(String(a.primary.election_date || ""));
       });
     }
     if (!list.length) {
@@ -491,29 +555,30 @@
     var current = latestWinnerTerm();
     var byCe = pledgesByCe();
     var show = state.chartAll ? list : list.slice(0, CHART_LIMIT);
-    var rows = show.map(function (row, i) {
+    var rows = show.map(function (person, i) {
+      var row = person.primary;
       var st = termStats(row, byCe);
       var isCurrent = current && String(current.candidate_election_id) === String(row.candidate_election_id);
       var href = "/scorecard?ce=" + encodeURIComponent(String(row.candidate_election_id || ""));
-      return '<a class="rank-row" href="' + href + '">' +
+      return '<a class="rank-row" href="' + href + '" aria-label="' + escapeHtml(person.name) + " " + escapeHtml(person.range) + ' 성적표 보기">' +
         '<span class="rank-no num">' + pad2(i + 1) + "</span>" +
         avatarMarkup(row, "home-avatar-rank rank-photo", 30) +
         '<span class="rank-mid">' +
           '<span class="rank-top"><b>' + escapeHtml(row.candidate_name) + "</b>" +
-            '<span class="rank-meta">' + escapeHtml(row.election_title || "") + (row.party ? " · " + escapeHtml(row.party) : "") +
-            " · " + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "개</span></span>" +
+            '<span class="rank-meta">' + escapeHtml(person.range) + (row.party ? " · " + escapeHtml(row.party) : "") + "</span></span>" +
           scoreBarMarkup(st.score, true) +
+          '<span class="rank-sample">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "/" + formatInt(st.target) + "개</span>" +
         "</span>" +
         '<span class="rank-val"><b>' + st.pct.toFixed(1) + "%</b><small>" + formatScore(st.score) + "점 " +
           '<span class="grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span></small></span>" +
         "</a>";
     }).join("");
-    var moreLabel = state.chartAll ? "접기" : "전체 " + list.length + "개 임기 보기";
-    var allWinners = winnerTerms().length;
-    var unevaluated = allWinners - list.length;
+    var moreLabel = state.chartAll ? "접기" : "전체 " + list.length + "명 보기";
+    var allWinnerPersons = groupPersons(winnerTerms()).length;
+    var unevaluated = Math.max(0, allWinnerPersons - list.length);
     var note = unevaluated > 0
-      ? '<p class="section-note">평가가 완료되지 않은 당선 임기 ' + unevaluated + '건은 순위에 넣지 않았습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>'
-      : '<p class="section-note">모든 당선 임기의 세부 이행항목 평가가 완료됐습니다. 임기 중 대통령과 종료 임기는 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</p>';
+      ? '<p class="section-note">평가가 완료되지 않은 당선인 ' + unevaluated + '명은 순위에 넣지 않았습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다. 여러 임기를 가진 인물은 평가 완료 임기 중 가장 최신 임기를 대표로 표시합니다.</p>'
+      : '<p class="section-note">모든 당선인의 세부 이행항목 평가가 완료됐습니다. 임기 중 대통령과 종료 임기는 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</p>';
     card.innerHTML = rows + '<div class="rank-more"><button type="button" data-chart-more>' + moreLabel + "</button></div>" + note;
   }
 
@@ -1109,14 +1174,39 @@
     function items() {
       var out = [];
       var pols = Array.isArray(state.politicians?.politicians) ? state.politicians.politicians : [];
-      var terms = {};
-      evaluatedWinnerTerms().forEach(function (row) { terms[String(row.candidate_id || "")] = row; });
+      var nameById = {};
+      pols.forEach(function (p) { if (p && p.id) nameById[String(p.id)] = p.name || ""; });
+      // 인물(당선인)은 1명당 1건으로 묶는다 — 평가 완료 임기 15개 → 인물 12명.
+      // 대표(가장 최신) 임기 기준으로 보여주고 /scorecard?ce=<대표 임기 ce>로 연결한다.
+      var persons = evaluatedPersons();
+      var personById = {};
+      persons.forEach(function (p) { if (p.candidateId) personById[String(p.candidateId)] = p; });
+      var seenPersons = {};
+      function pushPerson(person) {
+        if (!person || seenPersons[person.key]) return;
+        seenPersons[person.key] = true;
+        var pr = person.primary;
+        var st = termStats(pr, pledgesByCe());
+        out.push({
+          kind: "대통령",
+          label: person.name + " · " + person.range + " 대통령",
+          sub: [person.party, person.range + " " + st.pct.toFixed(1) + "% (" + formatScore(st.score) + "점)",
+            person.multi ? person.terms.length + "개 임기" : ""].filter(Boolean).join(" · "),
+          href: "/scorecard?ce=" + encodeURIComponent(String(pr.candidate_election_id || "")),
+        });
+      }
       pols.forEach(function (p) {
-        if (p && p.name) out.push({ kind: "정치인", label: p.name, sub: p.election_title || p.party || "", href: terms[String(p.id)] ? "/scorecard?c=" + encodeURIComponent(String(p.id)) : "/politicians/" + encodeURIComponent(String(p.id)) });
+        if (!p || !p.name) return;
+        var person = personById[String(p.id)] || null;
+        if (person) { pushPerson(person); return; }
+        out.push({ kind: "정치인", label: p.name, sub: p.election_title || p.party || "", href: "/politicians/" + encodeURIComponent(String(p.id)) });
       });
+      // 평가 완료 당선인이 /api/politicians 목록에 없어도 인물 1건은 남긴다.
+      persons.forEach(pushPerson);
       var ple = Array.isArray(state.promises?.promises) ? state.promises.promises : [];
       ple.forEach(function (p) {
-        if (p && p.promise_title) out.push({ kind: "공약", label: p.promise_title, sub: p.category || "", href: "/promises/" + encodeURIComponent(String(p.pledge_id || "")) });
+        if (!p || !p.promise_title) return;
+        out.push({ kind: "공약", label: p.promise_title, sub: [nameById[String(p.candidate_id || "")], p.election_title, p.category].filter(Boolean).join(" · "), href: "/promises/" + encodeURIComponent(String(p.pledge_id || "")) });
       });
       return out;
     }

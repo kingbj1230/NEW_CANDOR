@@ -487,7 +487,7 @@ def api_pledges():
     ), 201
 
 @app.route("/pledge")
-@login_required
+@admin_page_required  # v3.2 — 등록 페이지는 관리자(role=admin) 전용. 비로그인은 /login 으로, 일반 로그인 사용자는 404.
 def pledge_page():
     return render_template("pledge.html")
 

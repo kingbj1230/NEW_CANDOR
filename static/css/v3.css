@@ -1533,3 +1533,44 @@ a.pl-title{text-decoration:none}
   #main.v3-main > .paste-guide,
   #main.v3-main > .login-form{padding-left:32px; padding-right:32px}
 }
+
+/* =========================================================
+   v3.2 — 인물별 1장 묶기 · 임기 전환 칩 · 관리자 전용 +등록 · 푸터 엠블럼
+   (redesign_preview v3.2 1:1)
+   ========================================================= */
+
+/* [관리자 전용 · 기본 숨김] + 등록 버튼 — role=admin 세션에서만 hidden 해제 (v3-auth.js applyAdminGate) */
+.tb-link[hidden], [data-admin-only][hidden]{display:none !important}
+.tb-admin{background:var(--navy); color:#fff; border-color:var(--navy)}
+.tb-admin:hover{background:var(--navy-2); border-color:var(--navy-2); color:#fff}
+.nav-admin-register{height:40px; padding:0 13px; font-weight:700; flex:none}
+
+/* 푸터 브랜드 숨은 C 체크 엠블럼 (헤더 #cd-emblem 24px) */
+.foot-brand-row{display:inline-flex; align-items:center; gap:7px}
+.foot-brand-row .emblem{width:24px; height:24px; border-radius:7px; flex:none}
+.foot-brand-row .brand-dot{transform:none}
+
+/* 상세 성적표 맨 위 [제N대] 임기 전환 칩 — 임기가 2개 이상인 인물만 노출 */
+.sc-termbar{align-items:center; gap:8px; padding-bottom:12px; border-bottom:1px solid var(--line-2); min-width:0}
+.sc-termbar:not([hidden]){display:flex}
+.sc-termbar[hidden]{display:none !important}
+.stb-label{flex:none; font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--muted)}
+.term-chips{display:flex; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; padding:1px 0}
+.term-chips::-webkit-scrollbar{display:none}
+.term-chip{flex:none; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; height:34px; line-height:1; min-height:34px; gap:5px; padding:0 12px; border:1px solid var(--line); border-radius:99px; background:#FBFAF7; color:var(--ink-2); font-size:12.5px; font-weight:700; cursor:pointer; transition:background .15s, border-color .15s, color .15s}
+.term-chip b{display:inline-flex; align-items:center; font-weight:800; line-height:1; letter-spacing:-.01em}
+.term-chip span{display:inline-flex; align-items:center; font-size:11px; font-weight:600; line-height:1; color:var(--muted); font-variant-numeric:tabular-nums}
+.term-chip:hover{border-color:#C9C4B6}
+.term-chip.active{background:var(--navy); border-color:var(--navy); color:#fff}
+.term-chip.active span{color:rgba(255,255,255,.78)}
+
+/* 맞비교 카드 임기 전환 칩 */
+.cmp-hero .ch-terms{display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-top:5px}
+.cmp-hero .ch-term{height:24px; padding:0 8px; border-radius:99px; border:1px solid var(--line); background:#FBFAF7; font-size:10.5px; font-weight:700; color:var(--ink-2); white-space:nowrap; cursor:pointer}
+.cmp-hero .ch-term.active{background:var(--sc,var(--series-a)); border-color:var(--sc,var(--series-a)); color:#fff}
+
+@media (min-width:900px){
+  /* 다임기 인물에만 임기 전환 칩 줄이 맨 위(양열 전체)에 추가된다 (v3-scorecard.js가 .has-terms 토글) */
+  .scorecard.has-terms{grid-template-areas:"term term" "id gauge" "metrics metrics"}
+  .sc-termbar{grid-area:term}
+}

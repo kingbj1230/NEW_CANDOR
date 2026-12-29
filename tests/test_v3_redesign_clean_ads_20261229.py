@@ -116,7 +116,7 @@ class V3HomeStructureTests(unittest.TestCase):
         self.assertIn('id="homeMetrics"', self.index)
         for metric in ("politicians", "promises", "elections", "evaluated"):
             self.assertIn(f'data-metric="{metric}"', self.index)
-        self.assertIn("js/home.js', v='20261229r2'", self.index)
+        self.assertIn("js/home.js', v='20261229r3'", self.index)
         self.assertIn("js/sido-geo.js", self.index)
 
     def test_home_numbers_come_from_public_apis(self):
@@ -475,13 +475,14 @@ class StatBarAndFeedbackFabPolishTests(unittest.TestCase):
 
     def test_stat_strip_is_single_row_four_cells_like_v3_preview(self):
         self.assertIn('id="homeMetrics"', self.index)
-        for metric in ("elections", "terms", "promises", "evaluated"):
+        for metric in ("elections", "persons", "promises", "evaluated"):
             self.assertIn(f'data-metric="{metric}"', self.index)
         # legacy 2×2 / dt-dd stacked markup is gone
         self.assertNotIn('<dt>정치인</dt>', self.index)
         self.assertNotIn('<dt>평가 항목 (당선인 기준)</dt>', self.index)
         # labels of the preview bar (numbers are filled from the APIs at runtime)
-        for label in ("역대 대선", "당선인 평가 완료", 'data-metric-sub="target"', 'data-metric-sub="evaluatedRatio"'):
+        for label in ("역대 대선", "대통령 당선인 · ", 'data-metric-sub="terms"',
+                      'data-metric-sub="target"', 'data-metric-sub="evaluatedRatio"'):
             self.assertIn(label, self.index)
         self.assertNotIn("1,588", self.index)
         # CSS: one row of 4 columns everywhere, number + unit share one baseline
@@ -491,7 +492,9 @@ class StatBarAndFeedbackFabPolishTests(unittest.TestCase):
 
     def test_stat_bar_values_come_from_public_apis(self):
         self.assertIn('setMetric("elections", formatInt(Object.keys(elections).length), "회")', self.home_js)
-        self.assertIn('setMetric("terms", formatInt(completedTerms), "개 임기")', self.home_js)
+        # v3.2 — 15개 임기 → 인물 12명으로 묶어 세고, 라벨에 15개 임기를 함께 표시
+        self.assertIn('setMetric("persons", formatInt(Object.keys(personKeys).length), "명")', self.home_js)
+        self.assertIn('setMetricSub("terms", formatInt(completedTermRows.length))', self.home_js)
         self.assertIn('setMetric("promises", formatInt(promises.length), "건")', self.home_js)
         self.assertIn('setMetric("evaluated", formatInt(completionRate), "%")', self.home_js)
         self.assertIn('setMetricSub("target", formatInt(targetSum))', self.home_js)

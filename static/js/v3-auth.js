@@ -340,7 +340,22 @@
       if (emailEl) emailEl.textContent = emailText;
     }
 
+    // ----- 관리자 전용 '+ 등록' 게이트 (v3.2) -----
+    // 헤더의 등록 버튼([data-admin-only])은 비로그인·일반 사용자(role !== 'admin')에게
+    // 완전 숨김(hidden)이고, 관리자 계정(role=admin)으로 로그인한 세션에서만 노출한다.
+    // 서버 렌더 APP_CONTEXT.isAdmin(_session_is_admin 판정)을 먼저 보고,
+    // 프로필 API(/api/mypage/profile)가 관리자(is_admin/role=admin)를 확인해 주면 그것도 반영한다.
+    // UI 숨김은 보조 수단이며 등록 페이지·API는 서버에서도 관리자 권한을 검증한다.
+    function setAdminGate(flag) {
+      var admin = flag === true;
+      document.querySelectorAll("[data-admin-only]").forEach(function (el) {
+        el.hidden = !admin;
+        el.setAttribute("aria-hidden", admin ? "false" : "true");
+      });
+    }
     var ctx = window.APP_CONTEXT || {};
+    setAdminGate(ctx.isAdmin === true);
+
     if (ctx.userId) {
       var emailForPaint = ctx.email || "";
       paintAcct(emailForPaint ? emailForPaint.split("@")[0] : "내 계정", emailForPaint);
@@ -349,6 +364,10 @@
         .then(function (payload) {
           var profile = payload && payload.profile ? payload.profile : null;
           if (profile) paintAcct(profile.nickname, profile.email || emailForPaint);
+          var role = String((profile && profile.role) || "").toLowerCase();
+          if (payload && (payload.is_admin === true || role === "admin" || role === "super_admin")) {
+            setAdminGate(true);
+          }
         })
         .catch(function () {});
     }

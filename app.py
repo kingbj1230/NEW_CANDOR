@@ -1593,6 +1593,31 @@ def api_admin_required(view):
     return wrapped_view
 
 
+def admin_page_required(view):
+    """v3.2 — registration pages (/candidate, /election, /pledge) are admin-only.
+
+    The header '+ 등록' entry is hidden for everyone except a role=admin session
+    (v3-auth.js applyAdminGate, default hidden in layout.html), and this server
+    guard stops a logged-in non-admin session from opening a registration page
+    by URL (404, the same pattern as /admin/static-pages). Anonymous visitors
+    keep the existing redirect to /login.
+
+    Note: the legacy registration write APIs underneath (e.g. POST /api/pledges,
+    /api/candidate-admin/*, /api/upload-image) still check login only. Tightening
+    those to role=admin is left as a separate follow-up so the existing admin
+    flow and its regression tests keep working in this draft PR.
+    """
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if not _session_user_id():
+            return redirect(url_for("login_page"))
+        if not _session_is_admin(strict=True):
+            abort(404)
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
 @app.errorhandler(RuntimeError)
 def handle_runtime_error(exc):
     error_id = uuid4().hex
