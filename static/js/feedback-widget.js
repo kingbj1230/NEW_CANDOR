@@ -99,6 +99,9 @@
     }
 
     fabBtn.addEventListener("click", () => openModal());
+    document.querySelectorAll("[data-feedback-open]").forEach((el) => {
+      el.addEventListener("click", () => openModal());
+    });
     modal.addEventListener("click", (event) => {
       if (event.target.closest("[data-feedback-close]")) closeModal();
     });

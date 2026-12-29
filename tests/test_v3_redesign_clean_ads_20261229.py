@@ -116,7 +116,7 @@ class V3HomeStructureTests(unittest.TestCase):
         self.assertIn('id="homeMetrics"', self.index)
         for metric in ("politicians", "promises", "elections", "evaluated"):
             self.assertIn(f'data-metric="{metric}"', self.index)
-        self.assertIn("js/home.js', v='20261229r1'", self.index)
+        self.assertIn("js/home.js', v='20261229r2'", self.index)
         self.assertIn("js/sido-geo.js", self.index)
 
     def test_home_numbers_come_from_public_apis(self):
@@ -459,6 +459,53 @@ class PreservationTests(unittest.TestCase):
         self.assertIn("not.in.(hidden,deleted)", self.pages)
         imports = _read("services", "recent_evaluations_service.py")
         self.assertIn('_HIDDEN_PLEDGE_STATUSES = {"hidden", "deleted"}', imports)
+
+
+class StatBarAndFeedbackFabPolishTests(unittest.TestCase):
+    """2026-12-29 polish: v3 preview stat bar (1 row × 4 cols, number+unit baseline)
+    and mobile feedback FAB overlap removed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.index = _read("templates", "index.html")
+        cls.layout = _read("templates", "layout.html")
+        cls.home_js = _read("static", "js", "home.js")
+        cls.feedback_js = _read("static", "js", "feedback-widget.js")
+        cls.v3_css = _read("static", "css", "v3.css")
+
+    def test_stat_strip_is_single_row_four_cells_like_v3_preview(self):
+        self.assertIn('id="homeMetrics"', self.index)
+        for metric in ("elections", "terms", "promises", "evaluated"):
+            self.assertIn(f'data-metric="{metric}"', self.index)
+        # legacy 2×2 / dt-dd stacked markup is gone
+        self.assertNotIn('<dt>정치인</dt>', self.index)
+        self.assertNotIn('<dt>평가 항목 (당선인 기준)</dt>', self.index)
+        # labels of the preview bar (numbers are filled from the APIs at runtime)
+        for label in ("역대 대선", "당선인 평가 완료", 'data-metric-sub="target"', 'data-metric-sub="evaluatedRatio"'):
+            self.assertIn(label, self.index)
+        self.assertNotIn("1,588", self.index)
+        # CSS: one row of 4 columns everywhere, number + unit share one baseline
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr)); overflow:hidden", self.v3_css)
+        self.assertIn(".stat-val{order:1; margin:0; display:flex; align-items:baseline;", self.v3_css)
+        self.assertNotIn(".stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}", self.v3_css)
+
+    def test_stat_bar_values_come_from_public_apis(self):
+        self.assertIn('setMetric("elections", formatInt(Object.keys(elections).length), "회")', self.home_js)
+        self.assertIn('setMetric("terms", formatInt(completedTerms), "개 임기")', self.home_js)
+        self.assertIn('setMetric("promises", formatInt(promises.length), "건")', self.home_js)
+        self.assertIn('setMetric("evaluated", formatInt(completionRate), "%")', self.home_js)
+        self.assertIn('setMetricSub("target", formatInt(targetSum))', self.home_js)
+        self.assertIn('setMetricSub("evaluatedRatio", formatInt(evaluatedSum) + " / " + formatInt(targetSum))', self.home_js)
+        self.assertIn("function setMetricSub", self.home_js)
+
+    def test_mobile_feedback_fab_hidden_and_footer_button_opens_modal(self):
+        self.assertIn("@media (max-width:899px){\n  .feedback-fab{display:none}\n}", self.v3_css)
+        foot = self.layout.split("<footer", 1)[1].split("</footer>", 1)[0]
+        self.assertIn('class="foot-feedback-btn" data-feedback-open', foot)
+        # policy pages stay linked from the v3 footer
+        for page in ("about", "privacy", "terms", "contact"):
+            self.assertIn(f"pages/{page}.html", foot)
+        self.assertIn('document.querySelectorAll("[data-feedback-open]")', self.feedback_js)
 
 
 if __name__ == "__main__":

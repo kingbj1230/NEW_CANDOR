@@ -244,10 +244,15 @@
       });
   }
 
-  function setMetric(name, mainHtml, subText) {
+  function setMetric(name, mainHtml, unitText) {
     var el = document.querySelector('[data-metric="' + name + '"]');
     if (!el) return;
-    el.innerHTML = '<b class="num">' + mainHtml + "</b>" + (subText ? "<small>" + subText + "</small>" : "");
+    el.innerHTML = '<b class="num">' + mainHtml + "</b>" + (unitText ? "<small>" + unitText + "</small>" : "");
+  }
+
+  function setMetricSub(name, text) {
+    var el = document.querySelector('[data-metric-sub="' + name + '"]');
+    if (el) el.textContent = text;
   }
 
   function isAssemblyType(electionType) {
@@ -327,21 +332,31 @@
     if (politicians) setMetric("politicians", formatInt(politicians.length), "명");
     if (promises) setMetric("promises", formatInt(promises.length), "건");
     if (rows) {
+      // 첫 화면 통계 바는 역대 대선(대통령) 기준만 센다 — 국회의원 데이터가 공개돼도 섞이지 않게.
+      var presidentRows = rows.filter(function (row) { return !isAssemblyType(row?.election_type); });
       var elections = {};
-      rows.forEach(function (row) {
+      presidentRows.forEach(function (row) {
         var id = String(row?.election_id || "");
         if (id) elections[id] = true;
       });
-      setMetric("elections", formatInt(Object.keys(elections).length), "개");
+      setMetric("elections", formatInt(Object.keys(elections).length), "회");
       // 이행 평가는 당선인 공약 항목을 대상으로 하므로 분모도 당선 행만 합산한다
       // (낙선·사퇴 후보의 미평가 항목까지 섞이면 진행률이 실제보다 낮아 보인다).
-      var evaluatedRows = rows.filter(function (row) {
+      var evaluatedRows = presidentRows.filter(function (row) {
         return String(row?.result || "").includes("당선");
       });
-      var metricRows = evaluatedRows.length ? evaluatedRows : rows;
+      var metricRows = evaluatedRows.length ? evaluatedRows : presidentRows;
       var evaluatedSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.evaluated_count || 0); }, 0);
       var targetSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.target_count || 0); }, 0);
-      setMetric("evaluated", formatInt(evaluatedSum), " / " + formatInt(targetSum) + "개");
+      // 당선인 평가 완료 임기 = 평가가 시작된(evaluated_count>0, 점수 있음) 당선 행 수
+      var completedTerms = evaluatedRows.filter(function (row) {
+        return Number(row?.evaluated_count || 0) > 0 && row?.avg_progress != null;
+      }).length;
+      var completionRate = targetSum > 0 ? Math.round((evaluatedSum / targetSum) * 100) : 0;
+      setMetric("terms", formatInt(completedTerms), "개 임기");
+      setMetric("evaluated", formatInt(completionRate), "%");
+      setMetricSub("target", formatInt(targetSum));
+      setMetricSub("evaluatedRatio", formatInt(evaluatedSum) + " / " + formatInt(targetSum));
     }
   }
 

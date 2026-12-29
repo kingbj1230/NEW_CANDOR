@@ -50,12 +50,13 @@
 </section>
 
 <div class="wrap">
-    <dl class="stat-strip" id="homeMetrics" aria-label="Candora 현황 지표">
-        <div class="stat"><dt>정치인</dt><dd data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-        <div class="stat"><dt>등록 공약</dt><dd data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-        <div class="stat"><dt>선거</dt><dd data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-        <div class="stat"><dt>평가 항목 (당선인 기준)</dt><dd data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-    </dl>
+    <div class="stat-strip" id="homeMetrics" role="group" aria-label="Candora 현황 지표 · 평가 항목 (당선인 기준)">
+        <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">당선인 평가 완료</span><div class="stat-val" data-metric="terms"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">평가 항목 <span data-metric-sub="evaluatedRatio">…</span></span><div class="stat-val" data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
+    </div>
     <noscript><p class="section-note">현황 지표와 순위는 자바스크립트가 켜진 환경에서 불러옵니다. 역대 대통령 선거 당선자의 공약과 이행 평가를 공개하고 있으며, 역대 대통령 당선 임기의 공약 이행 점수는 정치인 화면에서 바로 확인할 수 있습니다.</p></noscript>
 
     {% if adsense_slots and adsense_slots.slots.top %}
@@ -292,5 +293,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r2') }}"></script>
 {% endblock %}

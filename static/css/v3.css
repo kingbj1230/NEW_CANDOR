@@ -201,17 +201,23 @@ em{font-style:normal}
 .quick-chips button{border:0; background:#F3F1EA; border-radius:99px; padding:4px 9px; font-size:11.5px; font-weight:600; color:var(--ink-2)}
 .quick-chips button:hover{background:#E9E6DC}
 
-/* ---------- HOME: stat strip ---------- */
+/* ---------- HOME: stat strip (v3 preview · 한 줄 4열 · 숫자+단위 baseline) ---------- */
 .stat-strip{
-  margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg);
-  box-shadow:var(--shadow-1); display:grid; grid-template-columns:repeat(4,1fr); overflow:hidden;
+  position:relative; margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg);
+  box-shadow:var(--shadow-1); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:hidden;
 }
-.stat{padding:12px 6px 11px; text-align:center; position:relative}
+.stat{padding:12px 6px 11px; text-align:center; position:relative; min-width:0; display:flex; flex-direction:column; align-items:center}
 .stat + .stat::before{content:""; position:absolute; left:0; top:22%; bottom:22%; width:1px; background:var(--line-2)}
-.stat b{display:block; font-size:21px; font-weight:800; letter-spacing:-.03em; line-height:1.15; font-variant-numeric:tabular-nums}
-.stat b small{font-size:11px; font-weight:700; margin-left:1px; letter-spacing:0}
-.stat span{display:block; margin-top:3px; font-size:10.5px; color:var(--muted); font-weight:500; line-height:1.3}
-.stat em{display:block; font-size:9.5px; color:var(--faint); margin-top:1px; line-height:1.3}
+.stat-val{order:1; margin:0; display:flex; align-items:baseline; justify-content:center; gap:1px; white-space:nowrap; line-height:1; color:var(--navy)}
+.stat-val b{display:inline-block; font-size:21px; font-weight:800; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1}
+.stat-val small{display:inline-block; font-size:11px; font-weight:700; letter-spacing:0; line-height:1}
+.stat-label{order:2; display:block; width:100%; margin-top:3px; font-size:10.5px; color:var(--muted); font-weight:500; line-height:1.3; word-break:keep-all; overflow-wrap:normal}
+.stat-label [data-metric-sub]{white-space:nowrap}
+.stat-sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0}
+@media (max-width:380px){
+  .stat{padding:12px 3px 11px}
+  .stat-label{font-size:10px}
+}
 
 /* ---------- HOME: featured cards ---------- */
 .pgrid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
@@ -652,9 +658,9 @@ a.src-chip:hover{background:#E9E6DC}
   .search-drop{left:0; right:0}
   .stat-strip{margin-top:20px}
   .stat{padding:18px 10px 16px}
-  .stat b{font-size:29px}
-  .stat span{font-size:12px; margin-top:4px}
-  .stat em{font-size:11px}
+  .stat-val b{font-size:29px}
+  .stat-val small{font-size:13px}
+  .stat-label{font-size:12px; margin-top:4px}
   .section{margin-top:38px}
   .sec-head h2{font-size:23px}
   .sec-head p{font-size:13px; margin-top:4px}
@@ -1293,9 +1299,10 @@ img.v3-photo-fallback{object-fit:cover; background:#E6E3DB}
   body.v3-page{padding-bottom:0}
   .tabbar{display:none}
 }
-/* feedback fab sits above the tab bar on mobile */
+/* 모바일에서는 플로팅 의견 보내기 버튼을 숨긴다 — 통계 카드·탭바·등급 버튼 겹침 방지.
+   의견 보내기는 푸터의 "의견 보내기" 버튼과 문의 페이지로 제공한다. */
 @media (max-width:899px){
-  .feedback-fab{bottom:calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom,0px))}
+  .feedback-fab{display:none}
 }
 
 /* ---------- AdSense clean slots (3 positions, in-flow only · no anchor/popup/rail) ---------- */
@@ -1449,6 +1456,8 @@ img.v3-photo-fallback{object-fit:cover; background:#E6E3DB}
 .v3-footer .app-footer-links{display:flex; flex-wrap:wrap; gap:2px 12px; justify-content:flex-start}
 .v3-footer .app-footer-links a{min-width:0; min-height:36px; padding:4px 0; color:#9FB0C6; display:inline-flex; align-items:center}
 .v3-footer .app-footer-links a:hover{color:#fff; text-decoration:underline}
+.v3-footer .app-footer-links .foot-feedback-btn{min-width:0; min-height:36px; padding:4px 0; border:0; background:none; color:#9FB0C6; font:inherit; font-size:inherit; display:inline-flex; align-items:center}
+.v3-footer .app-footer-links .foot-feedback-btn:hover{color:#fff; text-decoration:underline}
 .pcard-photo-empty{display:grid; place-items:center; font-family:var(--serif); font-weight:900; font-size:22px; color:#5C6B80; background:#EEF1F6}
 .pchip-initial{width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:#EEF1F6; color:#5C6B80; font-family:var(--serif); font-weight:900; font-size:12px; flex:none}
 .pchip.active .pchip-initial{background:rgba(255,255,255,.16); color:#fff}
@@ -1500,24 +1509,10 @@ a.pl-title{text-decoration:none}
   .sc-actions .quote-btn{flex:1 1 auto}
 }
 
-/* ---------- layering above the feedback FAB + mobile 2×2 stat grid ---------- */
+/* ---------- layering above the feedback FAB ---------- */
 .authmodal-backdrop{z-index:1150}
 .v3-overlay{z-index:1100}
 .toast{z-index:1300}
-@media (max-width:899px){
-  .stat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stat{padding:12px 8px}
-  .stat + .stat::before{display:none}
-  .stat{border-top:1px solid var(--line-2)}
-  .stat:nth-child(1), .stat:nth-child(2){border-top:0}
-  .stat:nth-child(even){border-left:1px solid var(--line-2)}
-  .stat dt{font-size:10.5px; color:var(--muted); font-weight:500; line-height:1.3; margin:0 0 2px}
-  .stat dd b{font-size:22px}
-  .stat dd b small{font-size:11px}
-}
-@media (max-width:899px){
-  .stat dd b small{display:block; margin-left:0; margin-top:1px}
-}
 
 /* ---------- legacy page shells keep their side gutter after the v3 shell ---------- */
 #main.v3-main > .browse-shell,
