@@ -1716,6 +1716,34 @@ def after_request(response):
     return response
 
 
+ADSENSE_CLIENT_ID = "ca-pub-3089186928715025"
+
+
+def adsense_inpage_slots():
+    """Clean in-page AdSense slots (3 in-flow positions: top / mid / bottom).
+
+    Off unless ADSENSE_INPAGE=1 is set explicitly (e.g. after AdSense
+    approval). Each slot also needs its own ad unit id from env
+    (ADSENSE_SLOT_TOP / ADSENSE_SLOT_MID / ADSENSE_SLOT_BOTTOM); a slot
+    without an id is skipped, so nothing half-configured or an empty gap
+    reaches the page. There is deliberately no anchor, pop-up or rail slot.
+    """
+    if not _env_bool("ADSENSE_INPAGE", False):
+        return None
+    slots = {}
+    for key, env_name in (
+        ("top", "ADSENSE_SLOT_TOP"),
+        ("mid", "ADSENSE_SLOT_MID"),
+        ("bottom", "ADSENSE_SLOT_BOTTOM"),
+    ):
+        value = str(os.getenv(env_name) or "").strip()
+        if value:
+            slots[key] = value
+    if not slots:
+        return None
+    return {"client": ADSENSE_CLIENT_ID, "slots": slots}
+
+
 @app.context_processor
 def inject_template_flags():
     return {
@@ -1723,6 +1751,7 @@ def inject_template_flags():
         "csp_nonce": getattr(g, "csp_nonce", ""),
         "debug_mode": DEBUG_MODE,
         "auth_redirect_origin": _canonical_auth_redirect_origin(),
+        "adsense_slots": adsense_inpage_slots(),
     }
 
 

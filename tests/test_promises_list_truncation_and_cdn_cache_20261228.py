@@ -310,8 +310,8 @@ class PromiseListTruncationTests(unittest.TestCase):
         resp = self._get("/sitemap.xml", fake)
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        # 9 static + 2 대통령 politicians + 640 active winner pledges
-        self.assertEqual(body.count("<url>"), 9 + 2 + 640)
+        # 10 static (incl. /methodology) + 2 대통령 politicians + 640 active winner pledges
+        self.assertEqual(body.count("<url>"), 10 + 2 + 640)
         self.assertNotIn("hidden-", body)
         self.assertNotIn("deleted-", body)
         self.assertNotIn("국회의원", body)

@@ -23,6 +23,7 @@ _PUBLIC_SITEMAP_PATHS = (
     "/static/pages/privacy.html",
     "/static/pages/contact.html",
     "/static/pages/terms.html",
+    "/methodology",
 )
 
 _SITEMAP_SITE_ORIGIN = "https://www.candora.kr"
@@ -703,6 +704,24 @@ def _build_pledge_ssr_page_title(pledge_meta):
 @app.route("/elections")
 def elections_page():
     return render_template("elections.html")
+
+
+@app.route("/methodology")
+def methodology_page():
+    """How Candora scores pledges, the A+~D grade bands, source rules and limits."""
+    return render_template("methodology.html")
+
+
+@app.route("/scorecard")
+def scorecard_page():
+    """One-page scorecard view (rendered client-side from public APIs)."""
+    return render_template("scorecard.html", scorecard_mode="scorecard")
+
+
+@app.route("/compare")
+def compare_page():
+    """Head-to-head compare + SNS share card view (same template, compare mode)."""
+    return render_template("scorecard.html", scorecard_mode="compare")
 
 
 # Short policy URLs reviewers and visitors guess first; the canonical

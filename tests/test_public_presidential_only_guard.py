@@ -441,7 +441,7 @@ class PublicListEndpointGuardTests(GuardTestBase):
         resp = self._get("/sitemap.xml")
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 9 + 1 + 2)
+        self.assertEqual(body.count("<url>"), 10 + 1 + 2)
         self.assertIn(f"/politicians/{LEE_ID}", body)
         self.assertIn(f"/politicians/{YOON_ID}", body)
         self.assertIn(f"/promises/{P1}", body)
@@ -624,7 +624,7 @@ class PresidentialOnlyDatasetUnchangedTests(GuardTestBase):
         self.assertEqual([row["id"] for row in payload.get("pledges") or []], [P1])
         app_module._api_cache.clear()
         sitemap = self._get("/sitemap.xml", tables=tables).get_data(as_text=True)
-        self.assertEqual(sitemap.count("<url>"), 9 + 1 + 2)
+        self.assertEqual(sitemap.count("<url>"), 10 + 1 + 2)
 
 
 if __name__ == "__main__":

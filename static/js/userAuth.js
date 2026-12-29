@@ -354,7 +354,10 @@ async function syncFlaskLogout(options = {}) {
 }
 
 // 회원가입 함수
-async function handleSignUp(emailArg, passwordArg, nameArg) {
+// options.quiet=true → 네이티브 alert 대신 {data, error}만 돌려준다(v3 로그인 모달의 인라인 메시지용).
+async function handleSignUp(emailArg, passwordArg, nameArg, options = {}) {
+  const quiet = Boolean(options && options.quiet);
+  const notify = (message) => { if (!quiet) alert(message); };
   const client = getSupabaseClient();
   if (!client) return { data: null, error: new Error("Supabase client not initialized") };
   const authRedirectOrigin = getAuthRedirectOrigin();
@@ -365,13 +368,13 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
 
   if (!email || !password) {
     const error = new Error("이메일과 비밀번호를 입력해 주세요.");
-    alert(error.message);
+    notify(error.message);
     return { data: null, error };
   }
 
   if (password.length < 6) {
     const error = new Error("비밀번호는 6자 이상이어야 합니다.");
-    alert(error.message);
+    notify(error.message);
     return { data: null, error };
   }
 
@@ -395,8 +398,8 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
       details: error?.details || "",
       hint: error?.hint || "",
     });
-    alert(toPublicAuthErrorMessage(error, "signup"));
-    return { data, error };
+    notify(toPublicAuthErrorMessage(error, "signup"));
+    return { data, error: error, message: toPublicAuthErrorMessage(error, "signup") };
   }
 
   if (data?.session?.access_token) {
@@ -405,10 +408,10 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
     try {
       await syncFlaskLogin(data.session.access_token, data.user || null);
     } catch (syncError) {
-      alert(toPublicAuthErrorMessage(syncError, "signin"));
+      notify(toPublicAuthErrorMessage(syncError, "signin"));
       return { data, error: syncError };
     }
-    alert("회원가입이 완료되었습니다. 환영합니다!");
+    notify("회원가입이 완료되었습니다. 환영합니다!");
     window.location.href = OAUTH_POST_LOGIN_REDIRECT_PATH;
     return { data, error: null };
   }
@@ -417,21 +420,25 @@ async function handleSignUp(emailArg, passwordArg, nameArg) {
     // With email confirmation on, Supabase answers an address that is already
     // registered with an obfuscated user that has no identities and sends no
     // email. Tell the user instead of waiting for mail that will never arrive.
-    alert(AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE);
-    return { data, error: null };
+    if (!quiet) alert(AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE);
+    return { data, error: null, message: AUTH_SIGNUP_ALREADY_REGISTERED_MESSAGE };
   }
 
   if (data?.user) {
-    alert(AUTH_SIGNUP_CONFIRM_EMAIL_SENT_MESSAGE);
+    notify(AUTH_SIGNUP_CONFIRM_EMAIL_SENT_MESSAGE);
+    return { data, error: null, message: AUTH_SIGNUP_CONFIRM_EMAIL_SENT_MESSAGE };
   } else {
-    alert("회원가입이 완료되었습니다.");
+    notify("회원가입이 완료되었습니다.");
   }
 
   return { data, error: null };
 }
 
 // 로그인 함수
-async function handleSignIn(emailArg, passwordArg) {
+// options.quiet=true → 네이티브 alert 없이 {data, error, message}를 돌려준다.
+async function handleSignIn(emailArg, passwordArg, options = {}) {
+  const quiet = Boolean(options && options.quiet);
+  const notify = (message) => { if (!quiet) alert(message); };
   const client = getSupabaseClient();
   if (!client) return { data: null, error: new Error("Supabase client not initialized") };
 
@@ -440,8 +447,8 @@ async function handleSignIn(emailArg, passwordArg) {
 
   if (!email || !password) {
     const error = new Error("이메일과 비밀번호를 입력해 주세요.");
-    alert(error.message);
-    return { data: null, error };
+    notify(error.message);
+    return { data: null, error, message: error.message };
   }
 
   const { data, error } = await client.auth.signInWithPassword({
@@ -450,18 +457,20 @@ async function handleSignIn(emailArg, passwordArg) {
   });
 
   if (error) {
-    alert(toPublicAuthErrorMessage(error, "signin"));
-    return { data, error };
+    const message = toPublicAuthErrorMessage(error, "signin");
+    notify(message);
+    return { data, error, message };
   }
 
   try {
     await syncFlaskLogin(data?.session?.access_token, data?.user || null);
   } catch (syncError) {
-    alert(toPublicAuthErrorMessage(syncError, "signin"));
-    return { data: null, error: syncError };
+    const message = toPublicAuthErrorMessage(syncError, "signin");
+    notify(message);
+    return { data: null, error: syncError, message };
   }
   await maybeStoreBrowserCredential(email, password);
-  alert(`${data.user.email}님, 환영합니다!`);
+  notify(`${data.user.email}님, 환영합니다!`);
   return { data, error: null };
 }
 
@@ -915,4 +924,5 @@ window.supabaseAuth = {
   handleGoogleOAuth,
   handleForgotPassword,
   handleSignOut,
+  toPublicAuthErrorMessage,
 };
