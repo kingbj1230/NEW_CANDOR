@@ -1,65 +1,71 @@
 ﻿# Agent Guide
 
-## 紐⑹감
-1. ?꾩껜 援ъ“ 媛쒖슂
-2. 怨듭빟 ?뚯떛/???議고쉶 ?곗씠???먮쫫
-3. 踰덊샇 泥닿퀎 洹쒖튃(?뺤젣 由ъ뀑)
-4. ?댄뻾瑜?????몃뱶 洹쒖튃(理쒗븯??leaf)
-5. L1 ?꾩퐫?붿뼵 ?숈옉
-6. ?듭떖 ?뚯씪 梨낆엫 留?7. ?붾쾭源?泥댄겕由ъ뒪??8. ?뚯뒪??泥댄겕由ъ뒪??
-## 1) ?꾩껜 援ъ“ 媛쒖슂
-- 怨듭빟 ?깅줉: `templates/pledge.html` + `static/js/pledge-admin.js`
-- ?곸꽭 議고쉶: `templates/politician_detail.html` + `static/js/politicianDetail.js`
-- ?몃━ ?뚮뜑 ?좏떥: `static/js/politician-detail-tree.js`
-- ?뚯떛 ?좏떥: `static/js/pledge-parse-utils.js`
-- ?쒕쾭 ?몃━ ?낆텧?? `services/pledge_tree_service.py`, `services/pledge_read_service.py`
+## 목차
+1. 전체 구조 개요
+2. 공약 파싱/저장 조회 데이터 흐름
+3. 번호 체계 규칙(강제 리셋)
+4. 이행률 대상 노드 규칙(최하위 leaf)
+5. L1 아코디언 동작
+6. 핵심 파일 책임 맵
+7. 디버깅 체크리스트
+8. 테스트 체크리스트
+## 1) 전체 구조 개요
+- 공약 등록: `templates/pledge.html` + `static/js/pledge-admin.js`
+- 상세 조회: `templates/politician_detail.html` + `static/js/politicianDetail.js`
+- 트리 렌더 유틸: `static/js/politician-detail-tree.js`
+- 파싱 유틸: `static/js/pledge-parse-utils.js`
+- 서버 트리 입출력: `services/pledge_tree_service.py`, `services/pledge_read_service.py`
 
-## 2) 怨듭빟 ?뚯떛/???議고쉶 ?곗씠???먮쫫
-1. 愿由ъ옄 ?낅젰 ?띿뒪?몃? `PledgeParseUtils`濡?1李?援ъ“?뷀븳??
-2. ??????먮Ц(`raw_text`)???쒕쾭???꾨떖?쒕떎.
-3. ?쒕쾭(`services/pledge_tree_service.py`)媛 ?ㅼ뿬?곌린 湲곕컲?쇰줈 `pledge_nodes(level 1~6)`瑜??앹꽦?쒕떎.
-4. 議고쉶 ???쒕쾭(`services/pledge_read_service.py`)媛 ?몃━瑜?`goals/children` ?뺥깭濡?議곕┰?쒕떎.
-5. ?곸꽭 ?꾨줎?몃뒗 `PoliticianDetailTreeUtils`濡?踰덊샇/?꾩퐫?붿뼵/?댄뻾瑜?踰꾪듉???뚮뜑?쒕떎.
+## 2) 공약 파싱/저장 조회 데이터 흐름
+1. 관리자 입력 텍스트를 `PledgeParseUtils`로 1차 구조화한다.
+2. 대상 별 원문(`raw_text`)을 서버로 전달한다.
+3. 서버(`services/pledge_tree_service.py`)가 들여쓰기 기반으로 `pledge_nodes(level 1~6)`를 생성한다.
+4. 조회 시 서버(`services/pledge_read_service.py`)가 트리를 `goals/children` 형태로 조립한다.
+5. 상세 프론트는 `PoliticianDetailTreeUtils`로 번호/아코디언/이행률 버튼을 렌더한다.
 
-## 3) 踰덊샇 泥닿퀎 洹쒖튃(?뺤젣 由ъ뀑)
-- ?쒓린: `L1/L2` ????뺤젣 踰덊샇(`1.`, `2.`, `3.`).
-- 洹쒖튃: 媛숈? 遺紐⑥쓽 ?먯떇?쇰━ 1遺??利앷??섍퀬, 遺紐④? 諛붾뚮㈃ ?ㅼ떆 1遺???쒖옉?쒕떎.
-- ?덉떆: `L1(1) -> L2(1), L2(2) -> L1(2) -> L2(1)`.
+## 3) 번호 체계 규칙(강제 리셋)
+- 표기: `L1/L2` 대상 강제 번호(`1.`, `2.`, `3.`).
+- 규칙: 같은 부모의 자식끼리 1부터 증가하고, 부모가 바뀌면 다시 1부터 시작한다.
+- 예시: `L1(1) -> L2(1), L2(2) -> L1(2) -> L2(1)`.
 
-## 4) ?댄뻾瑜?????몃뱶 洹쒖튃(理쒗븯??leaf)
-- `?댄뻾諛⑸쾿`(?먮뒗 `?쒗뻾諛⑸쾿`) goal ?섏쐞留???곸씠??
-- 媛?遺꾧린?먯꽌 ?먯떇???녿뒗 理쒗븯??leaf留??댄뻾瑜??낅젰/?섏젙 踰꾪듉???몄텧?쒕떎.
-- 以묎컙 ?몃뱶(?먯떇 議댁옱)??踰꾪듉???몄텧?섏? ?딅뒗??
-- ??洹쒖튃? ?쒕쾭??`build_progress_node_context`? ?꾨줎???뚮뜑 洹쒖튃???숈씪?섍쾶 留욎텣??
+## 4) 이행률 대상 노드 규칙(최하위 leaf)
+- `이행방법`(또는 `시행방법`) goal 하위만 대상이다.
+- 각 분기점서 자식이 없는 최하위 leaf만 이행률 입력/수정 버튼을 노출한다.
+- 중간 노드(자식 존재)는 버튼을 노출하지 않는다.
+- 이 규칙은 서버의 `build_progress_node_context`와 프론트 렌더 규칙을 동일하게 맞춘다.
 
-## 5) L1 ?꾩퐫?붿뼵 ?숈옉
-- 理쒖긽??goal(L1)? `details/summary` ?꾩퐫?붿뼵?쇰줈 ?뚮뜑?쒕떎.
-- 珥덇린 ?곹깭??泥???ぉ留??대┝.
-- ?섎굹瑜??대㈃ 湲곗〈 ?대┛ L1? ?먮룞?쇰줈 ?ロ엺???⑥씪 ?ㅽ뵂).
+## 5) L1 아코디언 동작
+- 최상위 goal(L1)은 `details/summary` 아코디언으로 렌더한다.
+- 초기 상태는 첫 항목만 열림.
+- 하나를 열면 기존 열린 L1은 자동으로 닫힌다(단일 오픈).
 
-## 6) ?듭떖 ?뚯씪 梨낆엫 留?- `static/js/pledge-parse-utils.js`
-  - ?ㅼ뿬?곌린/留덉빱 媛먯?
-  - parse/serialize 怨듯넻 ?좏떥
+## 6) 핵심 파일 책임 맵
+- `static/js/pledge-parse-utils.js`
+  - 들여쓰기/마커 감지
+  - parse/serialize 공통 유틸
 - `static/js/pledge-admin.js`
-  - ?깅줉 ?? 異쒖쿂 UI, ????붿껌 ?ㅼ??ㅽ듃?덉씠??- `static/js/politician-detail-tree.js`
-  - ?몃━ 踰덊샇 ?뚮뜑
-  - L1 ?꾩퐫?붿뼵 ?쒖뼱
-  - ?댄뻾瑜?????몃뱶 ?먯젙(leaf)
+  - 등록 폼: 출처 UI, 검증 요청 오케스트레이션
+- `static/js/politician-detail-tree.js`
+  - 트리 번호 렌더
+  - L1 아코디언 제어
+  - 이행률 대상 노드 판정(leaf)
 - `static/js/politicianDetail.js`
-  - ?곸꽭 ?섏씠吏 API ?곕룞
-  - ?섏젙/??젣/?좉퀬/?댄뻾瑜?紐⑤떖 ?대깽???ㅼ??ㅽ듃?덉씠??
-## 7) ?붾쾭源?泥댄겕由ъ뒪??- ?곸꽭??踰덊샇媛 ??蹂댁씠硫?
-  - `politician-detail-tree.js` 濡쒕뱶 ?쒖꽌 ?뺤씤(硫붿씤 JS蹂대떎 癒쇱?).
-- ?댄뻾瑜?踰꾪듉?????⑤㈃:
-  - goal ?띿뒪?멸? `?댄뻾諛⑸쾿/?쒗뻾諛⑸쾿`?쇰줈 ?몄떇?섎뒗吏 ?뺤씤.
-  - 踰꾪듉 ??곸씠 leaf?몄? ?뺤씤.
-- 怨듭빟 ??????몃━ ?댁긽?섎㈃:
-  - `raw_text`媛 ?ㅼ젣 ?ㅼ뿬?곌린 洹몃?濡??꾨떖?섎뒗吏 ?뺤씤.
-  - `services/pledge_tree_service.py`??level 怨꾩궛 濡쒓렇/寃곌낵 ?뺤씤.
+  - 상세 페이지 API 연동
+  - 수정/삭제/신고/이행률 모달 이벤트 오케스트레이션
+## 7) 디버깅 체크리스트
+- 상세에 번호가 안 보이면?
+  - `politician-detail-tree.js` 로드 순서 확인(메인 JS보다 먼저).
+- 이행률 버튼이 안 뜨면:
+  - goal 텍스트가 `이행방법/시행방법`으로 인식되는지 확인.
+  - 버튼 대상이 leaf인지 확인.
+- 공약 대상 빈 트리 이상하면:
+  - `raw_text`가 실제 들여쓰기 그대로 전달되는지 확인.
+  - `services/pledge_tree_service.py`의 level 계산 로그/결과 확인.
 
-## 8) ?뚯뒪??泥댄겕由ъ뒪??- 6?④퀎 ?ㅼ뿬?곌린 ?낅젰 ???곸꽭 ?몃━媛 6?④퀎源뚯? 蹂댁씠?붿? ?뺤씤.
-- 踰덊샇媛 遺紐⑤퀎濡?1遺???ъ떆?묓븯?붿? ?뺤씤.
-- `?댄뻾諛⑸쾿` ?섏쐞 leaf?먮쭔 ?댄뻾瑜?踰꾪듉??蹂댁씠?붿? ?뺤씤.
-- L1 ?꾩퐫?붿뼵??泥???ぉ留??대━怨??⑥씪 ?ㅽ뵂?쇰줈 ?숈옉?섎뒗吏 ?뺤씤.
-- 怨듭빟 ?깅줉/?섏젙/??젣/異쒖쿂 ?곌껐 湲곗〈 湲곕뒫 ?뚭? ?뺤씤.
+## 8) 테스트 체크리스트
+- 6단계 들여쓰기 입력 시 상세 트리가 6단계까지 보이는지 확인.
+- 번호가 부모별로 1부터 재시작하는지 확인.
+- `이행방법` 하위 leaf에만 이행률 버튼이 보이는지 확인.
+- L1 아코디언이 첫 항목만 열리고 단일 오픈으로 동작하는지 확인.
+- 공약 등록/수정/삭제/출처 연결 기존 기능 회귀 확인.
 
