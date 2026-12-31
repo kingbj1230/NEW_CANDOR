@@ -239,9 +239,10 @@ class ScorecardCompareTests(unittest.TestCase):
         self.assertIn('data-v3-quote="politician"', detail)
         for text in ("출처: Candora(candora.kr)", "기준일", "pledgeDetail", "buildPoliticianQuote", "buildPledgeDetailQuote"):
             self.assertIn(text, quote_js)
-        # scorecard quote text includes 기준일 + 공약·세부 항목 counts + URL
+        # scorecard quote distinguishes 조회일 and the latest evaluated target date.
         self.assertIn("출처: Candora(candora.kr)", self.scorecard_js)
-        self.assertIn('"기준일 " + today()', self.scorecard_js)
+        self.assertIn('"조회일 " + today()', self.scorecard_js)
+        self.assertIn("shareEvaluationDate(t)", self.scorecard_js)
         self.assertIn("공약 ", self.scorecard_js)
         self.assertIn("세부 항목 ", self.scorecard_js)
         self.assertIn("/scorecard?ce=", self.scorecard_js)

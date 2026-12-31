@@ -235,13 +235,13 @@ def _fetch_progress_snapshot_fallback(ce_ids, *, is_admin):
     return pledges, nodes_by_pledge, progress_rows
 
 
-def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_admin):
+def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_admin, require_dates=False):
     stats_by_candidate_election = {}
     ce_ids = _unique_string_values(candidate_election_ids)
     if not ce_ids:
         return stats_by_candidate_election
 
-    if _progress_stats_service.precompute_enabled():
+    if _progress_stats_service.precompute_enabled() and not require_dates:
         # PROGRESS_STATS_PRECOMPUTE=1: one small read of the precomputed rollup
         # view instead of loading every pledge tree. Falls back to the live
         # calculation when the view is missing/unreachable or any pledge in the
@@ -407,6 +407,89 @@ def _sync_pledge_fulfillment_rate(pledge_id, now=None):
 @app.route("/progress")
 def progress_page():
     return render_template("progress.html")
+
+@app.route("/api/progress-evaluation-dates", methods=["GET"])
+def api_progress_evaluation_dates():
+    """Exact evaluation dates for the one/two currently selected share terms.
+
+    The normal overview can use cheap precomputed counts/scores. Dates must
+    come from the latest valid scored target rows in a scoped live snapshot,
+    never from computed_at, a global maximum, or an unfiltered pledge.
+    """
+    raw_ids = request.args.getlist("ce")
+    # candidate_elections uses numeric IDs; limit before any database work.
+    # Use ASCII digits only and stay inside PostgreSQL bigint's positive range.
+    if not raw_ids or len(raw_ids) > 2 or any(
+        not value.isascii() or not value.isdigit() or len(value) > 19
+        or not 0 < int(value) <= 9223372036854775807
+        for value in raw_ids
+    ):
+        return jsonify({"error": "one or two valid candidate election IDs required"}), 400
+    ce_ids = sorted({str(int(value)) for value in raw_ids})
+    is_admin = _session_is_admin()
+    allowed_election_types = _public_visibility_service.public_allowed_for_request(is_admin)
+    if not _public_visibility_service.is_election_type_allowed("대통령", allowed_election_types):
+        return jsonify({"rows": []})
+    cache_key = (
+        "progress_evaluation_dates:"
+        + _public_visibility_service.visibility_cache_variant(is_admin)
+        + ":" + ",".join(ce_ids)
+    )
+    cached = _cache_get(cache_key)
+    if cached:
+        return jsonify(cached)
+
+    try:
+        candidate_elections = _supabase_fetch_in_chunks(
+            "candidate_elections", "id", ce_ids, select="id,election_id,result"
+        )
+        election_ids = _unique_string_values([
+            row.get("election_id") for row in candidate_elections
+        ])
+        elections = _supabase_fetch_in_chunks(
+            "elections", "id", election_ids, select="id,election_type"
+        )
+        election_map = {str(row.get("id")): row for row in elections}
+        visible_ids = [
+            str(row.get("id")) for row in candidate_elections
+            if str(row.get("id")) in ce_ids
+            and str(row.get("result") or "") == "당선"
+            and str(row.get("election_id")) in election_map
+            and _public_visibility_service.normalize_election_type(
+                election_map[str(row.get("election_id"))].get("election_type")
+            ) == "대통령"
+        ]
+        stats = _build_progress_stats_for_candidate_elections(
+            visible_ids, is_admin=is_admin, require_dates=True,
+        )
+        rows = []
+        for ce_id in visible_ids:
+            stat = stats.get(ce_id) or {}
+            count = int(stat.get("rate_count") or 0)
+            if count <= 0:
+                continue
+            rows.append({
+                "candidate_election_id": ce_id,
+                "target_count": int(stat.get("target_count") or 0),
+                "evaluated_count": int(stat.get("evaluated_count") or 0),
+                "avg_progress": round(float(stat.get("rate_sum") or 0) / count, 2),
+                "latest_evaluation_date": stat.get("latest_evaluation_date"),
+            })
+        payload = {"rows": rows}
+        # Avoid caching arbitrary misses/invalid IDs. Only successful visible
+        # terms can fill the short, role/visibility-separated process cache.
+        if len(rows) == len(ce_ids) and all(row["latest_evaluation_date"] for row in rows):
+            _cache_set(cache_key, payload, ttl_seconds=None if is_admin else PUBLIC_API_CACHE_TTL_SECONDS)
+        return jsonify(payload)
+    except RuntimeError as exc:
+        app.logger.exception("evaluation date fetch failed: %s", exc)
+        return runtime_error_response(
+            exc,
+            default_message="failed to load evaluation dates",
+            network_message="최근 평가일을 불러오는 중 연결 문제가 발생했습니다.",
+            schema_message="evaluation dates schema mismatch",
+        )
+
 
 @app.route("/api/progress-overview", methods=["GET"])
 def api_progress_overview():
