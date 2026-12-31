@@ -3,6 +3,14 @@
   var listEl = document.getElementById("electionsList");
   var msgEl = document.getElementById("electionsMessage");
   if (!listEl) return;
+  var params = new URLSearchParams(window.location.search);
+  var requestedElection = params.get("election") || "";
+  var scope = requestedElection ? (params.get("type") || "대통령") : "대통령";
+  var scrolledToTarget = false;
+  if (scope !== "대통령") {
+    var intro = document.getElementById("electionsIntro");
+    if (intro) intro.textContent = "선거를 최신순으로 나열했습니다. 선거를 누르면 후보와 공약을 확인할 수 있습니다.";
+  }
 
   function esc(v) {
     return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -35,13 +43,14 @@
     });
 
     listEl.innerHTML = elections.map(function (e, idx) {
-      var winner = e.cands.find(isWinner);
+      var winners = e.cands.filter(isWinner);
+      var winner = winners[0];
       // 이행 평가는 당선인 공약 항목을 대상으로 한다. 후보 전체 분모(낙선·사퇴 포함)를
       // 보여주면 평가가 덜 끝난 것처럼 보이므로 당선인 기준 평가 항목 수를 우선 표기한다.
       var evaluated = e.cands.reduce(function (n, r) { return n + Number(r.evaluated_count || 0); }, 0);
       var target = e.cands.reduce(function (n, r) { return n + Number(r.target_count || 0); }, 0);
-      var winnerEvaluated = winner ? Number(winner.evaluated_count || 0) : 0;
-      var winnerTarget = winner ? Number(winner.target_count || 0) : 0;
+      var winnerEvaluated = winners.reduce(function (n, r) { return n + Number(r.evaluated_count || 0); }, 0);
+      var winnerTarget = winners.reduce(function (n, r) { return n + Number(r.target_count || 0); }, 0);
       var evalText = winner && winnerTarget > 0
         ? "당선인 공약 평가 " + winnerEvaluated + "/" + winnerTarget + "개 항목"
         : (target > 0 ? "평가 " + evaluated + "/" + target + "개 항목" : "공약 기록 없음");
@@ -55,14 +64,17 @@
           '<span class="elections-meta">' + esc(r.party || "") + "</span>" +
           '<span class="elections-score">' + esc(scoreText(r)) + "</span></a></li>";
       }).join("");
-      return '<li class="elections-item">' +
-        '<button type="button" class="elections-toggle" aria-expanded="false" data-election-toggle="' + idx + '">' +
+      var electionId = String(e.head.election_id);
+      var open = requestedElection === electionId;
+      return '<li class="elections-item" id="election-' + esc(electionId) + '">' +
+        '<button type="button" class="elections-toggle" aria-expanded="' + open + '" data-election-toggle="' + idx + '">' +
         '<span class="elections-title">' + esc(e.head.election_title) + "</span>" +
         '<span class="elections-meta">' + esc(e.head.election_date || "") + "</span>" +
-        (winner ? '<span class="elections-winner">당선 ' + esc(winner.candidate_name) + "</span>" : "") +
+        (winner ? '<span class="elections-winner">당선 ' +
+          (winners.length > 1 ? winners.length + "명" : esc(winner.candidate_name)) + "</span>" : "") +
         '<span class="elections-meta">후보 ' + e.cands.length + "명 · " + evalText + "</span>" +
         "</button>" +
-        '<ol class="elections-candidates" hidden>' + candHtml + "</ol></li>";
+        '<ol class="elections-candidates"' + (open ? "" : " hidden") + ">" + candHtml + "</ol></li>";
     }).join("");
 
     listEl.querySelectorAll("[data-election-toggle]").forEach(function (btn) {
@@ -73,15 +85,22 @@
         btn.setAttribute("aria-expanded", String(open));
       });
     });
+    var target = requestedElection ? document.getElementById("election-" + requestedElection) : null;
+    if (target && !scrolledToTarget) {
+      scrolledToTarget = true;
+      if (typeof target.scrollIntoView === "function") target.scrollIntoView({block: "start"});
+    }
+    if (msgEl) msgEl.textContent = requestedElection && !target
+      ? "해당 선거를 현재 공개 목록에서 찾을 수 없습니다." : "";
   }
 
   function load() {
-    var cached = window.CandoraOverview.read("대통령");
+    var cached = window.CandoraOverview.read(scope);
     if (cached) {
       render(cached.rows);
       if (cached.isFresh) return;
     }
-    window.CandoraOverview.fetchAll("대통령")
+    window.CandoraOverview.fetchAll(scope)
       .then(function (data) { render(Array.isArray(data.rows) ? data.rows : []); })
       .catch(function () {
         if (!listEl.querySelector(".elections-item")) {

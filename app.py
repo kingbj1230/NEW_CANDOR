@@ -966,10 +966,29 @@ def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
 
     # Preserve latest-election fields for existing API consumers while exposing
     # the representative election separately (most recent win, else latest race).
+    # The compact search history uses exactly the same visible candidate links,
+    # so elections without pledges can be found without fetching another API.
     representative_by_candidate = {}
+    history_by_candidate = {}
     for link in sorted(candidate_elections, key=_election_link_sort_key, reverse=True):
-        if _is_elected_result(link.get("result")) or _is_elected_flag(link.get("is_elect")):
-            representative_by_candidate.setdefault(str(link.get("candidate_id")), link)
+        candidate_key = str(link.get("candidate_id"))
+        won = _is_elected_result(link.get("result")) or _is_elected_flag(link.get("is_elect"))
+        if won:
+            representative_by_candidate.setdefault(candidate_key, link)
+        election = election_map.get(str(link.get("election_id")))
+        if election is None or link.get("id") is None:
+            continue
+        history_by_candidate.setdefault(candidate_key, []).append({
+            "candidate_election_id": link.get("id"),
+            "election_id": link.get("election_id"),
+            "election_title": _format_presidential_election_title(
+                election.get("title"), election.get("election_type")
+            ),
+            "election_date": election.get("election_date"),
+            "election_type": _public_visibility_service.normalize_election_type(election.get("election_type")),
+            "party": link.get("party"),
+            "result": "당선" if won else link.get("result"),
+        })
 
     latest_term_by_candidate = {}
     for row in sorted(terms, key=lambda x: str(x.get("term_start") or ""), reverse=True):
@@ -1006,6 +1025,7 @@ def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
             "party": representative.get("party"),
             "result": ("당선" if cid in representative_by_candidate else representative.get("result")),
         }
+        row["search_election_history"] = history_by_candidate.get(cid, [])
         row["position"] = latest_term.get("position")
         row["term_start"] = latest_term.get("term_start")
         row["term_end"] = latest_term.get("term_end")

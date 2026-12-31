@@ -44,8 +44,11 @@ class FrontendPerceivedSpeedTest(unittest.TestCase):
         self.assertNotIn("requestIdleCallback", self.prefetch)
 
     def test_site_search_reuses_session_caches(self):
-        self.assertIn('"politician_list_cache_v20261222"', self.search)
-        self.assertIn('"promise_cards_cache_v20261222"', self.search)
+        self.assertNotIn('"politician_list_cache_v20261222"', self.search)
+        self.assertNotIn('"promise_cards_cache_v20261222"', self.search)
+        self.assertIn('"site_search_politicians_v20261231"', self.search)
+        self.assertIn('"site_search_promises_v20261231"', self.search)
+        self.assertIn("overviewVisibility", self.search)
         self.assertIn("readSessionCache", self.search)
         self.assertIn("writeSessionCache", self.search)
 
