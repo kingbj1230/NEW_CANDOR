@@ -333,5 +333,8 @@
     <script defer src="{{ url_for('static', filename='js/site-search.js', v='20261228r1', rev='20261231r3') }}"></script>
     <script defer src="{{ url_for('static', filename='js/list-prefetch.js', v='20261228r1') }}"></script>
     <script defer src="{{ url_for('static', filename='js/v3-ads.js', v='20261229r1') }}"></script>
+    {% if candora_analytics_script_path %}
+    <script defer nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/candora-analytics.js', v='20261231r1') }}" data-analytics-path="{{ candora_analytics_script_path }}"></script>
+    {% endif %}
 </body>
 </html>

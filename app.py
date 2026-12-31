@@ -1789,7 +1789,14 @@ def adsense_inpage_slots():
 
 @app.context_processor
 def inject_template_flags():
+    from services.web_analytics_service import analytics_script_path
+
     return {
+        "candora_analytics_script_path": analytics_script_path(
+            os.environ, page_path=request.path, query_string=request.query_string,
+            signed_in=bool(session.get("user_id") or session.get("email") or session.get("access_token")),
+            nonce=getattr(g, "csp_nonce", ""),
+        ),
         "is_admin_user": _session_is_admin(),
         "csp_nonce": getattr(g, "csp_nonce", ""),
         "debug_mode": DEBUG_MODE,
