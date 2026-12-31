@@ -1593,6 +1593,31 @@ def api_admin_required(view):
     return wrapped_view
 
 
+def admin_page_required(view):
+    """v3.2 — registration pages (/candidate, /election, /pledge) are admin-only.
+
+    The header '+ 등록' entry is hidden for everyone except a role=admin session
+    (v3-auth.js applyAdminGate, default hidden in layout.html), and this server
+    guard stops a logged-in non-admin session from opening a registration page
+    by URL (404, the same pattern as /admin/static-pages). Anonymous visitors
+    keep the existing redirect to /login.
+
+    Note: the legacy registration write APIs underneath (e.g. POST /api/pledges,
+    /api/candidate-admin/*, /api/upload-image) still check login only. Tightening
+    those to role=admin is left as a separate follow-up so the existing admin
+    flow and its regression tests keep working in this draft PR.
+    """
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if not _session_user_id():
+            return redirect(url_for("login_page"))
+        if not _session_is_admin(strict=True):
+            abort(404)
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
 @app.errorhandler(RuntimeError)
 def handle_runtime_error(exc):
     error_id = uuid4().hex
@@ -1716,6 +1741,34 @@ def after_request(response):
     return response
 
 
+ADSENSE_CLIENT_ID = "ca-pub-3089186928715025"
+
+
+def adsense_inpage_slots():
+    """Clean in-page AdSense slots (3 in-flow positions: top / mid / bottom).
+
+    Off unless ADSENSE_INPAGE=1 is set explicitly (e.g. after AdSense
+    approval). Each slot also needs its own ad unit id from env
+    (ADSENSE_SLOT_TOP / ADSENSE_SLOT_MID / ADSENSE_SLOT_BOTTOM); a slot
+    without an id is skipped, so nothing half-configured or an empty gap
+    reaches the page. There is deliberately no anchor, pop-up or rail slot.
+    """
+    if not _env_bool("ADSENSE_INPAGE", False):
+        return None
+    slots = {}
+    for key, env_name in (
+        ("top", "ADSENSE_SLOT_TOP"),
+        ("mid", "ADSENSE_SLOT_MID"),
+        ("bottom", "ADSENSE_SLOT_BOTTOM"),
+    ):
+        value = str(os.getenv(env_name) or "").strip()
+        if value:
+            slots[key] = value
+    if not slots:
+        return None
+    return {"client": ADSENSE_CLIENT_ID, "slots": slots}
+
+
 @app.context_processor
 def inject_template_flags():
     return {
@@ -1723,6 +1776,7 @@ def inject_template_flags():
         "csp_nonce": getattr(g, "csp_nonce", ""),
         "debug_mode": DEBUG_MODE,
         "auth_redirect_origin": _canonical_auth_redirect_origin(),
+        "adsense_slots": adsense_inpage_slots(),
     }
 
 

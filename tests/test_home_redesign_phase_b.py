@@ -55,7 +55,10 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
     def test_ranking_is_evaluated_winners_sorted_by_api_score(self):
         self.assertIn('String(row?.result || "") === "당선"', self.home_js)
         self.assertIn("Number(row?.evaluated_count || 0) > 0", self.home_js)
-        self.assertIn("Number(b.avg_progress) - Number(a.avg_progress)", self.home_js)
+        # v3.2 — 15개 임기 → 인물 12명 묶음, 대표(최신) 임기 점수순 정렬
+        self.assertIn("function groupPersons", self.home_js)
+        self.assertIn("function evaluatedPersons", self.home_js)
+        self.assertIn("Number(b.primary.avg_progress) - Number(a.primary.avg_progress)", self.home_js)
         self.assertIn("미평가입니다", self.home_js)
 
     def test_office_sections_separate_and_assembly_hidden_until_data(self):
@@ -87,8 +90,8 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
             self.assertIn(href, self.index)
 
     def test_static_asset_versions_bumped(self):
-        self.assertIn("css/index.css', v='20261225r1'", self.index)
-        self.assertIn("js/home.js', v='20261228r1'", self.index)
+        self.assertIn("css/index.css', v='20261229r1'", self.index)
+        self.assertIn("js/home.js', v='20261229r4'", self.index)
         self.assertIn("var(--candora-paper,", self.index_css)
         self.assertIn("var(--candora-font-serif,", self.index_css)
 

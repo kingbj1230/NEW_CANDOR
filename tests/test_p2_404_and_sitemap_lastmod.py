@@ -234,8 +234,8 @@ class SitemapLastmodTests(unittest.TestCase):
         body = resp.get_data(as_text=True)
         root = ET.fromstring(body)
         urls = root.findall("sm:url", SITEMAP_NS)
-        # 9 static pages + 1 winner pledge (loser excluded) + 2 politicians
-        self.assertEqual(len(urls), 9 + 1 + 2)
+        # 10 static pages (incl. /methodology) + 1 winner pledge (loser excluded) + 2 politicians
+        self.assertEqual(len(urls), 10 + 1 + 2)
 
         lastmod_by_loc = {
             url.findtext("sm:loc", default="", namespaces=SITEMAP_NS): url.findtext(
@@ -269,7 +269,7 @@ class SitemapLastmodTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         body = resp.get_data(as_text=True)
-        self.assertEqual(body.count("<url>"), 10)
+        self.assertEqual(body.count("<url>"), 11)
         self.assertNotIn("<lastmod>", body)
         ET.fromstring(body)
 

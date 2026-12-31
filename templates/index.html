@@ -1,175 +1,297 @@
 {% extends "layout.html" %}
 
 {% block title %}현 대통령{% endblock %}
-{% block description %}지금 누가 무엇을 약속했고 얼마나 지켰는지, 정치인의 공약과 이행 평가·근거 출처를 확인하세요.{% endblock %}
+{% block description %}지금 누가 무엇을 약속했고 얼마나 지켰는지, 역대 대통령 당선인의 공약과 이행 평가·근거 출처를 한곳에서 확인하세요.{% endblock %}
 
 {% block head %}
 <link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/politicians" crossorigin="use-credentials">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261225r1') }}">
-{% endblock %}
-
-{% block header %}
-<section class="home-hero">
-    <div class="container home-hero-inner">
-        <p class="home-eyebrow">정책 탐색 · 공약 추적 플랫폼</p>
-        <h1>지금 누가 무엇을 약속했고,<br>얼마나 지켰는가.</h1>
-        <p class="home-subtitle">
-            정치인의 공약과 이행 평가, 그 근거 출처를 한곳에서 확인하세요.
-            점수는 법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다.
-        </p>
-        <div class="home-hero-actions">
-            <a href="/promises" class="btn btn-primary btn-lg">공약 살펴보기</a>
-            <a href="/progress" class="btn btn-outline-primary btn-lg">역대 이행률 보기</a>
-            <a href="/politicians" class="btn btn-light btn-lg home-light-btn">정치인 찾기</a>
-        </div>
-        <div id="homeCurrentPresident" class="home-current" aria-live="polite">
-            <p class="home-current-loading">현 대통령 공약 이행 현황을 불러오는 중입니다. 이름·임기·등록 공약 수·이행 점수와 대표 공약이 이곳에 표시됩니다.</p>
-        </div>
-        <dl class="home-metrics" id="homeMetrics" aria-label="Candora 현황 지표">
-            <div class="home-metric"><dt>정치인</dt><dd data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-            <div class="home-metric"><dt>등록 공약</dt><dd data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-            <div class="home-metric"><dt>선거</dt><dd data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-            <div class="home-metric"><dt>평가 항목 (당선인 기준)</dt><dd data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></dd></div>
-        </dl>
-        <p class="home-beta-note">역대 대통령 선거 당선자의 공약과 이행 평가를 공개하고 있으며, 공약 원문과 평가 기준, 근거 출처를 함께 확인할 수 있습니다.</p>
-        <noscript><p class="home-beta-note">현황 지표와 랭킹은 자바스크립트가 켜진 환경에서 불러옵니다. 현 대통령·역대 이행률·선거 확인·정치인 화면은 위 메뉴에서 바로 확인할 수 있습니다.</p></noscript>
-    </div>
-</section>
+<link rel="preload" as="fetch" href="/api/recent-evaluations?limit=12" crossorigin="use-credentials">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261229r1') }}">
 {% endblock %}
 
 {% block main %}
-{# Office-scoped sections: 대통령 data renders now; the 국회의원 section
-   stays hidden until rows with that election_type exist, so adding
-   국회의원 data needs no home restructure. Rankings never mix offices. #}
-<section class="home-section" data-office-section="대통령" aria-labelledby="homePresidentRankingTitle">
-    <div class="home-section-head">
-        <div class="home-section-title">
-            <h2 id="homePresidentRankingTitle">역대 대통령 이행 점수</h2>
-            <p>당선된 임기 중 평가가 완료된 항목이 있는 경우만 순위에 표시합니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+<section class="hero" aria-labelledby="homeHeroTitle">
+    <div class="wrap hero-grid">
+        <div class="hero-copy">
+            <p class="kicker">대한민국 공약 이행 아카이브 · 제1~21대 대선</p>
+            <h1 id="homeHeroTitle">약속은 기록되고,<br>이행은 <span class="mark">숫자</span>로 남습니다.</h1>
+            <p class="lede">
+                지금 누가 무엇을 약속했고, 얼마나 지켰는가. 역대 대통령 선거 당선자의 공약을
+                법률소비자연맹 방식의 0~5점 단일 점수로 세부 이행항목별로 매긴 평균으로 평가했습니다.
+                평가 이유와 근거 출처를 함께 확인하세요.
+            </p>
+            <div class="home-hero-links">
+                <a class="v3-btn navy" href="/scorecard">한 장 성적표</a>
+                <a class="v3-btn ghost" href="/promises">공약 살펴보기 전체</a>
+                <a class="v3-link" href="/politicians">정치인 찾기 →</a>
+            </div>
         </div>
-        <a class="home-section-link" href="/progress">역대 이행률 전체 보기</a>
-    </div>
-    <div id="homePresidentRanking" class="home-ranking" aria-live="polite">
-        <p class="home-section-note">역대 대통령 당선 임기의 공약 이행 점수를 평가 완료 항목 기준으로 집계합니다. 순위는 역대 이행률에서 전체를 확인할 수 있습니다.</p>
-    </div>
-    <p class="home-section-note" id="homePresidentRankingNote"></p>
-</section>
-
-<section class="home-section" data-office-section="국회의원" aria-labelledby="homeAssemblyRankingTitle" hidden>
-    <div class="home-section-head">
-        <div class="home-section-title">
-            <h2 id="homeAssemblyRankingTitle">국회의원 이행 점수</h2>
-            <p>대통령 순위와 섞지 않고 직책별로 따로 집계합니다.</p>
-        </div>
-        <a class="home-section-link" href="/progress">역대 이행률 전체 보기</a>
-    </div>
-    <div id="homeAssemblyRanking" class="home-ranking" aria-live="polite"></div>
-    <p class="home-section-note" id="homeAssemblyRankingNote"></p>
-</section>
-
-<section class="home-section" aria-labelledby="homeTrackingTitle">
-    <div class="home-section-head">
-        <div class="home-section-title">
-            <h2 id="homeTrackingTitle">현직 · 최근 선거 추적 현황</h2>
-            <p>가장 최근 대통령 선거 당선자의 공약 등록과 평가 진행 상황입니다.</p>
+        <div class="control-card">
+            <div class="seg" role="tablist" aria-label="대상 선택">
+                <button type="button" class="seg-btn active" data-v3-tab="pres" role="tab" aria-selected="true">대통령 <span>역대 당선 임기</span></button>
+                <button type="button" class="seg-btn" data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>300명</span></button>
+            </div>
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+                <input id="v3HomeSearchInput" type="search" placeholder="정치인·공약 검색 (예: 이재명, 복지)" autocomplete="off" aria-label="통합 검색">
+                <div class="search-drop" id="v3HomeSearchDrop"></div>
+            </div>
+            <div class="quick-chips" aria-label="인기 검색">
+                <span>인기 검색</span>
+                <button type="button" data-v3-quick="이재명">이재명</button>
+                <button type="button" data-v3-quick="윤석열">윤석열</button>
+                <button type="button" data-v3-quick="문재인">문재인</button>
+                <button type="button" data-v3-quick="경제">경제</button>
+                <button type="button" data-v3-quick="복지">복지</button>
+            </div>
         </div>
     </div>
-    <div id="homeTracking" class="home-tracking" aria-live="polite">
-        <p class="home-section-note">현 대통령의 공약 등록 현황과 평가 진행 상황을 불러오는 중입니다. 공약별 이행 점수와 근거는 선거 확인에서 제21대 대통령 선거를 선택해 확인할 수 있습니다.</p>
-        <div class="home-ranking-skeleton" aria-hidden="true"></div>
-    </div>
 </section>
 
-<section class="home-section" aria-labelledby="homeTopicsTitle">
-    <div class="home-section-head">
-        <div class="home-section-title">
-            <h2 id="homeTopicsTitle">주제별 공약 탐색</h2>
-            <p>관심 주제로 바로 공약을 좁혀 보세요. 숫자는 해당 주제 분야로 분류된 당선자 공약 수이며, 한 공약이 여러 주제에 함께 셀 수 있어 주제별 건수 합계는 당선자 공약 수보다 클 수 있습니다.</p>
+<div class="wrap">
+    <div class="stat-strip" id="homeMetrics" role="group" aria-label="Candora 현황 지표 · 평가 항목 (당선인 기준)">
+        <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">평가 항목 <span data-metric-sub="evaluatedRatio">…</span></span><div class="stat-val" data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
+    </div>
+    <noscript><p class="section-note">현황 지표와 순위는 자바스크립트가 켜진 환경에서 불러옵니다. 역대 대통령 선거 당선자의 공약과 이행 평가를 공개하고 있으며, 역대 대통령 당선 임기의 공약 이행 점수는 정치인 화면에서 바로 확인할 수 있습니다.</p></noscript>
+
+    {% if adsense_slots and adsense_slots.slots.top %}
+    <div class="ad-slot ad-slot--top" data-ad-position="top" aria-label="광고">
+        <ins class="adsbygoogle" style="display:block" data-ad-client="{{ adsense_slots.client }}" data-ad-slot="{{ adsense_slots.slots.top }}"></ins>
+    </div>
+    {% endif %}
+
+    <div id="tabPres" data-office-section="대통령">
+        <section class="section" id="homeCurrentPresident" aria-label="현 대통령">
+            <p class="home-current-loading">현 대통령의 공약 등록 현황과 평가 진행 상황을 불러오는 중입니다. 이름·등록 공약 수·이행 점수와 대표 공약이 이곳에 표시됩니다.</p>
+        </section>
+
+        <section class="section" id="secFeatured" aria-labelledby="featTitle">
+            <div class="sec-head">
+                <div>
+                    <h2 id="featTitle">대표 성적표</h2>
+                    <p id="featSub">현 대통령과 역대 최고 이행률 인물 · 인물당 1장(평가 완료 임기 중 최신 임기) · 한 장 성적표로 자세히 보기</p>
+                </div>
+                <div class="sec-tools">
+                    <a class="v3-link" href="/scorecard">전체 성적표 →</a>
+                </div>
+            </div>
+            <div class="h-scroll" id="featuredScroll">
+                <div class="pgrid" id="featuredGrid">
+                    <div class="pcard"><span class="home-ranking-skeleton" aria-hidden="true"></span></div>
+                    <div class="pcard"><span class="home-ranking-skeleton" aria-hidden="true"></span></div>
+                </div>
+            </div>
+            <div class="h-scroll-hint" id="featuredHint">
+                <span class="h-intro">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                    옆으로 넘기면 더 많은 성적표가 있어요
+                </span>
+                <span class="h-scroll-dots" id="featuredDots" aria-hidden="true"></span>
+            </div>
+            <p class="caution-note">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+                <span><b>비교 주의:</b> 현 대통령은 <b>임기 중</b>, 나머지는 <b>종료 임기</b>입니다. 같은 0~5점 기준이지만 평가 시점과 표본 수(공약·세부 항목 수)가 달라 단순 비교에 주의하세요. 각 카드에 공약·세부 항목 수를 함께 표시합니다.</span>
+            </p>
+            <p class="section-note">등급 기준은 <a class="grade-link" href="/methodology#grades">평가 기준 · 등급 구간표</a>에서 확인할 수 있습니다. (A+ 80% 이상 ~ D 40% 미만)</p>
+        </section>
+
+        <section class="section" id="secChart" aria-labelledby="chartTitle">
+            <div class="sec-head">
+                <div>
+                    <h2 id="chartTitle">한눈에 보는 역대 이행률</h2>
+                    <p id="chartSub">역대 대통령 당선인을 1명당 1건으로 묶어 대표 임기(평가 완료 임기 중 가장 최신) 기준으로 표시합니다. 다임기 인물은 성적표·맞비교에서 임기 전환 칩으로 바꿔 볼 수 있습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+                </div>
+                <div class="sec-tools" id="chartSort"></div>
+            </div>
+            <div class="rank-card" id="chartCard">
+                <span class="home-ranking-skeleton" aria-hidden="true"></span>
+                <span class="home-ranking-skeleton" aria-hidden="true"></span>
+            </div>
+        </section>
+    </div>
+
+    <div id="tabAsm" data-office-section="국회의원" hidden>
+        <section class="section" id="secRegion" aria-labelledby="asmTitle">
+            <div class="sec-head">
+                <div>
+                    <p class="kicker no-line">EXPLORE BY REGION · 국회의원</p>
+                    <h2 id="asmTitle">어디의, 누구의 약속을 찾으세요?</h2>
+                    <p>17개 시·도 + 비례대표 · 국회의원 공약 데이터를 지역별로 확인할 수 있습니다.</p>
+                </div>
+            </div>
+            <p class="empty-note" id="asmEmptyNote">제22대 국회의원 공약·평가는 차례로 공개됩니다. 평가가 완료된 공약부터 점수·등급을 표시합니다.</p>
+            <div class="region-explorer">
+                <div class="map-card">
+                    <div class="region-panel-head">
+                        <span class="rp-title">지역 선택</span>
+                        <span class="rp-note"><span class="only-m">지도 또는 아래 칩을 눌러 골라요</span><span class="only-d">지도를 눌러 시·도를 골라요</span></span>
+                    </div>
+                    <div class="map-stage">
+                        <div class="map-canvas" id="mapCanvas"></div>
+                        <div class="sel-box" id="selBox"></div>
+                    </div>
+                    <div class="legend" id="mapLegend"></div>
+                    <p class="map-credit">경계: 통계청 SGIS(2026-10-01) · vuski/admdongkor(CC BY 4.0) · @82chart/map-kr 단순화(CC BY 4.0)</p>
+                    <div class="region-chips" id="regionChips" aria-label="시·도 선택"></div>
+                </div>
+                <div class="asm-side">
+                    <div class="res-head">
+                        <div>
+                            <p class="res-kicker" id="resKicker">선택한 지역 · <span>지역구</span></p>
+                            <h3><span id="resName">전체</span><span class="res-full" id="resFull">17개 시·도 + 비례대표</span></h3>
+                        </div>
+                        <div class="res-count"><b id="resCount">0</b>명</div>
+                    </div>
+                    <div class="res-bar" id="resBar"></div>
+                    <div class="asm-tools">
+                        <div class="asm-search">
+                            <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+                            <input id="asmSearchInput" type="search" placeholder="이름·지역구 검색" autocomplete="off" aria-label="국회의원 이름·지역구 검색">
+                        </div>
+                        <div class="party-chips" id="asmPartyChips" aria-label="정당 필터"></div>
+                    </div>
+                    <div class="asm-summary" id="asmSummary"></div>
+                    <div class="member-grid" id="asmMemberGrid"></div>
+                    <div class="asm-more" id="asmMore"></div>
+                </div>
+            </div>
+            <p class="side-credit">경계: 통계청 SGIS(2026-10-01) · vuski/admdongkor(CC BY 4.0) · @82chart/map-kr 단순화(CC BY 4.0)</p>
+        </section>
+
+        <section class="section" id="secAsmChart" aria-labelledby="asmChartTitle">
+            <div class="sec-head">
+                <div>
+                    <h2 id="asmChartTitle">한눈에 보는 국회 구성</h2>
+                    <p>당선인 기준 정당 분포 · 공개된 국회의원 데이터를 기준으로 집계합니다.</p>
+                </div>
+            </div>
+            <div class="rank-card" id="asmChartCard">
+                <p class="empty-note">국회의원 데이터가 공개되면 정당별 구성이 이곳에 표시됩니다.</p>
+            </div>
+        </section>
+    </div>
+
+    <section class="section" id="secFeed" aria-labelledby="feedTitle">
+        <div class="sec-head">
+            <div>
+                <p class="kicker no-line">RECENT EVALUATIONS</p>
+                <h2 id="feedTitle">최근 평가 피드</h2>
+                <p id="feedSub">평가·수정된 최신 공약 항목 기준 · 최근 12건 · 대선 당선인 평가 데이터 기준 <span id="feedDataDate"></span></p>
+            </div>
+            <div class="sec-tools"><span class="snapshot-chip" id="feedFetchedChip"><i></i>API 조회</span></div>
         </div>
-        <a class="home-section-link" href="/promises">공약 전체 보기</a>
-    </div>
-    <div id="homeTopics" class="home-topics" aria-live="polite">
-        <p class="home-section-note">복지·보건, 경제·재정, 국방·외교·통일, 교육, 노동, 환경·기후 등 주제별 당선자 공약 수를 불러오는 중입니다.</p>
-        <div class="home-ranking-skeleton" aria-hidden="true"></div>
-    </div>
-</section>
+        <div class="feed-people" id="feedPeople"></div>
+        <div class="eval-list" id="evalList">
+            <p class="empty-note">최근 평가 목록을 불러오는 중입니다. 평가·수정된 최신 공약 항목을 공개 API에서 가져옵니다.</p>
+        </div>
+        <div id="feedAdMidHost">
+            {% if adsense_slots and adsense_slots.slots.mid %}
+            <div class="ad-slot ad-slot--mid" id="feedAdMid" data-ad-position="mid" aria-label="광고">
+                <ins class="adsbygoogle" style="display:block" data-ad-client="{{ adsense_slots.client }}" data-ad-slot="{{ adsense_slots.slots.mid }}"></ins>
+            </div>
+            {% endif %}
+        </div>
+        <p class="feed-source-note" id="feedSourceNote">출처: candora.kr 공개 API <code>/api/recent-evaluations?limit=12</code> · 페이지를 새로 열 때 조회하는 스냅샷입니다.</p>
+    </section>
 
-<section class="home-section" aria-labelledby="homeTrustTitle">
-    <div class="home-section-title">
-        <h2 id="homeTrustTitle">평가를 믿을 수 있게</h2>
-        <p>점수만 보여주지 않고, 기준과 근거를 함께 공개합니다.</p>
-    </div>
-    <div class="home-trust-grid">
-        <article class="home-trust-item">
-            <h3>평가 기준</h3>
-            <p>법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 그 평균을 공약·임기 점수로 표시합니다.</p>
-            <a href="{{ url_for('static', filename='pages/about.html') }}#evaluation-criteria">평가 기준 자세히 보기</a>
-        </article>
-        <article class="home-trust-item">
-            <h3>근거 출처</h3>
-            <p>평가마다 근거 출처를 연결하고, 출처가 없는 평가는 그 사실을 눈에 띄게 표시합니다.</p>
-            <a href="/progress">역대 이행률에서 근거 확인하기</a>
-        </article>
-        <article class="home-trust-item">
-            <h3>미평가와 0점 구분</h3>
-            <p>아직 평가하지 않은 공약은 0점으로 표시하지 않습니다. 미평가는 미평가로, 실제 0점 평가와 구분해 보여줍니다.</p>
-            <a href="/promises">공약 목록에서 확인하기</a>
-        </article>
-    </div>
-</section>
+    <section class="criteria-band" id="criteriaBand" aria-labelledby="criteriaBandTitle">
+        <div class="cb-copy">
+            <p class="cb-kicker">HOW WE SCORE</p>
+            <h2 id="criteriaBandTitle">점수만 보여주지 않고,<br>기준과 근거를 함께 공개합니다.</h2>
+            <p class="cb-desc">법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 평가 이유와 근거 출처를 함께 연결합니다. 미평가와 0점 구분을 명확히 표시하고, 아직 평가 전인 국회의원은 점수·등급을 보여주지 않습니다.</p>
+            <div class="cb-actions">
+                <a class="v3-btn light" href="/methodology">평가 기준 자세히 보기</a>
+                <a class="v3-btn light" style="background:rgba(255,255,255,.1); color:#EAF0F8" href="/scorecard">성적표 보기</a>
+            </div>
+        </div>
+        <div class="cb-scale">
+            <div class="scale">
+                <div class="scale-cell" style="--c:#0F8A5F"><b>5</b><span>완료<br>기한 내 완료</span></div>
+                <div class="scale-cell" style="--c:#3E8E5A"><b>4</b><span>대부분<br>일부 미흡</span></div>
+                <div class="scale-cell" style="--c:#2463D4"><b>3</b><span>절반<br>핵심 과제 잔여</span></div>
+                <div class="scale-cell" style="--c:#B2720B"><b>2</b><span>일부<br>진행 더딤</span></div>
+                <div class="scale-cell" style="--c:#C05A2E"><b>1</b><span>착수<br>입법·예산 단계</span></div>
+                <div class="scale-cell" style="--c:#BC3B2E"><b>0</b><span>미이행<br>중단·무산</span></div>
+            </div>
+            <p class="scale-note"><span>법률소비자연맹 0~5점 · 0.5 간격 11단계</span><span>상세 기준·등급표는 평가 기준 페이지에서</span></p>
+        </div>
+    </section>
 
-<section class="home-section">
-    <div class="home-section-title">
-        <h2>바로 시작하기</h2>
-        <p>자주 사용하는 핵심 화면으로 바로 이동할 수 있습니다.</p>
-    </div>
-    <div class="home-card-grid">
-        <a class="home-card-link" href="/promises">
-            <article class="home-card">
-                <p class="home-card-tag">Promises</p>
-                <h3>공약 살펴보기</h3>
-                <p>선거별 공약을 간결하게 비교하고, 카드 클릭으로 정치인 상세까지 바로 이동합니다.</p>
+    <section class="section" id="secTopics" aria-labelledby="homeTopicsTitle">
+        <div class="sec-head">
+            <div>
+                <h2 id="homeTopicsTitle">주제별 공약 탐색</h2>
+                <p>숫자는 해당 주제 분야로 분류된 당선자 공약 수이며, 한 공약이 여러 주제에 함께 셀 수 있어 주제별 건수 합계는 당선자 공약 수보다 클 수 있습니다.</p>
+            </div>
+            <div class="sec-tools"><a class="v3-link" href="/promises">공약 전체 보기 →</a></div>
+        </div>
+        <div id="homeTopics" class="home-topics-v3" aria-live="polite">
+            <p class="section-note">주제별 당선자 공약 수를 불러오는 중입니다.</p>
+            <span class="home-ranking-skeleton" aria-hidden="true"></span>
+        </div>
+    </section>
+
+    <section class="section" id="secTrust" aria-labelledby="homeTrustTitle">
+        <div class="sec-head">
+            <div>
+                <h2 id="homeTrustTitle">평가를 믿을 수 있게</h2>
+                <p>점수만 보여주지 않고, 기준과 근거를 함께 공개합니다.</p>
+            </div>
+            <div class="sec-tools"><a class="v3-link" href="/methodology">평가 방법론 전체 →</a></div>
+        </div>
+        <div class="home-trust-grid">
+            <article class="home-trust-item">
+                <h3>평가 기준</h3>
+                <p>법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 그 평균을 공약·임기 점수로 표시합니다.</p>
+                <a href="/methodology">평가 기준 자세히 보기</a>
             </article>
-        </a>
-        <a class="home-card-link" href="/politicians">
-            <article class="home-card">
-                <p class="home-card-tag">Politicians</p>
-                <h3>정치인 찾기</h3>
-                <p>정치인 목록을 검색하고, 선거 이력과 공약 구조를 상세 페이지에서 확인할 수 있습니다.</p>
+            <article class="home-trust-item">
+                <h3>근거 출처</h3>
+                <p>평가마다 근거 출처를 연결하고, 출처가 없는 평가는 그 사실을 눈에 띄게 표시합니다.</p>
+                <a href="/progress">역대 이행률에서 근거 확인하기</a>
             </article>
-        </a>
-        <a class="home-card-link" href="/progress">
-            <article class="home-card">
-                <p class="home-card-tag">Progress</p>
-                <h3>역대 이행률</h3>
-                <p>공약 이행 점수와 평가 사유, 출처를 연결해서 신뢰도 있는 추적 화면을 제공합니다.</p>
+            <article class="home-trust-item">
+                <h3>미평가와 0점 구분</h3>
+                <p>아직 평가하지 않은 공약은 0점으로 표시하지 않습니다. 미평가는 미평가로, 실제 0점 평가와 구분해 보여줍니다.</p>
+                <a href="/promises">공약 목록에서 확인하기</a>
             </article>
-        </a>
-    </div>
-</section>
+        </div>
+    </section>
 
-{% if session.get("user_id") %}
-<section class="home-section home-admin-panel">
-    <div class="home-section-title">
+    {% if is_admin_user %}
+    <section class="home-cta-v3 home-admin-panel">
         <h2>관리 작업</h2>
         <p>등록·수정 업무를 빠르게 처리할 수 있도록 관리 도구를 모아두었습니다.</p>
-    </div>
-    <div class="home-admin-actions">
-        <a href="/candidate" class="btn btn-outline-secondary">후보자 등록</a>
-        <a href="/election" class="btn btn-outline-secondary">선거 등록</a>
-        <a href="/pledge" class="btn btn-outline-secondary">공약 등록</a>
-    </div>
-</section>
-{% else %}
-<section class="home-section home-cta-panel">
-    <h2>직접 참여할 수 있어요</h2>
-    <p>로그인하면 후보·선거·공약·이행 평가 정보를 등록·보완하고, 잘못된 내용을 신고할 수 있습니다. 운영 방식과 평가 기준은 소개 페이지에서 확인할 수 있습니다.</p>
-    <a href="/login" class="btn btn-primary">로그인하기</a>
-</section>
-{% endif %}
+        <div class="home-cta-actions">
+            <a href="/candidate" class="v3-btn ghost">후보자 등록</a>
+            <a href="/election" class="v3-btn ghost">선거 등록</a>
+            <a href="/pledge" class="v3-btn ghost">공약 등록</a>
+        </div>
+    </section>
+    {% else %}
+    <section class="home-cta-v3 home-cta-panel">
+        <h2>직접 참여할 수 있어요</h2>
+        <p>로그인하면 의견 보내기와 신고, 내 정보 관리 기능을 이용할 수 있습니다. 운영 방식과 평가 기준은 평가 기준 페이지에서 확인할 수 있습니다.</p>
+        <div class="home-cta-actions">
+            {% if not session.get("user_id") %}<a href="/login" class="v3-btn navy">로그인하기</a>{% endif %}
+            <a href="/politicians" class="v3-btn ghost">정치인 찾기</a>
+            <a href="/progress" class="v3-btn ghost">역대 이행률</a>
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<div class="v3-overlay" id="overlayEval">
+    <div class="sheet" id="evalSheet" role="dialog" aria-modal="true" aria-label="최근 평가 상세"></div>
+</div>
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261228r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4') }}"></script>
 {% endblock %}

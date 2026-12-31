@@ -1,0 +1,108 @@
+{% extends "layout.html" %}
+
+{% block title %}평가 기준{% endblock %}
+{% block description %}Candora가 공약 이행을 0~5점으로 평가하는 기준, 등급 A+~D 구간표, 출처 검증·정정 이력 원칙, 데이터 한계와 인용 방법을 안내합니다.{% endblock %}
+
+{% block main %}
+<div class="method-wrap">
+    <header class="method-hero">
+        <p class="kicker">METHODOLOGY</p>
+        <h1>어떻게 평가하고,<br>어디까지 보증하는가.</h1>
+        <p>Candora는 정치인의 공약 원문과 세부 이행항목, 평가 이유, 근거 출처를 함께 기록합니다. 이 페이지는 점수 산정 기준과 등급 구간, 출처 검증·정정 원칙, 그리고 데이터의 한계를 그대로 공개합니다.</p>
+        <nav class="method-toc" aria-label="평가 기준 목차">
+            <a href="#scale">0~5점 기준</a>
+            <a href="#grades">등급 A+~D 구간</a>
+            <a href="#sources">출처 검증·정정 원칙</a>
+            <a href="#limits">데이터 한계</a>
+            <a href="#cite">인용 방법</a>
+        </nav>
+    </header>
+
+    <section class="method-card" id="scale" aria-labelledby="scaleTitle">
+        <h2 id="scaleTitle"><span class="num">01</span>0~5점 평가 기준</h2>
+        <p class="lead">법률소비자연맹 방식의 0~5점 단일 점수를 0.5 간격으로 매기고(5.0~0.0), 이행 방법의 세부 이행항목(말단 항목)마다 점수를 기록한 뒤 평균을 공약·임기 점수로 표시합니다. 아래 표는 사이트 평가 입력 폼에 게시된 공식 기준표 그대로입니다.</p>
+        <table class="method-table">
+            <thead><tr><th scope="col">점수</th><th scope="col">평가 기준</th></tr></thead>
+            <tbody>
+                <tr><th scope="row"><span class="sc-num" style="--c:#0F8A5F;--cbg:#E6F4EC">5.0</span></th><td>완료 사업 또는 기한 내 완료가 확실한 사업. 목표가 명확하고 충족된 경우.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#3E8E5A;--cbg:#EAF4ED">4.5</span></th><td>아직 완료 전이지만 완료 가능성이 매우 높고, 임기 중 실질적으로 지속 이행 중인 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#3E8E5A;--cbg:#EAF4ED">4.0</span></th><td>예산과 세부 일정이 확정되어 진행 중이거나, 정책 시행으로 공약이 사실상 이행된 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#2463D4;--cbg:#E9F0FD">3.5</span></th><td>축소·변경 형태로 일부 완료된 사업, 또는 이행 실적이 있으나 목표 달성이 제한적인 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#2463D4;--cbg:#E9F0FD">3.0</span></th><td>추진 중이지만 계획 축소·변경이 있거나 법안 통과/결의 등 제도 단계에 머문 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#B2720B;--cbg:#FAF0DA">2.5</span></th><td>사전 검토는 이뤄졌으나 구체적 실행 일정이 불명확한 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#B2720B;--cbg:#FAF0DA">2.0</span></th><td>논의·협의 단계이거나 법안 발의 수준으로, 구체적 집행 계획이 아직 없는 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#C05A2E;--cbg:#F9EDE5">1.5</span></th><td>계획만 있고 실질 추진 내용이 거의 확인되지 않는 사업.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#C05A2E;--cbg:#F9EDE5">1.0</span></th><td>공약 주체의 실질 이행으로 보기 어렵거나 상징적 활동 수준에 머문 경우.</td></tr>
+                <tr><th scope="row"><span class="sc-num" style="--c:#BC3B2E;--cbg:#F9E8E5">0.0</span></th><td>착수되지 않았거나 중단·무산되었고, 정치·경제적 사유 등으로 이행이 불가능한 경우.</td></tr>
+            </tbody>
+        </table>
+        <div class="method-callout">
+            <b>미평가는 0점과 다릅니다.</b> 아직 평가하지 않은 항목은 0점으로 계산하지 않고 <b>미평가</b>로 표시합니다. 평가 대상 수와 평가 완료 수를 항상 함께 표시해, 평가 완료율이 낮은 점수를 과대·과소 해석하지 않도록 합니다. 낙선·사퇴한 후보의 공약은 이행 평가 대상이 아닙니다.
+        </div>
+    </section>
+
+    <section class="method-card" id="grades" aria-labelledby="gradesTitle">
+        <h2 id="gradesTitle"><span class="num">02</span>등급 A+~D 구간표</h2>
+        <p class="lead">등급은 평균 점수(0~5점)를 백분율로 환산해 이해를 돕는 요약 표시입니다. 원래 점수(0~5점)와 평가 항목 수를 항상 함께 보여줍니다.</p>
+        <p class="method-callout"><b>환산식:</b> 이행률(%) = 평균 점수 ÷ 5 × 100 &nbsp;·&nbsp; 예: 3.71점 → 74.2% → 등급 A</p>
+        <table class="method-table">
+            <thead><tr><th scope="col">등급</th><th scope="col">이행률 구간</th><th scope="col">의미</th></tr></thead>
+            <tbody>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#0B7A54;--cbg:#E1F2E9">A+</span></th><td>80% 이상</td><td>탁월</td></tr>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#0F8A5F;--cbg:#E6F4EC">A</span></th><td>70% 이상 ~ 80% 미만</td><td>우수</td></tr>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#2463D4;--cbg:#E9F0FD">B+</span></th><td>60% 이상 ~ 70% 미만</td><td>양호</td></tr>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#B2720B;--cbg:#FAF0DA">B</span></th><td>50% 이상 ~ 60% 미만</td><td>보통</td></tr>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#C05A2E;--cbg:#F9EDE5">C</span></th><td>40% 이상 ~ 50% 미만</td><td>미흡</td></tr>
+                <tr><th scope="row"><span class="grade-cell" style="--c:#BC3B2E;--cbg:#F9E8E5">D</span></th><td>40% 미만</td><td>부족</td></tr>
+            </tbody>
+        </table>
+        <div class="method-callout">
+            <b>임기 중 vs 종료 임기 비교 주의.</b> 현 대통령은 임기 중이고 나머지는 종료 임기입니다. 같은 0~5점 기준을 적용하지만 평가 시점과 표본 수(공약 수·세부 항목 수)가 다르므로, 등급만으로 단순 줄 세우지 않도록 표본 수를 함께 표시합니다.
+        </div>
+    </section>
+
+    <section class="method-card" id="sources" aria-labelledby="sourcesTitle">
+        <h2 id="sourcesTitle"><span class="num">03</span>출처 검증·정정 이력 원칙</h2>
+        <p class="lead">점수보다 먼저 확인하는 것은 그 점수가 어디에 근거했는가입니다.</p>
+        <ul class="method-list">
+            <li><b>1차 출처 우선.</b> 공약 원문은 중앙선거관리위원회 정책·공약마당 등 공식 선거 자료와 후보자·정당 공약집을 바탕으로 등록합니다. 이행 평가는 정부 부처·정책브리핑·국회·법제처 국가법령정보센터·언론 보도 등 공개 자료를 근거로 삼습니다.</li>
+            <li><b>평가마다 이유와 출처.</b> 세부 이행항목별로 점수, 평가 기준일, 평가 이유, 근거 출처(기관·매체, 날짜, URL)를 함께 기록합니다.</li>
+            <li><b>출처 없는 평가는 숨기지 않습니다.</b> 연결된 출처가 없는 평가는 화면에 <b>출처 미연결</b>로 표시합니다.</li>
+            <li><b>정정 이력 보존.</b> 평가를 수정하면 이전 평가 레코드가 이력으로 남아, 언제 어떤 점수·이유가 바뀌었는지 추적할 수 있습니다.</li>
+            <li><b>이의 제기와 정정.</b> 오류·이견은 각 화면의 <b>의견 보내기</b> 또는 문의 페이지로 접수할 수 있고, 운영자 검토를 거쳐 <b>접수 → 검토 중 → 반영 완료</b> 순서로 처리 상태가 바뀝니다. 확인되면 점수·이유·출처를 정정하고 그 이력을 남깁니다.</li>
+            <li><b>정치적 평가 배제.</b> 특정 정당·정치인에 대한 지지나 반대를 배제하고, 공개된 공약 원문과 근거 자료에 따라 평가합니다.</li>
+        </ul>
+    </section>
+
+    <section class="method-card" id="limits" aria-labelledby="limitsTitle">
+        <h2 id="limitsTitle"><span class="num">04</span>데이터 한계</h2>
+        <ul class="method-list">
+            <li><b>참고 지표입니다.</b> 모든 점수는 공개 자료에 근거한 참고 지표이며 법적·공식 판정이 아닙니다.</li>
+            <li><b>평가 기준일 시점.</b> 각 평가는 기록된 평가 기준일까지 확인된 자료를 반영합니다. 이후 상황은 반영되지 않을 수 있습니다.</li>
+            <li><b>임기 중 점수는 진행 중입니다.</b> 임기 중 대통령의 점수는 확정치가 아니며, 임기 종료 대통령과 표본 수·평가 시점이 다릅니다.</li>
+            <li><b>표본 수 차이.</b> 공약 수와 세부 이행항목 수가 임기·후보마다 달라, 항목이 적은 임기의 평균은 변동이 클 수 있습니다.</li>
+            <li><b>국회의원 데이터.</b> 제22대 국회의원 공약·평가는 아직 공개 전이며(1차 공약집 PDF 확보), 공개 전까지 점수·등급을 표시하지 않습니다. 현재 공개 범위는 대통령 선거 당선인 공약입니다.</li>
+            <li><b>수집·정리 보조.</b> 원문 구조화와 1차 정리는 자동화 도구의 보조를 받을 수 있으나, 공개 전 운영자 검수와 출처 검증을 거칩니다. 오류를 발견하면 의견 보내기로 알려 주세요.</li>
+        </ul>
+    </section>
+
+    <section class="method-card" id="cite" aria-labelledby="citeTitle">
+        <h2 id="citeTitle"><span class="num">05</span>인용 방법</h2>
+        <p class="lead">기사·보고서에서 수치를 인용할 때는 성적표·정치인 상세·공약 상세 화면의 <b>이 수치 인용하기</b> 버튼을 누르면 출처·기준일·표본 수·원문 URL이 담긴 문구가 클립보드에 복사됩니다.</p>
+        <span class="method-quote-sample">출처: Candora(candora.kr), 기준일 2026-12-29, 이재명 제21대 대통령 선거 공약 이행 평가, 평균 3.71/5점 (74.2%, 등급 A), 공약 20건, 세부 항목 241/241개 평가 · https://www.candora.kr/scorecard?ce=1</span>
+        <div class="method-callout">
+            인용 문구의 <b>기준일</b>은 인용 버튼을 누른 날짜(조회일)이며, 평가 데이터의 기준일은 화면에 표시된 각 평가일·데이터 기준일을 함께 확인해 주세요. 링크는 <a href="/scorecard">성적표</a>(/scorecard?ce=…), <a href="/politicians">정치인 상세</a>(/politicians/…), <a href="/promises">공약 상세</a>(/promises/…) 주소를 그대로 쓰면 됩니다.
+        </div>
+    </section>
+
+    <section class="method-card" aria-labelledby="creditTitle">
+        <h2 id="creditTitle"><span class="num">06</span>지도·데이터 출처 표기</h2>
+        <ul class="method-list">
+            <li><b>대한민국 17개 시·도 경계:</b> 통계청 SGIS(2026-10-01 기준)를 바탕으로 한 @82chart/map-kr 단순화 경계(vuski/admdongkor, CC BY 4.0)를 사용합니다.</li>
+            <li><b>선거·공약 원문:</b> 중앙선거관리위원회 정책·공약마당 및 후보자·정당 공약집.</li>
+            <li><b>평가 근거:</b> 정부 부처 보도자료, 정책브리핑, 국회입법예고·법제처 국가법령정보센터, 언론 보도 등 각 평가에 연결된 출처.</li>
+        </ul>
+        <p class="section-note">운영 방식과 서비스 목적은 <a href="{{ url_for('static', filename='pages/about.html') }}">소개</a>, 개인정보 처리는 <a href="{{ url_for('static', filename='pages/privacy.html') }}">개인정보처리방침</a>에서 확인할 수 있습니다.</p>
+    </section>
+</div>
+{% endblock %}

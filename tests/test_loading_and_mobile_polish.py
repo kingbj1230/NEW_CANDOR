@@ -60,9 +60,12 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
         self.assertIn("Promise.all([syncLoginState(), reloadData()])", self.detail_js)
 
     def test_home_hero_keeps_horizontal_gutter(self):
-        self.assertIn("padding: 3.2rem 1rem 2.2rem;", self.index_css)
-        self.assertIn("padding: 2.4rem 1rem 1.8rem;", self.index_css)
-        self.assertIn("word-break: keep-all;", self.index_css)
+        # v3 home (2026-12-29): the phase-B hero rules were cleaned out of index.css;
+        # the v3 shell now owns the side gutter (.wrap) and keep-all copy.
+        v3_css = _read(os.path.join("static", "css", "v3.css"))
+        self.assertIn(".wrap{max-width:1200px; margin:0 auto; padding:0 16px}", v3_css)
+        self.assertIn(".wrap{padding:0 32px}", v3_css)
+        self.assertIn("word-break:keep-all", v3_css)
 
     def test_feedback_fab_does_not_cover_footer(self):
         self.assertIn('class="bg-white border-top app-footer"', self.layout)
@@ -97,7 +100,7 @@ class LoadingAndMobilePolishTests(unittest.TestCase):
     def test_static_asset_versions_bumped(self):
         # 1-year immutable cache: changed css/js need a fresh ?v= value.
         self.assertIn("css/main.css', v='20261221r3'", self.layout)
-        self.assertIn("css/index.css', v='20261225r1'", self.index_tpl)
+        self.assertIn("css/index.css', v='20261229r1'", self.index_tpl)
         for tpl in (self.politicians_tpl, self.promises_tpl, self.detail_tpl):
             self.assertIn("css/browse.css', v='20261225r1'", tpl)
         self.assertIn("js/browse.js', v='20261228r2'", self.politicians_tpl)

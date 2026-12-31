@@ -1,0 +1,144 @@
+{% extends "layout.html" %}
+
+{% block title %}{% if scorecard_mode == 'compare' %}두 대통령 비교 · 공유 카드{% else %}한 장 성적표{% endif %}{% endblock %}
+{% block description %}{% if scorecard_mode == 'compare' %}두 대통령의 공약 이행 점수·평가 항목·표본 수를 같은 0~5점 기준으로 나란히 비교하고 SNS 공유 카드로 저장하세요.{% else %}대통령의 공약 이행 성적을 한 장으로 확인하세요. 평균 0~5점, 등급, 공약·세부 항목 수와 근거를 함께 표시합니다.{% endif %}{% endblock %}
+
+{% block head %}
+<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
+<link rel="preload" as="fetch" href="/api/promises?fields=compact" crossorigin="use-credentials">
+{% endblock %}
+
+{% block main %}
+{% if scorecard_mode == 'compare' %}
+<div class="wrap" id="compareRoot">
+    <div class="cmp-head">
+        <p class="kicker">Head to head</p>
+        <h1>두 대통령을 나란히</h1>
+        <p class="lede">같은 0~5점 기준으로 매긴 공약 이행을 비교하고, SNS 공유용 카드로 저장하세요. 임기 중·종료 임기는 평가 시점과 표본 수가 달라 단순 비교에 주의하세요.</p>
+    </div>
+    <div class="cmp-pickers">
+        <label class="pick a"><span class="pick-tag">A</span><select id="cmpA" aria-label="비교할 대통령 A"></select></label>
+        <button class="swap-btn" id="cmpSwap" type="button" aria-label="A와 B 맞바꾸기">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14"/><path d="m14 4 4 4-4 4"/><path d="M20 16H6"/><path d="m10 12-4 4 4 4"/></svg>
+        </button>
+        <label class="pick b"><span class="pick-tag">B</span><select id="cmpB" aria-label="비교할 대통령 B"></select></label>
+    </div>
+    <div id="compareMessage" class="section-note" role="status" aria-live="polite"></div>
+    <div class="cmp-card" id="cmpCard">
+        <div class="cmp-heroes" id="cmpHeroes">
+            <p class="empty-note" style="grid-column:1 / -1">비교할 대통령 데이터를 불러오는 중입니다. 역대 대통령 당선 임기의 공약 이행 평가를 같은 기준으로 비교합니다.</p>
+        </div>
+        <div class="cmp-table">
+            <div class="cmp-legend" id="cmpLegend"></div>
+            <div id="cmpTable"></div>
+        </div>
+        <div class="cmp-hubs" id="cmpHubs">
+            <div class="cmp-hubs-head">
+                <h3>분야별 강점 비교</h3>
+                <span id="cmpHubSummary"></span>
+            </div>
+            <div class="hub-chart" id="hubChart"></div>
+            <p class="hub-scale-note">막대는 0~100% 기준 · 해당 분야 공약 평균 점수(0~5점)를 %로 환산 · 표본이 있는 분야만 표시</p>
+        </div>
+    </div>
+    <p class="caution-note" id="cmpCaution">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+        <span><b>비교 주의:</b> 임기 중 대통령과 종료 임기 대통령은 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</span>
+    </p>
+    <div class="quote-row">
+        <button type="button" class="quote-btn" id="cmpQuoteBtn" data-v3-quote="compare">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+            이 비교 인용하기
+        </button>
+        <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
+    </div>
+
+    <section class="share-sec" id="shareSec" aria-labelledby="shareTitle">
+        <div class="sec-head">
+            <div>
+                <h2 id="shareTitle">SNS 공유 카드</h2>
+                <p>결과를 한 장으로 정리해 공유합니다.</p>
+            </div>
+            <div class="sec-tools">
+                <div class="seg v3-small" id="shapeSeg">
+                    <button type="button" data-shape="square" class="active">정사각 1:1</button>
+                    <button type="button" data-shape="story">세로 4:5</button>
+                </div>
+            </div>
+        </div>
+        <div class="share-wrap">
+            <div class="share-stage" id="shareStage"></div>
+            <div class="share-actions">
+                <p>미리보기 카드를 이미지로 저장하거나, 요약 문구를 복사해 공유할 수 있습니다. 카드에는 기준일과 표본 수를 함께 적습니다.</p>
+                <button class="v3-btn navy" id="shareSave" type="button">PNG 이미지로 저장</button>
+                <button class="v3-btn ghost" id="shareCopy" type="button">요약 텍스트 복사</button>
+            </div>
+        </div>
+    </section>
+</div>
+{% else %}
+<div class="wrap sc-wrap" id="scorecardRoot">
+    <div class="sc-topbar">
+        <a class="back-btn" href="/">
+            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>홈
+        </a>
+        <div class="sc-crumbs">성적표 <span>/</span> <b id="scCrumbName">불러오는 중</b></div>
+    </div>
+
+    <div class="person-strip" id="personStrip" aria-label="대통령 선택">
+        <span class="pchip">불러오는 중…</span>
+    </div>
+
+    <div class="scorecard" id="scCard">
+        <!-- 다임기 인물(박정희 제5~7대 · 이승만 제2~3대)만 노출되는 [제N대] 임기 전환 칩 (v3-scorecard.js) -->
+        <div class="sc-termbar" id="scTermbar" hidden aria-label="임기 전환"></div>
+        <div class="sc-id">
+            <div class="sc-photo-wrap">
+                <img id="scPhoto" alt="" src="" hidden>
+                <span class="sc-photo-fallback" id="scPhotoFallback" aria-hidden="true">C</span>
+                <span class="sc-badge" id="scBadge">현 대통령</span>
+            </div>
+            <div class="sc-idtext">
+                <div class="sc-name-row">
+                    <h1 id="scName">성적표</h1>
+                    <span class="grade lg" id="scGrade" title="등급 기준: A+ 80% 이상 · A 70~79.9% · B+ 60~69.9% · B 50~59.9% · C 40~49.9% · D 40% 미만">-</span>
+                </div>
+                <p class="sc-meta" id="scMeta">역대 대통령 당선 임기의 공약 이행 성적을 불러오는 중입니다.</p>
+                <p class="sc-term" id="scTerm"></p>
+                <div class="sc-chips" id="scChips"></div>
+            </div>
+        </div>
+        <div class="sc-gauge" id="scGauge"></div>
+        <div class="sc-metrics" id="scMetrics"></div>
+    </div>
+
+    <p class="caution-note" id="scCaution">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+        <span id="scCautionText"><b>비교 주의:</b> 현 대통령은 임기 중, 나머지는 종료 임기입니다. 평가 시점과 표본 수(공약·세부 항목 수)가 달라 단순 비교에 주의하세요.</span>
+    </p>
+
+    <div class="sc-actions">
+        <button type="button" class="quote-btn" id="scQuoteBtn" data-v3-quote="scorecard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+            이 수치 인용하기
+        </button>
+        <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
+        <a class="quote-btn" id="scCompareLink" href="/compare">다른 대통령과 비교</a>
+        <a class="quote-btn" id="scDetailLink" href="/progress">정치인 상세 보기</a>
+    </div>
+
+    <div class="pl-head">
+        <h2>공약별 이행 평가</h2>
+        <p id="plSub">공약별 평균 점수와 세부 항목 평가 수입니다. 공약을 누르면 세부 항목 점수와 근거 출처를 볼 수 있습니다.</p>
+    </div>
+    <div class="pledge-list" id="pledgeList">
+        <p class="empty-note">공약별 이행 평가를 불러오는 중입니다.</p>
+    </div>
+    <p class="section-note">평균 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균이며, 미평가는 0점과 구분합니다. 등급 기준과 한계는 <a class="grade-link" href="/methodology">평가 기준</a>에서 확인하세요.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3') }}"></script>
+{% endblock %}
