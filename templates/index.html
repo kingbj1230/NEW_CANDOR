@@ -30,7 +30,7 @@
         <div class="control-card">
             <div class="seg" role="tablist" aria-label="대상 선택">
                 <button type="button" class="seg-btn active" data-v3-tab="pres" role="tab" aria-selected="true">대통령 <span>역대 당선 임기</span></button>
-                <button type="button" class="seg-btn" data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>300명</span></button>
+                <button type="button" class="seg-btn" data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>정원 300석</span></button>
             </div>
             <div class="search-box">
                 <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
@@ -52,7 +52,7 @@
 <div class="wrap">
     <div class="stat-strip" id="homeMetrics" role="group" aria-label="Candora 현황 지표 · 평가 항목 (당선인 기준)">
         <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
-        <div class="stat"><span class="stat-label">대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">평가된 대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">평가 완료율 · <span data-metric-sub="evaluatedRatio">…</span>개 항목</span><div class="stat-val" data-metric="evaluated" title="평가를 완료한 항목의 비율이며 공약 이행률이 아닙니다."><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
@@ -74,7 +74,7 @@
             <div class="sec-head">
                 <div>
                     <h2 id="featTitle">대표 성적표</h2>
-                    <p id="featSub">현 대통령과 역대 최고 이행률 인물 · 인물당 1장(평가 완료 임기 중 최신 임기) · 한 장 성적표로 자세히 보기</p>
+                    <p id="featSub">현 대통령과 역대 최고 이행률 인물 · 인물당 1장(평가 점수가 있는 임기 중 최신 임기) · 한 장 성적표로 자세히 보기</p>
                 </div>
                 <div class="sec-tools">
                     <a class="v3-link" href="/scorecard">전체 성적표 →</a>
@@ -104,7 +104,7 @@
             <div class="sec-head">
                 <div>
                     <h2 id="chartTitle">한눈에 보는 역대 이행률</h2>
-                    <p id="chartSub">역대 대통령 당선인을 1명당 1건으로 묶어 대표 임기(평가 완료 임기 중 가장 최신) 기준으로 표시합니다. 다임기 인물은 성적표·맞비교에서 임기 전환 칩으로 바꿔 볼 수 있습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+                    <p id="chartSub">역대 대통령 당선인을 1명당 1건으로 묶어 대표 임기(평가 점수가 있는 임기 중 가장 최신) 기준으로 표시합니다. 다임기 인물은 성적표·맞비교에서 임기 전환 칩으로 바꿔 볼 수 있습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
                 </div>
                 <div class="sec-tools" id="chartSort"></div>
             </div>
@@ -121,7 +121,7 @@
                 <div>
                     <p class="kicker no-line">EXPLORE BY REGION · 국회의원</p>
                     <h2 id="asmTitle">어디의, 누구의 약속을 찾으세요?</h2>
-                    <p>17개 시·도 + 비례대표 · 국회의원 공약 데이터를 지역별로 확인할 수 있습니다.</p>
+                    <p>17개 시·도 + 비례대표 · 국회의원 공약 데이터를 지역별로 확인할 수 있습니다. 지도와 목록의 인원 수는 공개된 당선인만 집계합니다.</p>
                 </div>
             </div>
             <p class="empty-note" id="asmEmptyNote">제22대 국회의원 공약·평가는 차례로 공개됩니다. 평가가 완료된 공약부터 점수·등급을 표시합니다.</p>
@@ -293,5 +293,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231r5') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231r6') }}"></script>
 {% endblock %}
