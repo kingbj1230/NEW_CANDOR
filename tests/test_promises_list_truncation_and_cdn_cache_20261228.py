@@ -433,7 +433,7 @@ class CdnCacheHeaderTests(unittest.TestCase):
         with patch.object(app_module, "PUBLIC_PAGE_CACHE_MAX_AGE_SECONDS", 120), patch.object(
             app_module, "PUBLIC_PAGE_CACHE_S_MAXAGE_SECONDS", 1800
         ), patch.object(app_module, "PUBLIC_PAGE_CACHE_STALE_WHILE_REVALIDATE_SECONDS", 86400):
-            for path in ("/", "/elections", "/promises"):
+            for path in ("/", "/scorecard", "/compare", "/methodology"):
                 app_module._api_cache.clear()
                 resp = self.client.get(path)
                 self.assertEqual(resp.status_code, 200, path)
@@ -449,6 +449,11 @@ class CdnCacheHeaderTests(unittest.TestCase):
                 )
                 self.assertIn("Accept-Encoding", resp.headers.get("Vary", ""), path)
                 self.assertNotIn("Cookie", resp.headers.get("Vary", ""), path)
+
+        for path, dest in (("/elections", "/"), ("/promises", "/scorecard")):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], dest)
 
         # Sensitive pages keep no-store even with the public page policy on.
         with patch.object(app_module, "PUBLIC_PAGE_CACHE_MAX_AGE_SECONDS", 120), patch.object(

@@ -7,7 +7,7 @@
 <link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0&amp;election_type=%EB%8C%80%ED%86%B5%EB%A0%B9" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/politicians" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/recent-evaluations?limit=12" crossorigin="use-credentials">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261229r1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20261229r1', rev='20261231v32clean2') }}">
 {% endblock %}
 
 {% block main %}
@@ -233,5 +233,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231v32clean1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231v32clean2') }}"></script>
 {% endblock %}

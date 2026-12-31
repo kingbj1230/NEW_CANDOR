@@ -483,7 +483,9 @@
   function bindEvidence(list) {
     Array.prototype.forEach.call(list.querySelectorAll('details[data-v32-pledge]'), function (d) {
       d.addEventListener("toggle", function () {
-        if (!d.open || d.dataset.loaded) return;
+        if (!d.open) return;
+        Array.prototype.forEach.call(list.querySelectorAll("details[data-v32-pledge][open]"), function(other) { if (other !== d) other.open = false; });
+        if (d.dataset.loaded) return;
         var id = d.getAttribute("data-v32-pledge");
         var panel = d.querySelector("[data-v32-evidence]");
         if (!id || !panel) return;

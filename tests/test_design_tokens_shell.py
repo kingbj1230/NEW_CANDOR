@@ -56,8 +56,10 @@ class DesignTokensShellTests(unittest.TestCase):
         self.assertIn("data-admin-only", self.layout)
         self.assertIn('id="btnAdminRegister"', self.layout)
         self.assertIn("hidden", self.layout.split('id="btnAdminRegister"', 1)[1].split(">", 1)[0])
-        for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"'):
+        for href in ('href="/"', 'href="/scorecard"', 'href="/compare"', 'href="/methodology"'):
             self.assertIn(href, self.layout)
+        for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"', 'href="/elections"'):
+            self.assertNotIn(href, self.layout)
 
     def test_static_pages_share_tokens_and_shell(self):
         for page in (self.about, self.privacy, self.contact):

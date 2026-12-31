@@ -54,7 +54,7 @@ class PromiseExploreFollowupTests(unittest.TestCase):
 
     def test_topic_overlap_explained_and_home_shows_all_topics(self):
         self.assertIn("여러 주제에 함께 셀 수 있어", self.promises)
-        self.assertIn("여러 주제에 함께 셀 수 있어", self.index)
+        self.assertNotIn("homeTopics", self.index)
         # No top-8 cut: home topics match the explore dropdown set.
         self.assertNotIn(".slice(0, 8)", self.home_js)
 
