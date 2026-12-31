@@ -431,6 +431,33 @@ def favicon_png():
     return response
 
 
+@app.get("/favicon.svg")
+def favicon_svg():
+    from services.favicon import FAVICON_SVG
+
+    response = Response(FAVICON_SVG, mimetype="image/svg+xml")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+@app.get("/favicon-32x32.png")
+def favicon_png_32():
+    from services.favicon import FAVICON_PNG_32
+
+    response = Response(FAVICON_PNG_32, mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon_png():
+    from services.favicon import APPLE_TOUCH_ICON_PNG
+
+    response = Response(APPLE_TOUCH_ICON_PNG, mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.get("/og-candora.png")
 def og_candora_png():
     """OG share image as PNG (some crawlers ignore SVG og:images)."""
