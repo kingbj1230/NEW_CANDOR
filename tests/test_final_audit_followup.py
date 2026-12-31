@@ -37,6 +37,18 @@ class FinalAuditFollowupTests(unittest.TestCase):
         from services.og_image import OG_CANDORA_PNG
 
         self.assertEqual(OG_CANDORA_PNG[:8], b"\x89PNG\r\n\x1a\n")
+        # 1200x630 PNG signature + IHDR dimensions (width/height big-endian at bytes 16..24)
+        self.assertEqual(OG_CANDORA_PNG[12:16], b"IHDR")
+        self.assertEqual(
+            (int.from_bytes(OG_CANDORA_PNG[16:20], "big"),
+             int.from_bytes(OG_CANDORA_PNG[20:24], "big")),
+            (1200, 630),
+        )
+        # v3.2 OG uses the large summary card on every page carrying twitter:card
+        self.assertIn('name="twitter:card" content="summary_large_image"', self.layout)
+        for name in ("about", "contact", "privacy", "terms"):
+            page = read("static", "pages", f"{name}.html")
+            self.assertIn('name="twitter:card" content="summary_large_image"', page)
         self.assertIn("/og-candora.png", read("routes", "pages.py"))
 
     def test_politician_token_layer_and_versions(self):
