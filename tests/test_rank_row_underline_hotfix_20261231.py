@@ -37,7 +37,7 @@ class RankRowUnderlineHotfixTests(unittest.TestCase):
         self.assertIn('<span class="rank-val"><small>미평가</small></span></a>', self.home_js)
 
     def test_v3_css_cache_busting_rev_bumped(self):
-        self.assertIn("css/v3.css', v='20261229r4', rev='20261231r1'", self.layout)
+        self.assertIn("css/v3.css', v='20261229r4', rev='20261231r2'", self.layout)
 
 
 if __name__ == "__main__":

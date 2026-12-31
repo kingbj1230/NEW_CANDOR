@@ -225,6 +225,7 @@ em{font-style:normal}
   position:relative; text-align:left; background:var(--card); border:1px solid var(--line);
   border-radius:var(--r-lg); padding:12px; min-width:0;
   display:flex; flex-direction:column; transition:transform .16s, box-shadow .16s, border-color .16s;
+  text-decoration:none;
 }
 button.pcard{cursor:pointer}
 button.pcard:hover{transform:translateY(-2px); box-shadow:var(--shadow-2); border-color:#D6D1C4}
@@ -317,7 +318,7 @@ button.pcard:hover{transform:translateY(-2px); box-shadow:var(--shadow-2); borde
 .sc-topbar{display:flex; align-items:center; gap:10px; padding:4px 0 8px}
 .back-btn{
   display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 10px 0 6px; border:0; background:none;
-  font-size:13px; font-weight:600; color:var(--ink-2); border-radius:9px;
+  font-size:13px; font-weight:600; color:var(--ink-2); border-radius:9px; text-decoration:none;
 }
 .back-btn:hover{background:#ECE9E0}
 .back-btn svg{width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
@@ -1193,6 +1194,7 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
   .h-scroll .pgrid{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); overflow:visible}
   .h-scroll .pgrid > .pcard{flex:none}
   .h-scroll-dots{display:none}
+  .h-scroll-hint{display:none}
 }
 
 /* ---------- honest labels & caution notes ---------- */
