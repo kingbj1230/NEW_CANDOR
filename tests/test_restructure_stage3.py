@@ -28,11 +28,12 @@ class Stage3Tests(unittest.TestCase):
 
     def test_home_current_president_and_compact(self):
         tpl = read("templates", "index.html")
-        self.assertIn("homeCurrentPresident", tpl)
+        self.assertNotIn("homeCurrentPresident", tpl)
+        self.assertIn("secFeatured", tpl)
         js = read("static", "js", "home.js")
         self.assertIn("/api/promises?fields=compact", js)
-        self.assertIn("renderCurrentPresident", js)
-        self.assertIn("미평가 (0점과 다릅니다)", js)
+        self.assertNotIn("renderCurrentPresident", js)
+        self.assertIn("미평가", js)
 
     def test_pledge_share_and_beta_wording(self):
         js = read("static", "js", "pledge-detail.js")

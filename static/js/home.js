@@ -40,22 +40,6 @@
     },
   };
 
-  // Topic groups are a UI mapping over the existing (overlapping) field
-  // categories; keep in sync with PROMISE_TOPIC_GROUPS in browse.js so the
-  // home count and the list filter use the same predicate.
-  var TOPIC_GROUPS = [
-    { label: "경제 · 재정", search: "경제", keywords: ["재정", "경제"] },
-    { label: "복지 · 보건", search: "복지", keywords: ["복지", "보건"] },
-    { label: "교육", search: "교육", keywords: ["교육"] },
-    { label: "국방 · 외교 · 통일", search: "국방", keywords: ["국방", "통일", "외교"] },
-    { label: "정치 · 행정 · 사법", search: "정치", keywords: ["정치", "행정", "사법"] },
-    { label: "산업 · 과학기술", search: "산업", keywords: ["산업", "과학", "정보통신"] },
-    { label: "노동", search: "노동", keywords: ["노동"] },
-    { label: "건설 · 교통 · 주거", search: "주거", keywords: ["건설", "교통", "주거"] },
-    { label: "환경 · 기후", search: "환경", keywords: ["환경", "기후"] },
-    { label: "농림 · 수산", search: "농림", keywords: ["농림", "수산", "농민"] },
-  ];
-
   // Grade bands (same thresholds as /methodology#grades).
   var GRADE_NOTE = "등급 기준(이행률 = 평균점수÷5×100): A+ 80% 이상 · A 70~79.9% · B+ 60~69.9% · B 50~59.9% · C 40~49.9% · D 40% 미만";
 
@@ -787,6 +771,10 @@
       return '<div class="evs-src"><b>' + escapeHtml(s?.title || "출처") + "</b></div>";
     }).join("") || '<p class="evs-none">연결된 출처가 없습니다.</p>';
     var dateLabel = fmtDot(item.evaluation_date || item.updated_at || item.created_at);
+    var compactPledge = (state.promises?.promises || []).find(function(p){return String(p.pledge_id) === String(item.pledge_id);});
+    var nativeCe = compactPledge && String(compactPledge.candidate_election_id || "");
+    var nativeLink = nativeCe && presidentRows().some(function(r){return String(r.candidate_election_id) === nativeCe && Number(r.evaluated_count || 0) > 0 && String(r.result || "") === "당선";})
+      ? "/scorecard?ce=" + encodeURIComponent(nativeCe) + "&pledge=" + encodeURIComponent(String(item.pledge_id || "")) : item.pledge_url;
     sheet.innerHTML =
       '<div class="sheet-grip"></div>' +
       '<div class="evs-head">' +
@@ -807,7 +795,7 @@
       '<div class="evs-block"><p class="evs-label">평가 이유</p><p class="evs-reason">' + escapeHtml(item.reason || "평가 이유가 등록되지 않았습니다.") + "</p></div>" +
       '<div class="evs-block"><p class="evs-label">근거 출처</p>' + sourceHtml + "</div>" +
       '<div class="evs-actions">' +
-        (item.pledge_url ? '<a class="v3-btn navy" href="' + escapeHtml(item.pledge_url) + '">공약 상세로 보기 →</a>' : "") +
+        (nativeLink ? '<a class="v3-btn navy" href="' + escapeHtml(nativeLink) + '">성적표에서 이 공약 보기 →</a>' : "") +
         '<button type="button" class="v3-btn ghost" data-close="eval">닫기</button>' +
       "</div>";
     overlay.classList.add("open");
@@ -1186,71 +1174,6 @@
     }
   }
 
-  /* ---------------- 현재 대통령 / 주제 / 검색 ---------------- */
-
-  function renderCurrentPresident(presidentRows) {
-    var container = document.getElementById("homeCurrentPresident");
-    if (!container) return;
-    var winners = (presidentRows || []).filter(isWinnerRow).sort(function (a, b) {
-      return String(b.election_date || "").localeCompare(String(a.election_date || ""));
-    });
-    var latest = winners[0];
-    if (!latest) {
-      container.innerHTML = '<p class="home-current-loading">현 대통령 정보를 불러오지 못했습니다.</p>';
-      return;
-    }
-    var evaluated = Number(latest.evaluated_count || 0);
-    var target = Number(latest.target_count || 0);
-    var hasScore = evaluated > 0 && latest.avg_progress != null;
-    var scoreText = hasScore
-      ? formatScore(latest.avg_progress) + "/5점 · 평가 " + formatInt(evaluated) + "/" + formatInt(target) + "개 항목"
-      : "미평가 (0점과 다릅니다) · 평가 대상 " + formatInt(target) + "개 항목";
-    var st = termStats(latest, pledgesByCe());
-    container.innerHTML =
-      '<span class="pcard-badge" style="position:static;transform:none;display:inline-flex">현 대통령 · 임기 중</span>' +
-      '<div class="home-current-head">' +
-        avatarMarkup(latest, "home-avatar-current", 72) +
-        '<span class="home-current-main">' +
-          '<a class="home-current-name" href="/scorecard?ce=' + encodeURIComponent(String(latest.candidate_election_id || "")) + '">' +
-            escapeHtml(latest.candidate_name) + "</a>" +
-          '<span class="home-current-score">' + escapeHtml(scoreText) + "</span>" +
-          (hasScore ? scoreBarMarkup(latest.avg_progress, true) : '<span class="home-unevaluated">미평가</span>') +
-        "</span>" +
-      "</div>" +
-      '<p class="home-current-sub">' + escapeHtml([latest.election_title, latest.party, "공약 " + formatInt(st.pledgeCount) + "건"].filter(Boolean).join(" · ")) + "</p>" +
-      (hasScore ? '<p class="sample-meta">등급 ' + st.band.g + " (" + st.band.label + ") · " + escapeHtml(GRADE_NOTE) + "</p>" : "");
-  }
-
-  function renderTopics(promises) {
-    var container = document.getElementById("homeTopics");
-    if (!container) return;
-    // Winners first, matching the explore list's default scope: the
-    // count here must equal the list result after the click.
-    var winnerPromises = promises.filter(function (row) {
-      return String(row?.result || "").indexOf("당선") !== -1;
-    });
-    var counts = TOPIC_GROUPS.map(function (group) {
-      var count = winnerPromises.filter(function (row) {
-        var category = String(row?.category || "");
-        return group.keywords.some(function (keyword) {
-          return category.indexOf(keyword) !== -1;
-        });
-      }).length;
-      return { label: group.label, count: count };
-    }).filter(function (group) { return group.count > 0; })
-      .sort(function (a, b) { return b.count - a.count; });
-    // Show every topic group the explore dropdown offers (no top-8 cut).
-    if (!counts.length) {
-      container.innerHTML = '<p class="empty-note">주제별 공약 수를 불러오지 못했습니다.</p>';
-      return;
-    }
-    container.innerHTML = counts.map(function (group) {
-      var topicHref = "/promises?topic=" + encodeURIComponent(group.label);
-      return '<a class="topic-chip-v3" href="' + topicHref + '">' +
-        "<span>" + escapeHtml(group.label) + "</span><b>" + formatInt(group.count) + "건</b></a>";
-    }).join("");
-  }
-
   function setupSearch() {
     var input = document.getElementById("v3HomeSearchInput");
     var drop = document.getElementById("v3HomeSearchDrop");
@@ -1302,7 +1225,7 @@
         return (it.label + " " + it.sub).toLowerCase().indexOf(q) !== -1;
       }).slice(0, 7);
       if (!hits.length) {
-        drop.innerHTML = '<div class="search-empty">결과가 없습니다. <a href="/promises">공약 목록</a>에서 직접 찾아보세요.</div>';
+        drop.innerHTML = '<div class="search-empty">결과가 없습니다. 검색어를 바꿔 보세요.</div>';
       } else {
         drop.innerHTML = hits.map(function (it) {
           return '<a class="sr" href="' + it.href + '"><span class="sr-ic" aria-hidden="true">' + escapeHtml(it.label.charAt(0)) + "</span>" +
@@ -1449,14 +1372,13 @@
       state.progress = data;
       if (data) {
         renderMetrics();
-        renderCurrentPresident(presidentRows());
         renderFeatured();
         renderChart();
         renderAssembly();
       } else {
         var ranking = document.getElementById("chartCard");
         if (ranking) {
-          ranking.innerHTML = '<p class="empty-note">이행 점수를 불러오지 못했습니다. <a href="/progress">이행현황</a>에서 확인해 주세요.</p>';
+          ranking.innerHTML = '<p class="empty-note">이행 점수를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>';
         }
       }
     });
@@ -1472,14 +1394,9 @@
       renderMetrics();
       var rows = Array.isArray(data?.promises) ? data.promises : null;
       if (rows) {
-        renderTopics(rows);
         renderFeatured();
         renderChart();
-        renderCurrentPresident(presidentRows());
         renderAssembly();
-      } else {
-        var topics = document.getElementById("homeTopics");
-        if (topics) topics.innerHTML = '<p class="empty-note">주제별 공약 수를 불러오지 못했습니다.</p>';
       }
     });
   }

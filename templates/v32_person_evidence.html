@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block title %}{{ politician_name or '공약 자료' }} · 공약 자료{% endblock %}
+{% block description %}{{ politician_name }} · 선거별 공약 원문과 근거 출처{% endblock %}
+{% block main %}
+<div class="wrap sc-wrap v32-evidence-wrap" data-v32-person="{{ candidate_id }}">
+  <div class="sc-topbar"><a class="back-btn" href="/">홈</a><div class="sc-crumbs"><a href="/scorecard">성적표</a> / 공약 자료</div></div>
+  <div class="scorecard"><div class="sc-id"><div class="sc-idtext"><p class="kicker">CANDORA · 공약 자료</p><h1>{{ politician_name or '공약 자료' }}</h1><p class="sc-meta">선거별 공약과 평가 근거는 아래 자료에서 확인할 수 있습니다. 평가가 없는 항목은 0점이 아닙니다.</p></div></div></div>
+  {% set requested_ce = request.args.get("ce", "") %}
+  <div id="v32PersonSections">
+  {% for election in ssr_sections %}
+  <details class="pledge" {% if election.candidate_election_id == requested_ce or (not requested_ce and loop.first) %}open{% endif %}><summary class="pl-sum"><span class="pl-main"><span class="pl-title">{{ election.election_title or '선거 정보' }}</span><span class="pl-meta">{{ election.election_date }} · {{ election.party }} · {{ election.result }} · 공약 {{ election.pledge_count }}건</span></span><span class="pl-caret" aria-hidden="true">⌄</span></summary><div class="v32-pledge-evidence">
+      {% for pledge in election.pledges %}<p class="leaf"><a class="v3-link" href="/promises/{{ pledge.id|urlencode }}">{{ pledge.title or '공약' }} →</a></p>{% else %}<p class="empty-note">등록된 공약 자료가 없습니다.</p>{% endfor %}
+  </div></details>
+  {% else %}<p class="empty-note" id="v32PersonPending">선거·공약 자료를 불러오고 있습니다. <a href="/scorecard">성적표로 돌아가기</a></p>{% endfor %}
+  </div>
+  <noscript><p class="section-note">공약 자료는 위에 표시됩니다. 추가 자료가 필요하면 잠시 후 다시 접속해 주세요.</p></noscript>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script defer src="{{ url_for('static',filename='js/v32-person-evidence.js',v='20261231v32clean1') }}"></script>{% endblock %}

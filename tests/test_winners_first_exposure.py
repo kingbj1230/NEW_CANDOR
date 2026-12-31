@@ -59,8 +59,9 @@ class WinnersFirstExposureTests(unittest.TestCase):
         self.assertIn("선거를 선택하면 해당 선거 후보 전체의 공약을 볼 수 있습니다", self.promises)
 
     def test_home_topic_counts_are_winner_only(self):
-        self.assertIn("winnerPromises", self.home_js)
-        self.assertIn("당선자 공약 수", self.index)
+        self.assertNotIn("renderTopics", self.home_js)
+        self.assertNotIn("homeTopics", self.index)
+        self.assertIn("당선인 기준", self.index)
 
     def test_static_asset_versions_bumped(self):
         self.assertIn("js/browse.js', v='20261228r2'", self.politicians)

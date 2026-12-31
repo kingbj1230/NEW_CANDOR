@@ -116,11 +116,8 @@ class DeadCodeCleanupTests(unittest.TestCase):
         self.assertEqual(
             classes,
             [
-                "home-admin-panel", "home-avatar", "home-avatar-current", "home-avatar-empty",
-                "home-avatar-rank", "home-cta-panel", "home-current-head", "home-current-loading",
-                "home-current-main", "home-current-name", "home-current-score", "home-current-sub",
-                "home-ranking-skeleton", "home-skeleton", "home-trust-grid", "home-trust-item",
-                "home-unevaluated",
+                "home-admin-panel", "home-avatar", "home-avatar-empty",
+                "home-avatar-rank", "home-ranking-skeleton", "home-skeleton",
             ],
         )
         for name in classes:

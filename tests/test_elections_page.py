@@ -18,7 +18,7 @@ class ElectionsPageTest(unittest.TestCase):
         cls.progress = read("templates", "progress.html")
 
     def test_menu_names(self):
-        for label in ("현 대통령", "선거 확인", "정치인"):
+        for label in ("현 대통령", "성적표", "비교", "평가 기준"):
             self.assertIn(label, self.layout)
         # 역대 이행률 is hidden from the menu for now (page stays by direct link).
         self.assertNotIn('href="/progress">역대 이행률</a>', self.layout)
@@ -26,7 +26,7 @@ class ElectionsPageTest(unittest.TestCase):
             html = read("static", "pages", f"{page}.html")
             self.assertNotIn('<a href="/progress">역대 이행률</a>', html)
         self.assertNotIn(">공약 살펴보기</a>", self.layout)
-        self.assertIn('href="/elections"', self.layout)
+        self.assertNotIn('href="/elections"', self.layout)
 
     def test_elections_route_and_sitemap(self):
         self.assertIn('@app.route("/elections")', self.pages)

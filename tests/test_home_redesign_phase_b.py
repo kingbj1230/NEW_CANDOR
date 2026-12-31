@@ -80,14 +80,14 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
         self.assertIn("home-ranking-skeleton", self.index)
 
     def test_topic_entry_hands_keyword_to_promise_list(self):
-        self.assertIn('id="homeTopics"', self.index)
+        self.assertNotIn('id="homeTopics"', self.index)
         # Phase C: the topic travels via ?topic= so the list applies
         # the same predicate the home count used.
-        self.assertIn('"/promises?topic="', self.home_js)
+        self.assertNotIn('"/promises?topic="', self.home_js)
 
     def test_existing_home_links_and_admin_panel_kept(self):
-        for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"',
-                     'href="/candidate"', 'href="/election"', 'href="/pledge"', 'href="/login"'):
+        for href in ('href="/scorecard"', 'href="/methodology"',
+                     'href="/candidate"', 'href="/election"', 'href="/pledge"'):
             self.assertIn(href, self.index)
 
     def test_static_asset_versions_bumped(self):

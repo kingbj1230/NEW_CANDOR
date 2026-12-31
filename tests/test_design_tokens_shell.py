@@ -22,7 +22,7 @@ class DesignTokensShellTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tokens = _read(os.path.join("static", "css", "design-tokens.css"))
         cls.main_css = _read(os.path.join("static", "css", "main.css"))
-        cls.static_css = _read(os.path.join("static", "css", "static-pages.css"))
+        cls.static_css = _read(os.path.join("static", "css", "v3-policy.css"))
         cls.layout = _read(os.path.join("templates", "layout.html"))
         cls.about = _read(os.path.join("static", "pages", "about.html"))
         cls.privacy = _read(os.path.join("static", "pages", "privacy.html"))
@@ -56,16 +56,19 @@ class DesignTokensShellTests(unittest.TestCase):
         self.assertIn("data-admin-only", self.layout)
         self.assertIn('id="btnAdminRegister"', self.layout)
         self.assertIn("hidden", self.layout.split('id="btnAdminRegister"', 1)[1].split(">", 1)[0])
-        for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"'):
+        for href in ('href="/"', 'href="/scorecard"', 'href="/compare"', 'href="/methodology"'):
             self.assertIn(href, self.layout)
+        for href in ('href="/promises"', 'href="/politicians"', 'href="/progress"', 'href="/elections"'):
+            self.assertNotIn(href, self.layout)
 
     def test_static_pages_share_tokens_and_shell(self):
         for page in (self.about, self.privacy, self.contact):
             self.assertIn("../css/design-tokens.css?v=20261221r1", page)
-            self.assertIn("../css/static-pages.css?v=20261222r1", page)
+            self.assertIn("../css/v3.css?v=20261231v32clean2", page)
+            self.assertIn("../css/v3-policy.css?v=20261231r1", page)
             self.assertIn("Noto+Serif+KR", page)
-        self.assertIn("var(--candora-paper)", self.static_css)
-        self.assertIn("var(--candora-font-serif)", self.static_css)
+        self.assertIn("var(--bg)", self.static_css)
+        self.assertIn("var(--sans)", self.static_css)
 
 
 if __name__ == "__main__":

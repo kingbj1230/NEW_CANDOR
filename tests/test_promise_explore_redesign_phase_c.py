@@ -58,8 +58,8 @@ class PromiseExploreRedesignPhaseCTests(unittest.TestCase):
         self.assertIn("category.includes(keyword)", self.browse_js)
         # Home count uses the same category-keyword predicate and hands
         # the topic over in the URL, not as a title keyword search.
-        self.assertIn("category.indexOf(keyword)", self.home_js)
-        self.assertIn("/promises?topic=", self.home_js)
+        self.assertNotIn("renderTopics", self.home_js)
+        self.assertNotIn("/promises?topic=", self.home_js)
         self.assertNotIn("data-home-topic", self.home_js)
         self.assertIn('get("topic")', self.browse_js)
         # Topic options show the same counts as the home entry.

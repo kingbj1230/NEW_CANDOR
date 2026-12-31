@@ -1209,7 +1209,6 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
 }
 .caution-note svg{width:15px; height:15px; flex:none; margin-top:1px; stroke:#A67C12; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
 .caution-note b{color:#4F3E12; font-weight:800}
-.sample-meta{font-size:10.5px; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums}
 .grade-link{display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:var(--accent); text-decoration:none}
 .grade-link:hover{text-decoration:underline}
 .section-note{margin:8px 2px 0; font-size:11px; color:var(--faint); line-height:1.55}
@@ -1219,14 +1218,6 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
 .home-ranking-skeleton{height:74px; border-radius:12px; margin-top:8px; background:linear-gradient(90deg,#F1EFE8 25%,#E7E4DB 37%,#F1EFE8 63%); background-size:400% 100%; animation:sk 1.4s ease infinite}
 @keyframes sk{0%{background-position:100% 0} 100%{background-position:-100% 0}}
 
-/* home topics + CTA */
-.home-topics-v3{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
-.topic-chip-v3{
-  display:inline-flex; align-items:center; gap:5px; min-height:38px; padding:0 12px; border-radius:99px;
-  border:1px solid var(--line); background:#FBFAF7; font-size:12px; font-weight:600; color:var(--ink-2); text-decoration:none;
-}
-.topic-chip-v3:hover{background:#fff; border-color:#C9C4B6}
-.topic-chip-v3 b{color:var(--accent); font-weight:800; font-variant-numeric:tabular-nums}
 .home-cta-v3{
   display:flex; flex-direction:column; gap:10px; align-items:flex-start; margin-top:26px; padding:16px;
   background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-1);
@@ -1317,20 +1308,9 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
 .ch-photo-fallback{display:grid; place-items:center; width:70px; height:86px; border-radius:12px; background:#E6E3DB; font-family:var(--serif); font-weight:900; font-size:26px; color:#5C6B80; border:2px solid var(--sc,var(--series-a))}
 .sh-initial{display:grid; place-items:center; width:46px; height:56px; border-radius:10px; margin:0 auto; background:#22354d; border:1.5px solid var(--sc); font-family:var(--serif); font-weight:900; font-size:20px; color:#fff}
 a.pl-title{text-decoration:none}
-.pl-actions{flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px}
-.home-hero-links{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px}
-.home-current-loading{font-size:12.5px; color:var(--muted)}
-#homeCurrentPresident .home-current-head{display:flex; gap:12px; align-items:center; margin-top:8px}
-#homeCurrentPresident .home-current-name{font-size:20px; font-weight:800; letter-spacing:-.03em; text-decoration:none; color:var(--ink)}
-#homeCurrentPresident .home-current-score{display:block; font-size:12.5px; color:var(--ink-2); font-weight:600}
-#homeCurrentPresident .home-current-sub{margin:8px 0 0; font-size:12px; color:var(--muted)}
-#homeCurrentPresident .home-current-main{display:block; min-width:0; flex:1}
-#homeCurrentPresident .sample-meta{display:block; margin:4px 0 0; font-size:10.5px; color:var(--faint); font-weight:500; line-height:1.5}
 .home-avatar{width:48px; height:48px; border-radius:12px; object-fit:cover; background:#E6E3DB; flex:none; filter:grayscale(85%) contrast(1.02); display:grid; place-items:center}
 .home-avatar-empty{background:#EEF1F6; color:#5C6B80; font-family:var(--serif); font-weight:900}
 .home-avatar-rank{width:30px; height:34px; border-radius:8px}
-.home-avatar-current{width:58px; height:72px; border-radius:12px}
-.home-unevaluated{display:inline-block; padding:2px 7px; border-radius:7px; background:var(--na-bg); color:#66748A; font-size:10.5px; font-weight:700}
 @media (min-width:900px){
   .sc-photo-fallback{width:150px; height:186px; border-radius:15px; font-size:44px}
   .cmp-hero .ch-photo-fallback{width:104px; height:128px; border-radius:15px}
@@ -1423,3 +1403,7 @@ a.pl-title{text-decoration:none}
 @media (min-width:900px){
   .error-404{padding-top:44px; padding-bottom:64px}
 }
+
+/* v3.2 original UI: native scorecard accordion and compact evidence. */
+.v32-pledge-evidence{padding:12px 16px 16px;display:grid;gap:10px;border-top:1px solid var(--line-2);min-width:0}
+.v32-pledge-evidence .leaf{margin:8px 0;overflow-wrap:anywhere}.v32-leaf-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.v32-leaf-head span{flex:none;color:var(--accent);font-weight:700}.v32-pledge-evidence ul{padding-inline-start:20px}.v32-raw div{white-space:pre-wrap;overflow-wrap:anywhere}.v32-evidence-wrap .pledge{margin:10px 0}.v32-evidence-wrap .scorecard{margin-top:12px}

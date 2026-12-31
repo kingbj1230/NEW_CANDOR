@@ -30,7 +30,7 @@ def _politician_not_found_response():
     return render_not_found_page(
         title="정치인을 찾을 수 없습니다",
         message="요청하신 정치인 정보를 찾을 수 없습니다. 주소가 올바른지 확인해 주세요.",
-        hint="정치인 목록에서 다시 찾아보거나, 홈으로 돌아갈 수 있습니다.",
+        hint="홈 또는 성적표에서 다시 찾아보세요.",
     ), 404
 
 
@@ -495,7 +495,8 @@ def candidate_page():
 
 @app.route("/politicians")
 def politicians_page():
-    return render_template("politicians.html")
+    # Legacy public index retired; keep existing URLs working without the old UI.
+    return redirect("/", code=302)
 
 
 def _format_ssr_date_label(value):
@@ -593,7 +594,7 @@ def _build_politician_ssr_data(candidate_id, is_admin=False):
     국회의원-only politician while only 대통령 is public).
     """
     variant = _public_visibility_service.visibility_cache_variant(is_admin)
-    cache_key = f"politician_ssr_sections:{candidate_id}:{variant}"
+    cache_key = f"politician_ssr_sections_v32:{candidate_id}:{variant}"
     cached = _cache_get(cache_key)
     if isinstance(cached, dict) and isinstance(cached.get("sections"), list):
         return cached
@@ -677,6 +678,7 @@ def _build_politician_ssr_data(candidate_id, is_admin=False):
     for section in sections:
         election_info = section.get("election") or {}
         compact.append({
+            "candidate_election_id": str(section.get("candidate_election_id") or ""),
             "election_title": str(election_info.get("title") or "").strip(),
             "election_date": _format_ssr_date_label(election_info.get("election_date")),
             "party": str(section.get("party") or "").strip(),
@@ -763,7 +765,7 @@ def politician_detail_page(candidate_id):
             app.logger.warning("politician_detail_page ssr sections failed: %s", exc)
             ssr_sections = []
     return render_template(
-        "politician_detail.html",
+        "politician_detail.html" if is_admin else "v32_person_evidence.html",
         candidate_id=candidate_id,
         politician_name=politician_name,
         ssr_sections=ssr_sections,

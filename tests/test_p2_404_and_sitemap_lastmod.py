@@ -69,7 +69,7 @@ class NotFoundPageTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("홍길동", html)
-        self.assertIn("politicianDetail.js", html)
+        self.assertIn("v32-person-evidence.js", html)
         self.assertNotIn("noindex, follow", html)
 
     def test_politician_page_db_failure_keeps_client_fallback_shell(self):
@@ -81,7 +81,7 @@ class NotFoundPageTests(unittest.TestCase):
 
         # Temporary DB failure is not a definitive "missing" signal.
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("politicianDetail.js", resp.get_data(as_text=True))
+        self.assertIn("v32-person-evidence.js", resp.get_data(as_text=True))
 
     def test_unknown_page_gets_korean_404(self):
         resp = self.client.get("/no-such-page-test")

@@ -34,7 +34,8 @@ class PhotoScoreBarsTest(unittest.TestCase):
         self.assertIn("home-avatar-empty", self.home_js)  # 이니셜 자리
 
     def test_home_current_and_ranking_both_show_photo(self):
-        self.assertIn("home-avatar-current", self.home_js)
+        self.assertNotIn("home-avatar-current", self.home_js)
+        self.assertIn("renderFeatured", self.home_js)
         self.assertIn("home-avatar-rank", self.home_js)
 
     def test_photo_tone_unified_grayscale(self):
@@ -43,7 +44,9 @@ class PhotoScoreBarsTest(unittest.TestCase):
 
     def test_unevaluated_has_no_bar(self):
         # 홈: 미평가면 막대 대신 라벨
-        self.assertIn("home-unevaluated", self.home_js)
+        unranked = self.home_js.split("var unrankedRows", 1)[1].split("var cohortNote", 1)[0]
+        self.assertIn("미평가", unranked)
+        self.assertNotIn("scoreBarMarkup", unranked)
         self.assertIn("미평가", self.home_js)
         # 상세: 세부 항목 미평가도 width:0 막대를 그리지 않는다
         self.assertNotIn("score-bar-fill pending", self.detail_js)

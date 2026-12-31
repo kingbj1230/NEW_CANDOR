@@ -40,8 +40,8 @@ class PledgeDetailSourceRenderingTests(unittest.TestCase):
 
     def test_source_meta_style_and_versions_bumped(self):
         self.assertIn(".pledge-detail-source-meta", self.css)
-        self.assertIn("css/pledge-detail.css', v='20261224r1'", self.tpl)
-        self.assertIn("js/pledge-detail.js', v='20261224r1'", self.tpl)
+        self.assertIn("css/pledge-detail.css', v='20261231v32clean1'", self.tpl)
+        self.assertIn("js/pledge-detail.js', v='20261231v32clean1'", self.tpl)
 
 
 class NoJsFallbackTests(unittest.TestCase):
@@ -114,8 +114,9 @@ class NoJsFallbackTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
-        self.assertIn("politicianDetail.js", html)
-        self.assertNotIn("<noscript>", html)
+        self.assertIn("v32-person-evidence.js", html)
+        self.assertIn("v32PersonPending", html)
+        self.assertIn("<noscript>", html)
         app_module._api_cache.clear()
 
 
@@ -137,7 +138,7 @@ class WordingAndPolicyTests(unittest.TestCase):
     def test_about_has_sources_and_editorial_principles(self):
         self.assertIn("편집 원칙", self.about)
         self.assertIn("중앙선거관리위원회", self.about)
-        self.assertIn("최종 업데이트: 2026-12-24", self.about)
+        self.assertIn("최종 업데이트: 2026-12-31", self.about)
 
     def test_privacy_has_overseas_transfer_and_officer(self):
         self.assertIn("국외 이전", self.privacy)
@@ -150,7 +151,8 @@ class WordingAndPolicyTests(unittest.TestCase):
 
     def test_home_cta_is_participation_tone(self):
         self.assertNotIn("데이터 관리 기능이 필요하신가요?", self.index)
-        self.assertIn("직접 참여할 수 있어요", self.index)
+        self.assertNotIn("직접 참여할 수 있어요", self.index)
+        self.assertIn("관리 작업", self.index)
 
 
 class WinnerScopedCountsTests(unittest.TestCase):
