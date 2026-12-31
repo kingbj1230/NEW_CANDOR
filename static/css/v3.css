@@ -256,7 +256,7 @@ button.pcard:hover{transform:translateY(-2px); box-shadow:var(--shadow-2); borde
 .rank-row{
   width:100%; display:grid; grid-template-columns:16px 30px minmax(0,1fr) auto; align-items:center; gap:9px;
   padding:9px 6px; border:0; background:none; text-align:left; border-radius:11px; position:relative;
-  transition:background .14s;
+  transition:background .14s; text-decoration:none;
 }
 .rank-row + .rank-row::before{content:""; position:absolute; left:8px; right:8px; top:0; height:1px; background:var(--line-2)}
 .rank-row:hover{background:#FAF9F5}
