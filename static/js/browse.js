@@ -475,14 +475,36 @@ async function apiGet(url) {
   return payload;
 }
 
-async function reportTarget({ candidateId = null, pledgeId = null }) {
+const reportsInFlight = new Set();
+
+async function reportTarget({ candidateId = null, pledgeId = null }, button) {
+  const key = candidateId ? `candidate:${candidateId}` : `pledge:${pledgeId}`;
+  if (reportsInFlight.has(key)) return false;
+  reportsInFlight.add(key);
+  if (button) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+  }
+  clearBrowseMessage();
+  try {
+    return await submitReportTarget({ candidateId, pledgeId });
+  } finally {
+    reportsInFlight.delete(key);
+    if (button) {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+  }
+}
+
+async function submitReportTarget({ candidateId = null, pledgeId = null }) {
   if (!String(window.APP_CONTEXT?.userId || "").trim()) {
     throw new Error("로그인 후 신고할 수 있습니다.");
   }
   const reason = prompt("신고 사유를 입력해 주세요.", "부적합한 내용");
-  if (reason === null) return;
+  if (reason === null) return false;
   if (!reason.trim()) throw new Error("신고 사유를 입력해 주세요.");
-  await apiPost("/api/report", {
+  const result = await apiPost("/api/report", {
     candidate_id: candidateId,
     pledge_id: pledgeId,
     reason: reason.trim(),
@@ -490,6 +512,8 @@ async function reportTarget({ candidateId = null, pledgeId = null }) {
     reason_category: "콘텐츠 신고",
     target_url: window.location.href,
   });
+  if (result?.ok !== true) throw new Error("신고 접수 여부를 확인하지 못했습니다.");
+  return true;
 }
 
 function renderPoliticians(items) {
@@ -530,7 +554,7 @@ function renderPoliticians(items) {
         </div>
       </div>
       <div class="meta">
-        <h3>${candidateName}</h3>
+        <h3><a class="politician-card-link" href="/politicians/${encodeURIComponent(rawCandidateId)}">${candidateName}</a></h3>
         <p class="bio">${escapeHtml(bioLine)}</p>
         <div class="politician-stats">
           <span><strong>${electionTitle}</strong> ${result || "선거 이력"}</span>
@@ -575,7 +599,7 @@ function renderPromises(items) {
       const candidateId = escapeHtml(normalizeCandidateId(row.candidate_id));
       const candidateElectionId = escapeHtml(row.candidate_election_id || "");
       const pledgeId = escapeHtml(row.pledge_id || "");
-      const ariaName = escapeHtml(`${candidateName} 공약 상세 보기`);
+      const ariaName = escapeHtml(`${candidateName} ${row.promise_title || "공약"} 상세 보기`);
 
       return `
       <article
@@ -583,15 +607,12 @@ function renderPromises(items) {
         data-candidate-id="${candidateId}"
         data-candidate-election-id="${candidateElectionId}"
         data-pledge-id="${pledgeId}"
-        role="button"
-        tabindex="0"
-        aria-label="${ariaName}"
       >
         <div class="promise-row-main">
           <h3 class="promise-name">${escapeHtml(row.promise_title || "제목 없음")}</h3>
           ${content ? `<p class="promise-summary">${escapeHtml(content)}</p>` : ""}
           <div class="card-actions-row">
-            <a class="report-btn report-btn-quiet" href="/promises/${pledgeId}">공약 상세</a>
+            <a class="report-btn report-btn-quiet" href="/promises/${encodeURIComponent(row.pledge_id || "")}" aria-label="${ariaName}">공약 상세</a>
             <button type="button" class="report-btn report-btn-quiet" data-action="report-pledge" data-id="${pledgeId}">정보 신고</button>
           </div>
         </div>
@@ -1022,18 +1043,16 @@ function bindPoliticianPage() {
     if (reportButton) {
       event.stopPropagation();
       try {
-        await reportTarget({ candidateId: reportButton.getAttribute("data-id") });
-        await fetchPoliticians();
-        populatePoliticianElectionFilter();
-        populatePoliticianPartyFilter();
-        renderFiltered();
-        setBrowseMessage("신고가 접수되었습니다.", "success");
+        const submitted = await reportTarget({ candidateId: reportButton.getAttribute("data-id") }, reportButton);
+        if (submitted) setBrowseMessage("신고가 접수되었습니다.", "success");
       } catch (error) {
         setBrowseMessage(error.message || "신고 처리 실패", "error");
       }
       return;
     }
 
+    // Let real links keep native keyboard and modifier-click behavior.
+    if (event.defaultPrevented || event.target.closest("a, button, input, select, textarea")) return;
     const card = event.target.closest(".politician-card");
     if (!card) return;
     const candidateId = normalizeCandidateId(card.getAttribute("data-candidate-id"));
@@ -1174,15 +1193,8 @@ function bindPromisePage() {
     if (reportButton) {
       event.stopPropagation();
       try {
-        await reportTarget({ pledgeId: reportButton.getAttribute("data-id") });
-        await fetchPromiseCards(true);
-        populateCandidateFilter();
-        populateOfficeFilter();
-        populateElectionFilter();
-        populatePartyFilter();
-        populateCategoryFilter();
-        renderFiltered();
-        setBrowseMessage("신고가 접수되었습니다.", "success");
+        const submitted = await reportTarget({ pledgeId: reportButton.getAttribute("data-id") }, reportButton);
+        if (submitted) setBrowseMessage("신고가 접수되었습니다.", "success");
       } catch (error) {
         setBrowseMessage(error.message || "신고 처리 실패", "error");
       }
@@ -1191,6 +1203,12 @@ function bindPromisePage() {
 
     const card = event.target.closest(".promise-card.clickable");
     if (!card) return;
+    if (event.defaultPrevented) return;
+    if (event.target.closest("a")) {
+      savePromiseListState();
+      return; // Native link activation (including opening a new tab).
+    }
+    if (event.target.closest("button, input, select, textarea")) return;
     const candidateId = normalizeCandidateId(card.getAttribute("data-candidate-id"));
     if (!candidateId) {
       setBrowseMessage("정치인 연결 정보가 누락되었습니다. 다른 공약을 선택해 주세요.", "error");
@@ -1210,15 +1228,6 @@ function bindPromisePage() {
       return;
     }
     window.location.href = `/politicians/${encodeURIComponent(candidateId)}${suffix}`;
-  });
-
-  listEl?.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    if (event.target.closest("button, a, input, select, textarea")) return;
-    const card = event.target.closest(".promise-card.clickable");
-    if (!card) return;
-    event.preventDefault();
-    card.click();
   });
 
   const refresh = async () => {
