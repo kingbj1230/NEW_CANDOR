@@ -124,12 +124,11 @@
         </button>
         <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
         <a class="quote-btn" id="scCompareLink" href="/compare">다른 대통령과 비교</a>
-        <a class="quote-btn" id="scDetailLink" href="/progress">정치인 상세 보기</a>
     </div>
 
     <div class="pl-head">
         <h2>공약별 이행 평가</h2>
-        <p id="plSub">공약별 평균 점수와 세부 항목 평가 수입니다. 공약을 누르면 세부 항목 점수와 근거 출처를 볼 수 있습니다.</p>
+        <p id="plSub">공약별 평균 점수와 세부 항목 평가 수입니다. 공약을 펼치면 세부 항목 점수와 근거 출처를 볼 수 있습니다.</p>
     </div>
     <div class="pledge-list" id="pledgeList">
         <p class="empty-note">공약별 이행 평가를 불러오는 중입니다.</p>
@@ -140,5 +139,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20261231r6') }}"></script>
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20261231v32clean1') }}"></script>
 {% endblock %}

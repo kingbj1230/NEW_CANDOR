@@ -730,7 +730,8 @@ def _build_pledge_ssr_page_title(pledge_meta):
 
 @app.route("/elections")
 def elections_page():
-    return render_template("elections.html")
+    # Legacy public index retired; keep existing URLs working without the old UI.
+    return redirect("/", code=302)
 
 
 @app.route("/methodology")
@@ -771,7 +772,7 @@ def policy_page_redirect():
 
 @app.route("/hall-of-fame")
 def hall_of_fame_page():
-    return render_template("hall_of_fame.html")
+    return redirect("/", code=302)
 
 
 @app.route("/pledge/paste-guide")

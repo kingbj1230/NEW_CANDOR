@@ -1423,3 +1423,7 @@ a.pl-title{text-decoration:none}
 @media (min-width:900px){
   .error-404{padding-top:44px; padding-bottom:64px}
 }
+
+/* v3.2 original UI: native scorecard accordion and compact evidence. */
+.v32-pledge-evidence{padding:12px 16px 16px;display:grid;gap:10px;border-top:1px solid var(--line-2);min-width:0}
+.v32-pledge-evidence .leaf{margin:8px 0;overflow-wrap:anywhere}.v32-leaf-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.v32-leaf-head span{flex:none;color:var(--accent);font-weight:700}.v32-pledge-evidence ul{padding-inline-start:20px}.v32-raw div{white-space:pre-wrap;overflow-wrap:anywhere}.v32-evidence-wrap .pledge{margin:10px 0}.v32-evidence-wrap .scorecard{margin-top:12px}

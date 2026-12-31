@@ -406,7 +406,8 @@ def _sync_pledge_fulfillment_rate(pledge_id, now=None):
 
 @app.route("/progress")
 def progress_page():
-    return render_template("progress.html")
+    # Legacy public index retired; keep existing URLs working without the old UI.
+    return redirect("/scorecard", code=302)
 
 @app.route("/api/progress-evaluation-dates", methods=["GET"])
 def api_progress_evaluation_dates():

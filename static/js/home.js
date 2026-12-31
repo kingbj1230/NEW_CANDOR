@@ -787,6 +787,10 @@
       return '<div class="evs-src"><b>' + escapeHtml(s?.title || "출처") + "</b></div>";
     }).join("") || '<p class="evs-none">연결된 출처가 없습니다.</p>';
     var dateLabel = fmtDot(item.evaluation_date || item.updated_at || item.created_at);
+    var compactPledge = (state.promises?.promises || []).find(function(p){return String(p.pledge_id) === String(item.pledge_id);});
+    var nativeCe = compactPledge && String(compactPledge.candidate_election_id || "");
+    var nativeLink = nativeCe && presidentRows().some(function(r){return String(r.candidate_election_id) === nativeCe && Number(r.evaluated_count || 0) > 0 && String(r.result || "") === "당선";})
+      ? "/scorecard?ce=" + encodeURIComponent(nativeCe) + "&pledge=" + encodeURIComponent(String(item.pledge_id || "")) : item.pledge_url;
     sheet.innerHTML =
       '<div class="sheet-grip"></div>' +
       '<div class="evs-head">' +
@@ -807,7 +811,7 @@
       '<div class="evs-block"><p class="evs-label">평가 이유</p><p class="evs-reason">' + escapeHtml(item.reason || "평가 이유가 등록되지 않았습니다.") + "</p></div>" +
       '<div class="evs-block"><p class="evs-label">근거 출처</p>' + sourceHtml + "</div>" +
       '<div class="evs-actions">' +
-        (item.pledge_url ? '<a class="v3-btn navy" href="' + escapeHtml(item.pledge_url) + '">공약 상세로 보기 →</a>' : "") +
+        (nativeLink ? '<a class="v3-btn navy" href="' + escapeHtml(nativeLink) + '">성적표에서 이 공약 보기 →</a>' : "") +
         '<button type="button" class="v3-btn ghost" data-close="eval">닫기</button>' +
       "</div>";
     overlay.classList.add("open");
@@ -1302,7 +1306,7 @@
         return (it.label + " " + it.sub).toLowerCase().indexOf(q) !== -1;
       }).slice(0, 7);
       if (!hits.length) {
-        drop.innerHTML = '<div class="search-empty">결과가 없습니다. <a href="/promises">공약 목록</a>에서 직접 찾아보세요.</div>';
+        drop.innerHTML = '<div class="search-empty">결과가 없습니다. 검색어를 바꿔 보세요.</div>';
       } else {
         drop.innerHTML = hits.map(function (it) {
           return '<a class="sr" href="' + it.href + '"><span class="sr-ic" aria-hidden="true">' + escapeHtml(it.label.charAt(0)) + "</span>" +
@@ -1456,7 +1460,7 @@
       } else {
         var ranking = document.getElementById("chartCard");
         if (ranking) {
-          ranking.innerHTML = '<p class="empty-note">이행 점수를 불러오지 못했습니다. <a href="/progress">이행현황</a>에서 확인해 주세요.</p>';
+          ranking.innerHTML = '<p class="empty-note">이행 점수를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>';
         }
       }
     });
