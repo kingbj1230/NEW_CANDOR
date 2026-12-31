@@ -10,6 +10,7 @@
 
   var cache = null;
   var loading = null;
+  var renderSequence = 0;
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -102,15 +103,18 @@
 
   function render(q) {
     q = q.trim().toLowerCase();
-    if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+    var sequence = ++renderSequence;
+    if (!q) { box.hidden = true; box.innerHTML = ""; return Promise.resolve(false); }
     box.hidden = false;
     box.innerHTML = '<p class="site-search-empty">검색 중입니다…</p>';
-    load().then(function (data) {
+    return load().then(function (data) {
+      // Even a failed previous request must not overwrite a newer query
+      // or results closed with Escape/outside click.
+      if (sequence !== renderSequence || input.value.trim().toLowerCase() !== q || box.hidden) return false;
       if (!data) {
         box.innerHTML = '<p class="site-search-empty">검색 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>';
-        return;
+        return false;
       }
-      if (input.value.trim().toLowerCase() !== q) return;
       var pols = data.politicians.filter(function (p) {
         return [p.name, p.party, p.election_title, p.position]
           .join(" ").toLowerCase().indexOf(q) !== -1;
@@ -125,7 +129,7 @@
 
       if (!pols.length && !pledges.length && !elections.length) {
         box.innerHTML = '<p class="site-search-empty">“' + esc(input.value.trim()) + '” 검색 결과가 없습니다.</p>';
-        return;
+        return false;
       }
       var html = "";
       if (pols.length) {
@@ -150,6 +154,7 @@
         }).join("");
       }
       box.innerHTML = html;
+      return true;
     });
   }
 
@@ -157,17 +162,33 @@
   input.addEventListener("focus", function () { load(); if (input.value) render(input.value); });
   input.addEventListener("input", function () {
     clearTimeout(timer);
+    ++renderSequence;
+    // Do not leave old query links active while debounce is pending.
+    if (!input.value.trim()) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = '<p class="site-search-empty">검색 중입니다…</p>';
     timer = setTimeout(function () { render(input.value); }, 160);
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var first = box.querySelector(".site-search-item");
-    if (first) window.location.href = first.getAttribute("href");
+    clearTimeout(timer);
+    var query = input.value.trim().toLowerCase();
+    if (!query) return;
+    render(query).then(function (rendered) {
+      if (!rendered || box.hidden || input.value.trim().toLowerCase() !== query) return;
+      var first = box.querySelector(".site-search-item");
+      if (first) window.location.href = first.getAttribute("href");
+    });
   });
+  function closeResults() {
+    clearTimeout(timer);
+    ++renderSequence;
+    box.hidden = true;
+  }
   document.addEventListener("click", function (e) {
-    if (!form.contains(e.target)) box.hidden = true;
+    if (!form.contains(e.target)) closeResults();
   });
   input.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { box.hidden = true; input.blur(); }
+    if (e.key === "Escape") { closeResults(); input.blur(); }
   });
 })();

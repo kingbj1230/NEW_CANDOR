@@ -1225,6 +1225,23 @@ function openProgressDetailFromButton(button) {
   return true;
 }
 
+const detailReportsInFlight = new Set();
+
+async function runDetailReport(button, key, action, successMessage) {
+  if (detailReportsInFlight.has(key)) return false;
+  detailReportsInFlight.add(key);
+  const restoreButton = setActionButtonBusy(button, "신고 중...");
+  setMessage("");
+  try {
+    const submitted = await action();
+    if (submitted) setMessage(successMessage, "success");
+    return submitted;
+  } finally {
+    detailReportsInFlight.delete(key);
+    restoreButton();
+  }
+}
+
 async function reportProgressEvaluationFromDetail() {
   if (!activeProgressTriggerButton) throw new Error("신고할 평가를 먼저 선택해 주세요.");
   const pledgeId = String(activeProgressTriggerButton.getAttribute("data-pledge-id") || "").trim();
@@ -1241,7 +1258,7 @@ async function reportProgressEvaluationFromDetail() {
   }
 
   const reason = prompt("신고 사유를 입력해 주세요.", "평가 근거가 부족하거나 타당성이 낮습니다.");
-  if (reason === null) return;
+  if (reason === null) return false;
   if (!reason.trim()) throw new Error("신고 사유를 입력해 주세요.");
 
   const payload = {
@@ -1255,8 +1272,9 @@ async function reportProgressEvaluationFromDetail() {
   } else {
     payload.candidate_id = candidateId;
   }
-  await apiPost("/api/report", payload);
-  setMessage("평가 신고가 접수되었습니다.", "success");
+  const result = await apiPost("/api/report", payload);
+  if (result?.ok !== true) throw new Error("신고 접수 여부를 확인하지 못했습니다.");
+  return true;
 }
 
 async function deleteProgressEvaluationFromDetail() {
@@ -1955,7 +1973,7 @@ function bindProgressDetailEvents() {
         return;
       }
       if (action === "report-progress-evaluation") {
-        await reportProgressEvaluationFromDetail();
+        await runDetailReport(actionBtn, "progress", reportProgressEvaluationFromDetail, "평가 신고가 접수되었습니다.");
         return;
       }
       if (action === "delete-progress-evaluation") {
@@ -1982,16 +2000,17 @@ async function reportCandidate() {
     throw new Error("로그인 후 신고할 수 있습니다.");
   }
   const reason = prompt("신고 사유를 입력해 주세요.", "부적합한 내용");
-  if (reason === null) return;
+  if (reason === null) return false;
   if (!reason.trim()) throw new Error("신고 사유를 입력해 주세요.");
-  await apiPost("/api/report", {
+  const result = await apiPost("/api/report", {
     candidate_id: candidateData.id,
     reason: reason.trim(),
     report_type: "신고",
     reason_category: "콘텐츠 신고",
     target_url: window.location.href,
   });
-  window.location.href = "/politicians";
+  if (result?.ok !== true) throw new Error("신고 접수 여부를 확인하지 못했습니다.");
+  return true;
 }
 
 async function reportPledge(pledgeId) {
@@ -2002,17 +2021,17 @@ async function reportPledge(pledgeId) {
     throw new Error("로그인 후 신고할 수 있습니다.");
   }
   const reason = prompt("신고 사유를 입력해 주세요.", "부적합한 내용");
-  if (reason === null) return;
+  if (reason === null) return false;
   if (!reason.trim()) throw new Error("신고 사유를 입력해 주세요.");
-  await apiPost("/api/report", {
+  const result = await apiPost("/api/report", {
     pledge_id: pledgeId,
     reason: reason.trim(),
     report_type: "신고",
     reason_category: "콘텐츠 신고",
     target_url: window.location.href,
   });
-  await reloadData();
-  renderDetail();
+  if (result?.ok !== true) throw new Error("신고 접수 여부를 확인하지 못했습니다.");
+  return true;
 }
 
 async function submitCandidateEditForm(formEl, submitButton = null) {
@@ -2109,8 +2128,9 @@ function bindActions() {
 
   profileEl?.addEventListener("click", async (event) => {
     try {
-      if (event.target.closest("#reportCandidateBtn")) {
-        await reportCandidate();
+      const reportButton = event.target.closest("#reportCandidateBtn");
+      if (reportButton) {
+        await runDetailReport(reportButton, `candidate:${candidateData?.id}`, reportCandidate, "신고가 접수되었습니다.");
         return;
       }
       if (!isAdmin) return;
@@ -2249,8 +2269,7 @@ function bindActions() {
       }
 
       if (action === "report-pledge") {
-        await reportPledge(id);
-        setMessage("신고가 접수되었습니다.", "success");
+        await runDetailReport(btn, `pledge:${id}`, () => reportPledge(id), "신고가 접수되었습니다.");
         return;
       }
       if (!isAdmin) return;
