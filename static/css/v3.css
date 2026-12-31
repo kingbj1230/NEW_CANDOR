@@ -303,12 +303,7 @@ button.pcard:hover{transform:translateY(-2px); box-shadow:var(--shadow-2); borde
 
 /* ---------- footer ---------- */
 .site-footer{margin-top:40px; background:#0C1B2E; color:#9FB0C6; padding:28px 0 26px; font-size:12px}
-.foot-grid{display:grid; grid-template-columns:1fr; gap:20px}
 .foot-brand .brand-name{color:#fff; font-size:21px}
-.foot-brand p{margin:8px 0 0; line-height:1.6; max-width:320px; color:#8C9DB4}
-.foot-col h4{margin:0 0 8px; font-size:11px; letter-spacing:.1em; color:#D5DFEC; font-weight:700}
-.foot-col a,.foot-col span{display:block; padding:3px 0; color:#9FB0C6; text-decoration:none}
-.foot-col a:hover{color:#fff}
 .foot-bottom{margin-top:22px; padding-top:14px; border-top:1px solid rgba(255,255,255,.1); display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:space-between; font-size:11px; color:#74869D}
 
 /* =========================================================
@@ -591,7 +586,6 @@ a.src-chip:hover{background:#E9E6DC}
   .scale-cell{padding:14px 6px 12px}
   .scale-cell b{font-size:22px}
   .scale-cell span{font-size:11.5px}
-  .foot-grid{grid-template-columns:1.4fr 1fr 1fr 1fr; gap:28px}
 
   /* scorecard desktop */
   .sc-wrap{padding-top:18px}
@@ -1287,7 +1281,6 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
 /* ---------- bookkeeping for old pages under v3 shell ---------- */
 .browse-shell, .progress-overview-shell, .mypage-shell{margin-top:8px}
 
-.v3-footer .foot-col a{min-height:36px; display:flex; align-items:center; width:fit-content}
 .v3-footer .foot-bottom a{color:#9FB0C6}
 .site-footer.v3-footer{margin-top:36px}
 .v3-footer .foot-bottom{padding-bottom:6px}
@@ -1407,3 +1400,20 @@ a.pl-title{text-decoration:none}
 /* v3.2 original UI: native scorecard accordion and compact evidence. */
 .v32-pledge-evidence{padding:12px 16px 16px;display:grid;gap:10px;border-top:1px solid var(--line-2);min-width:0}
 .v32-pledge-evidence .leaf{margin:8px 0;overflow-wrap:anywhere}.v32-leaf-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.v32-leaf-head span{flex:none;color:var(--accent);font-weight:700}.v32-pledge-evidence ul{padding-inline-start:20px}.v32-raw div{white-space:pre-wrap;overflow-wrap:anywhere}.v32-evidence-wrap .pledge{margin:10px 0}.v32-evidence-wrap .scorecard{margin-top:12px}
+
+
+/* Compact app footer: policy/contact links stay available; main navigation and
+   source details already live in the tab bar, methodology, and map credits. */
+.site-footer.v3-footer.compact-footer{margin-top:28px;padding:18px 0 16px}
+.compact-footer .compact-foot-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;justify-content:space-between}
+.compact-footer .foot-brand-row{text-decoration:none;min-height:44px}
+.compact-footer .app-footer-links{display:flex;flex-flow:row wrap;align-items:center;gap:0 16px;justify-content:flex-start}
+.compact-footer .app-footer-links a,.compact-footer .app-footer-links .foot-feedback-btn{display:inline-flex;min-height:44px;padding:4px 0;color:#D5DFEC;font-size:12px;line-height:1.35;white-space:nowrap}
+.compact-footer .app-footer-links a:hover,.compact-footer .app-footer-links .foot-feedback-btn:hover{color:#fff}
+.compact-footer .app-footer-links a:focus-visible,.compact-footer .app-footer-links .foot-feedback-btn:focus-visible,.compact-footer .foot-brand-row:focus-visible{outline:2px solid #AFC7FF;outline-offset:3px;border-radius:4px}
+.compact-footer .foot-bottom{margin-top:7px;padding:12px 0 0;color:#AAB9CB;line-height:1.5}
+@media(max-width:899px){
+  .compact-footer .compact-foot-main{align-items:flex-start;flex-direction:column;gap:0}
+  .compact-footer .app-footer-links{width:100%;gap:0 14px}
+  .compact-footer .foot-bottom{flex-direction:column;gap:4px}
+}

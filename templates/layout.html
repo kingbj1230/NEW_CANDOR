@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css', v='20261222r7') }}">
     {% block head %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css', v='20261222r4') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/v3.css', v='20261229r4', rev='20261231v32clean2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/v3.css', v='20261229r4', rev='20270101footer1') }}">
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3089186928715025" crossorigin="anonymous"></script>
     {% if request.path not in ['/login', '/mypage', '/candidate', '/election', '/pledge', '/pledge/paste-guide'] and not request.path.startswith('/admin/') and not request.path.startswith('/auth/') %}
@@ -140,45 +140,26 @@
     </div>
     {% endif %}
 
-    <footer class="site-footer v3-footer">
+    <footer class="site-footer v3-footer compact-footer">
         <div class="wrap">
-            <div class="foot-grid">
+            <div class="compact-foot-main">
                 <div class="foot-brand">
-                    <span class="foot-brand-row">
+                    <a class="foot-brand-row" href="/" aria-label="Candora 홈">
                         <svg class="emblem" width="24" height="24" aria-hidden="true"><use href="#cd-emblem"></use></svg>
                         <span class="brand-name">Candora</span><span class="brand-dot"></span>
-                    </span>
-                    <p>약속은 기록되고, 이행은 숫자로 남습니다. 역대 대선과 국회의 공약을 1차 출처와 함께 검증하는 정치 데이터 아카이브.</p>
+                    </a>
                 </div>
-                <div class="foot-col">
-                    <h4>둘러보기</h4>
-                    <a href="/">홈</a>
-                    <a href="/scorecard">성적표</a>
-                    <a href="/compare">비교 · 공유 카드</a>
-                    <a href="/methodology">평가 기준</a>
-                </div>
-                <div class="foot-col">
-                    <h4>데이터 출처</h4>
-                    <span>중앙선거관리위원회 공약집</span>
-                    <span>국회입법예고 · 법제처 국가법령정보센터</span>
-                    <span>정부 부처 보도자료 · 언론 보도</span>
-                    <span>지도 경계: 통계청 SGIS(2026-10-01) · @82chart/map-kr (CC BY 4.0)</span>
-                </div>
-                <div class="foot-col">
-                    <h4>Candora</h4>
-                    <nav class="app-footer-links" aria-label="푸터 메뉴">
-                        <a href="{{ url_for('static', filename='pages/about.html') }}">소개</a>
-                        <a href="{{ url_for('static', filename='pages/privacy.html') }}">개인정보처리방침</a>
-                        <a href="{{ url_for('static', filename='pages/terms.html') }}">이용약관</a>
-                        <a href="{{ url_for('static', filename='pages/contact.html') }}">문의</a>
-                        <button type="button" class="foot-feedback-btn" data-feedback-open>의견 보내기</button>
-                        <a href="/methodology">평가 기준</a>
-                    </nav>
-                    <span>법률소비자연맹 0~5점 방식</span>
-                </div>
+                <nav class="app-footer-links" aria-label="푸터 메뉴">
+                    <a href="{{ url_for('static', filename='pages/about.html') }}">소개</a>
+                    <a href="{{ url_for('static', filename='pages/privacy.html') }}">개인정보처리방침</a>
+                    <a href="{{ url_for('static', filename='pages/terms.html') }}">이용약관</a>
+                    <a href="{{ url_for('static', filename='pages/contact.html') }}">문의</a>
+                    <button type="button" class="foot-feedback-btn" data-feedback-open>의견 보내기</button>
+                    <a href="/methodology">평가 기준·출처</a>
+                </nav>
             </div>
             <div class="foot-bottom">
-                <span>© 2026 Candora · candora.kr</span>
+                <span>© 2026–2027 Candora</span>
                 <span>공개 자료에 근거한 참고 지표이며 공식 판정이 아닙니다.</span>
             </div>
         </div>
