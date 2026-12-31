@@ -25,6 +25,39 @@ def _in_values(raw):
     return values
 
 
+def apply_feed_scope(rows, params, tables):
+    """Emulate the inner embeds and anti/inner election join before pagination."""
+    if "feed_node:pledge_nodes!inner(" not in str(params.get("select") or ""):
+        return rows
+    assert "feed_pledge:pledges!inner(" in params["select"]
+    assert params.get("feed_node.feed_pledge.or") == (
+        '(status.is.null,status.not.imatch."^[[:space:]]*(hidden|deleted)[[:space:]]*$")'
+    )
+    excluded = _in_values(params.get("feed_node.feed_pledge.excluded.election_id"))
+    included = _in_values(params.get("feed_node.feed_pledge.included.election_id"))
+    if excluded is not None:
+        assert "excluded:candidate_elections(" in params["select"]
+        assert params.get("feed_node.feed_pledge.excluded") == "is.null"
+    if included is not None:
+        assert "included:candidate_elections!inner(" in params["select"]
+    nodes = {str(row["id"]): row for row in tables.get("pledge_nodes", [])}
+    pledges = {str(row["id"]): row for row in tables.get("pledges", [])}
+    links = {str(row["id"]): row for row in tables.get("candidate_elections", [])}
+    visible = []
+    for row in rows:
+        node = nodes.get(str(row.get("pledge_node_id"))) or {}
+        pledge = pledges.get(str(node.get("pledge_id")))
+        if not pledge or str(pledge.get("status") or "active").strip().lower() in {"hidden", "deleted"}:
+            continue
+        election_id = str((links.get(str(pledge.get("candidate_election_id"))) or {}).get("election_id"))
+        if excluded is not None and election_id in excluded:
+            continue
+        if included is not None and election_id not in included:
+            continue
+        visible.append(row)
+    return visible
+
+
 class FakeSupabase:
     """Small PostgREST stand-in: eq / in filters, limit-offset paging, simple order."""
 
@@ -54,8 +87,10 @@ class FakeSupabase:
                 )
 
         rows = [dict(row) for row in (self.tables.get(table) or [])]
+        if table == "pledge_node_progress":
+            rows = apply_feed_scope(rows, params, self.tables)
         for key, value in params.items():
-            if key in {"select", "order", "limit", "offset"}:
+            if key.startswith("feed_node.") or key in {"select", "order", "limit", "offset"}:
                 continue
             text = str(value)
             if text.startswith("eq."):
@@ -66,13 +101,13 @@ class FakeSupabase:
                 rows = [row for row in rows if str(row.get(key)) in values]
 
         if order_text:
-            first = order_text.split(",")[0].strip()
-            field = first.split(".")[0]
-            descending = ".desc" in first
-            non_null = [row for row in rows if row.get(field) is not None]
-            nulls = [row for row in rows if row.get(field) is None]
-            non_null.sort(key=lambda row: str(row.get(field)), reverse=descending)
-            rows = non_null + nulls
+            for term in reversed(order_text.split(",")):
+                field = term.split(".")[0]
+                descending = ".desc" in term
+                non_null = [row for row in rows if row.get(field) is not None]
+                nulls = [row for row in rows if row.get(field) is None]
+                non_null.sort(key=lambda row: str(row.get(field)), reverse=descending)
+                rows = non_null + nulls
 
         try:
             limit = int(params.get("limit") or 1000)
@@ -432,6 +467,99 @@ class RecentEvaluationsApiTests(unittest.TestCase):
         self.assertEqual(items[0].get("progress_id"), "pg-02")
         self.assertIsNone(items[0].get("updated_at"))
 
+    def test_newer_nonpublic_rows_cannot_exhaust_the_public_scan(self):
+        tables = build_fixture_tables()
+        tables["elections"].append({"id": "e-a", "election_type": "국회의원", "title": 1})
+        tables["candidate_elections"].append(
+            {"id": "ce-a", "candidate_id": "c-1", "election_id": "e-a"}
+        )
+        for idx in range(2100):
+            # Mix embargoed active pledges with hidden/deleted pledges in
+            # public elections; the latter must stay hidden from admins too.
+            pledge_id, node_id = f"p-new-{idx}", f"n-new-{idx}"
+            is_assembly = idx % 3 == 0
+            status = "active" if is_assembly else (" Hidden " if idx % 3 == 1 else "deleted")
+            tables["pledges"].append({
+                "id": pledge_id, "title": "synthetic", "candidate_election_id": "ce-a" if is_assembly else "ce-1",
+                "status": status,
+            })
+            tables["pledge_nodes"].append({"id": node_id, "pledge_id": pledge_id, "content": "synthetic"})
+            tables["pledge_node_progress"].append({
+                "id": f"pg-new-{idx:04d}", "pledge_node_id": node_id, "progress_rate": 50,
+                "created_at": "2026-12-30T10:00:00Z", "updated_at": "2026-12-30T11:00:00Z",
+            })
+
+        fake = FakeSupabase(tables)
+        path = "/api/recent-evaluations?limit=4"
+        with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령"}):
+            resp = self._get_with_db(path, fake)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual([row["progress_id"] for row in resp.get_json()["items"]],
+                             ["pg-02", "pg-04", "pg-09", "pg-06"])
+        progress_calls = [params for _, table, params in fake.calls if table == "pledge_node_progress"]
+        self.assertEqual(len(progress_calls), 1)
+        self.assertEqual(progress_calls[0].get("offset"), "0")
+        with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령,국회의원"}):
+            resp = self._get_with_db(path, fake)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual([row["progress_id"] for row in resp.get_json()["items"]],
+                             ["pg-new-2097", "pg-new-2094", "pg-new-2091", "pg-new-2088"])
+        with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "국회의원"}):
+            resp = self._get_with_db(path, fake)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual([row["progress_id"] for row in resp.get_json()["items"]],
+                             ["pg-new-2097", "pg-new-2094", "pg-new-2091", "pg-new-2088"])
+        with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령"}):
+            with patch.object(app_module, "_session_is_admin", return_value=True):
+                resp = self._get_with_db(path, fake)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual([row["progress_id"] for row in resp.get_json()["items"]],
+                                 ["pg-new-2097", "pg-new-2094", "pg-new-2091", "pg-new-2088"])
+            self.assertEqual(self._get_with_db(path, fake).get_json()["items"][0]["progress_id"], "pg-02")
+
+    def test_election_alias_null_and_missing_link_keep_legacy_visibility(self):
+        for election_type in ("  PRESIDENTIAL ", None, "  "):
+            with self.subTest(election_type=election_type):
+                tables = build_fixture_tables()
+                tables["elections"][0]["election_type"] = election_type
+                tables["candidate_elections"][2]["election_id"] = None
+                tables["pledges"][-1]["candidate_election_id"] = None
+                tables["pledges"][0]["status"] = None
+                app_module._api_cache.clear()
+                fake = FakeSupabase(tables)
+                with patch.dict(os.environ, {"PUBLIC_ALLOWED_ELECTION_TYPES": "대통령"}):
+                    resp = self._get_with_db("/api/recent-evaluations?limit=4", fake)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual([item["progress_id"] for item in resp.get_json()["items"]],
+                                 ["pg-02", "pg-04", "pg-09", "pg-06"])
+
+    def test_visible_duplicate_first_page_still_pages_to_other_pledges(self):
+        tables = build_fixture_tables()
+        for idx in range(60):
+            tables["pledge_node_progress"].append({
+                "id": f"pg-dup-{idx:02d}", "pledge_node_id": "n-2", "progress_rate": 80,
+                "created_at": "2026-12-30T10:00:00Z", "updated_at": "2026-12-30T11:00:00Z",
+            })
+        fake = FakeSupabase(tables)
+        resp = self._get_with_db("/api/recent-evaluations?limit=2", fake)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([item["progress_id"] for item in resp.get_json()["items"]],
+                         ["pg-dup-59", "pg-04"])
+        offsets = [params.get("offset") for _, table, params in fake.calls if table == "pledge_node_progress"]
+        self.assertEqual(offsets, ["0", "60"])
+
+    def test_legacy_embed_failure_keeps_existing_fallback_and_filters(self):
+        class NoEmbedFake(FakeSupabase):
+            def request(self, method, table, query_params=None, **kwargs):
+                if table == "pledge_node_progress" and "feed_node:" in str((query_params or {}).get("select")):
+                    raise RuntimeError("PGRST200 relationship not found")
+                return super().request(method, table, query_params, **kwargs)
+        fake = NoEmbedFake(build_fixture_tables())
+        resp = self._get_with_db("/api/recent-evaluations?limit=4", fake)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([item["progress_id"] for item in resp.get_json()["items"]],
+                         ["pg-02", "pg-04", "pg-09", "pg-06"])
+
     def test_pages_until_limit_unique_public_pledges_are_found(self):
         tables = {"pledge_node_progress": [], "pledge_nodes": [], "pledges": []}
         for idx in range(60):
@@ -484,7 +612,7 @@ class RecentEvaluationsApiTests(unittest.TestCase):
             for method, table, params in fake.calls
             if table == "pledge_node_progress"
         ]
-        self.assertEqual(offsets, ["0", "60"])
+        self.assertEqual(offsets, ["0"])
 
 
 if __name__ == "__main__":

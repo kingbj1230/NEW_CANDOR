@@ -35,6 +35,7 @@ REASON_MAX_CHARS = 200
 SOURCE_TITLE_MAX_CHARS = 200
 PROGRESS_PAGE_SIZE_MAX = 500
 PROGRESS_SCAN_ROWS_MAX = 2000
+LEGACY_UNSCOPED_MAX_PAGES = 200
 IN_CHUNK_SIZE = PLEDGE_NODE_IN_CHUNK_SIZE
 
 _HIDDEN_PLEDGE_STATUSES = {"hidden", "deleted"}
@@ -43,11 +44,11 @@ _PROGRESS_SELECT_BASE = (
     "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date,created_at"
 )
 _PROGRESS_PAGE_ATTEMPTS = (
-    (_PROGRESS_SELECT_BASE + ",updated_at", "updated_at.desc.nullslast,created_at.desc"),
-    (_PROGRESS_SELECT_BASE, "created_at.desc"),
+    (_PROGRESS_SELECT_BASE + ",updated_at", "updated_at.desc.nullslast,created_at.desc,id.desc"),
+    (_PROGRESS_SELECT_BASE, "created_at.desc,id.desc"),
     (
         "id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date",
-        "created_at.desc",
+        "created_at.desc,id.desc",
     ),
     ("id,pledge_node_id,progress_rate,status,reason,evaluator,evaluation_date", None),
     ("id,pledge_node_id,progress_rate,status,reason", None),
@@ -271,13 +272,73 @@ def _is_public_pledge(pledge):
     return True
 
 
-def _fetch_progress_page(supabase_request, page_size, offset):
+def _build_progress_scope(supabase_request, allowed_election_types):
+    """Return a PostgREST inner-embed filter, applied before LIMIT/OFFSET.
+
+    Normalize election types in Python exactly as the other public APIs do.
+    A NULL/missing election link still follows the legacy 대통령 fallback.
+    Admins ignore election types, but the recent feed never shows hidden or
+    deleted pledges (including casing/whitespace variants).
+    """
+    pledge_fields = "id"
+    params = {
+        "feed_node.feed_pledge.or": (
+            '(status.is.null,status.not.imatch."^[[:space:]]*(hidden|deleted)[[:space:]]*$")'
+        ),
+    }
+
+    if allowed_election_types is not None:
+        # The elections table is small and paginated; using IDs avoids
+        # guessing which raw string aliases should map to the same type.
+        elections = None
+        for select_text, order_text in (("id,election_type", "id.asc"), ("id", "id.asc")):
+            try:
+                elections = fetch_paginated_rows(
+                    supabase_request, "elections", {"select": select_text, "order": order_text}
+                )
+                break
+            except RuntimeError as exc:
+                if not _is_missing_schema_error(exc):
+                    raise
+        if elections is None:
+            raise RuntimeError("could not load election scope")
+
+        fallback_visible = is_election_type_allowed(None, allowed_election_types)
+        scope_ids = _unique_values([
+            row.get("id") for row in elections
+            if is_election_type_allowed(row.get("election_type"), allowed_election_types)
+            != fallback_visible
+        ])
+        in_filter = _to_in_filter(scope_ids)
+        if fallback_visible and in_filter:
+            # Anti-join: exclude known forbidden elections, preserve legacy
+            # NULL links. Both outer embeds must be inner so the predicate
+            # filters the progress rows rather than only nested JSON.
+            pledge_fields += ",excluded:candidate_elections(election_id)"
+            params["feed_node.feed_pledge.excluded.election_id"] = in_filter
+            params["feed_node.feed_pledge.excluded"] = "is.null"
+        elif not fallback_visible:
+            if not in_filter:
+                return None
+            pledge_fields += ",included:candidate_elections!inner(election_id)"
+            params["feed_node.feed_pledge.included.election_id"] = in_filter
+
+    embedding = f"feed_node:pledge_nodes!inner(feed_pledge:pledges!inner({pledge_fields}))"
+    return embedding, params
+
+
+def _fetch_progress_page(supabase_request, page_size, offset, scope):
     base_query = {"limit": str(page_size), "offset": str(offset)}
+    attempts = _PROGRESS_PAGE_ATTEMPTS
+    if scope:
+        embedding, params = scope
+        base_query.update(params)
+        attempts = tuple((select_text + "," + embedding, order_text) for select_text, order_text in attempts)
     return _fetch_rows_with_attempts(
         supabase_request,
         "pledge_node_progress",
         base_query,
-        _PROGRESS_PAGE_ATTEMPTS,
+        attempts,
     )
 
 
@@ -375,11 +436,28 @@ def build_recent_evaluations_payload(*, limit, supabase_request, allowed_electio
                 visible.append(pledge)
         return visible
 
-    while len(selected) < effective_limit and scanned < PROGRESS_SCAN_ROWS_MAX:
-        rows = _fetch_progress_page(supabase_request, page_size, offset)
+    scope = _build_progress_scope(supabase_request, allowed_election_types)
+    legacy_unscoped = False
+    pages = 0
+    while scope is not None and len(selected) < effective_limit and scanned < PROGRESS_SCAN_ROWS_MAX:
+        try:
+            rows = _fetch_progress_page(supabase_request, page_size, offset, scope)
+        except RuntimeError as exc:
+            if not legacy_unscoped and offset == 0 and _is_missing_schema_error(exc):
+                # Older installations may lack the relationship/column
+                # needed for the embed. Retain the guarded legacy reader,
+                # but count only eligible rows against its scan budget.
+                # A safety cap fails without caching a partial/empty feed.
+                scope = ()
+                legacy_unscoped = True
+                rows = _fetch_progress_page(supabase_request, page_size, offset, scope)
+            else:
+                raise
         if not rows:
             break
-        scanned += len(rows)
+        pages += 1
+        if not legacy_unscoped:
+            scanned += len(rows)
         offset += len(rows)
 
         normalized = []
@@ -425,8 +503,13 @@ def build_recent_evaluations_payload(*, limit, supabase_request, allowed_electio
         pledge_map = {
             str(pledge.get("id")): pledge
             for pledge in _filter_public_election_pledges(pledges)
-            if pledge.get("id") is not None
+            if pledge.get("id") is not None and _is_public_pledge(pledge)
         }
+        if legacy_unscoped:
+            scanned += sum(
+                1 for row, _ in normalized
+                if str((node_map.get(str(row.get("pledge_node_id"))) or {}).get("pledge_id")) in pledge_map
+            )
 
         for row, rate in normalized:
             if len(selected) >= effective_limit:
@@ -445,6 +528,8 @@ def build_recent_evaluations_payload(*, limit, supabase_request, allowed_electio
 
         if len(rows) < page_size:
             break
+        if legacy_unscoped and pages >= LEGACY_UNSCOPED_MAX_PAGES and len(selected) < effective_limit:
+            raise RuntimeError("recent evaluations legacy scan safety cap reached")
 
     candidate_election_ids = _unique_values(
         [entry["pledge"].get("candidate_election_id") for entry in selected]
