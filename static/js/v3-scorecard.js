@@ -22,7 +22,7 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(v) {
-    return window.CandoraV3 && window.CandoraV3.esc ? window.CandoraV3.esc(v) : String(v == null ? "" : v);
+    return window.CandoraV3 && window.CandoraV3.esc ? window.CandoraV3.esc(v) : String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function fmtDot(iso) {
     return window.CandoraV3 && window.CandoraV3.fmtDot ? window.CandoraV3.fmtDot(iso) : String(iso || "").slice(0, 10);
@@ -423,7 +423,7 @@
     var listEl = $("pledgeList");
     if (listEl) {
       if (!term.pledges.length) {
-        listEl.innerHTML = '<p class="empty-note">등록된 공약 정보를 불러오지 못했습니다. <a href="/politicians/' + encodeURIComponent(term.candidateId) + '">정치인 상세</a>에서 확인해 주세요.</p>';
+        listEl.innerHTML = '<p class="empty-note">등록된 공약 정보를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p>';
       } else {
         listEl.innerHTML = term.pledges.map(function (p, i) {
           var evaluated = Number(p?.evaluated_count || 0) > 0;
@@ -438,25 +438,75 @@
             (pct == null ? "미평가" : "평균 " + fmtScore(rate) + "/5점 (" + pct.toFixed(1) + "%)") +
             " · 세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가 · " +
             window.location.origin + "/promises/" + encodeURIComponent(String(p.pledge_id || ""));
-          return '<article class="pledge">' +
-            '<div class="pl-sum">' +
+          return '<details class="pledge" data-v32-pledge="' + esc(String(p.pledge_id || "")) + '">' +
+            '<summary class="pl-sum">' +
               '<span class="pl-no num">' + (i + 1 < 10 ? "0" : "") + (i + 1) + "</span>" +
               '<span class="pl-main">' +
-                '<a class="pl-title" href="/promises/' + encodeURIComponent(String(p.pledge_id || "")) + '">' + esc(p.promise_title || "공약") + "</a>" +
+                '<span class="pl-title">' + esc(p.promise_title || "공약") + "</span>" +
                 '<span class="pl-meta"><span class="cat">' + esc(p.category || "미분류") + "</span>" +
                   "<span>세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가</span>" + scoreTxt + (endedLabel && endedLabel !== "미평가" ? '<span class="src-chip num">' + esc(endedLabel) + "</span>" : "") + "</span>" +
                 (pct == null ? '<span class="pl-dist"><i style="width:100%;background:#E4E7EC"></i></span>'
                   : '<span class="pl-dist"><i style="width:' + pct.toFixed(1) + "%;background:" + b.c + '"></i></span>') +
               "</span>" +
-              '<span class="pl-actions">' +
-                '<a class="v3-link" href="/promises/' + encodeURIComponent(String(p.pledge_id || "")) + '">상세 →</a>' +
-                '<button type="button" class="quote-btn sm" data-v3-quote="attr" data-quote-text="' + esc(quote) + '">인용</button>' +
-              "</span>" +
-            "</div></article>";
+              '<span class="pl-caret" aria-hidden="true">⌄</span>' +
+            '</summary><div class="v32-pledge-evidence"><div data-v32-evidence role="status" aria-live="polite">공약 자료를 불러오는 중입니다.</div>' +
+            '<button type="button" class="quote-btn sm" data-v3-quote="attr" data-quote-text="' + esc(quote) + '">인용</button></div></details>';
         }).join("");
         listEl._term = term;
+        bindEvidence(listEl);
+        var requestedPledge = new URLSearchParams(window.location.search || "").get("pledge");
+        if (requestedPledge) Array.prototype.forEach.call(listEl.querySelectorAll("details[data-v32-pledge]"), function(d) { if (d.getAttribute("data-v32-pledge") === requestedPledge) { d.open = true; d.scrollIntoView({block: "start"}); } });
       }
     }
+  }
+
+  function evidenceSourceList(items) {
+    return (Array.isArray(items) ? items : []).map(function (row) {
+      if (!row || typeof row !== "object") return "";
+      var src = row.source && typeof row.source === "object" ? row.source : row;
+      var rawUrl = String(src.url || src.source_url || src.link || row.url || "");
+      var url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+      var label = String(src.title || src.name || src.source_title || row.title || url || "출처");
+      return '<li>' + (url ? '<a class="v3-link" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + esc(label) + '</a>' : esc(label)) + '</li>';
+    }).join("");
+  }
+  function evidenceLeaves(nodes, path, out) {
+    (Array.isArray(nodes) ? nodes : []).forEach(function (node) {
+      if (!node || typeof node !== "object") return;
+      var label = String(node.text || node.name || "").trim();
+      var children = Array.isArray(node.children) ? node.children : [];
+      if (children.length) evidenceLeaves(children, label ? path.concat(label) : path, out);
+      else if (label) out.push({node: node, path: path, label: label});
+    });
+    return out;
+  }
+  function bindEvidence(list) {
+    Array.prototype.forEach.call(list.querySelectorAll('details[data-v32-pledge]'), function (d) {
+      d.addEventListener("toggle", function () {
+        if (!d.open) return;
+        Array.prototype.forEach.call(list.querySelectorAll("details[data-v32-pledge][open]"), function(other) { if (other !== d) other.open = false; });
+        if (d.dataset.loaded) return;
+        var id = d.getAttribute("data-v32-pledge");
+        var panel = d.querySelector("[data-v32-evidence]");
+        if (!id || !panel) return;
+        d.dataset.loaded = "1";
+        apiGet("/api/promises/" + encodeURIComponent(id) + "?history=latest").then(function (p) {
+          var pledge = p && p.pledge;
+          if (!pledge || String(pledge.id || pledge.pledge_id) !== id) throw new Error("pledge missing");
+          var leaves = evidenceLeaves(pledge.goals, [], []);
+          var sources = evidenceSourceList(pledge.sources);
+          panel.innerHTML = '<p class="section-note">평가 대상 ' + fmtInt(pledge.target_count) + '개 중 ' + fmtInt(pledge.evaluated_count) + '개 평가</p>' +
+            (leaves.length ? leaves.map(function (entry) {
+              var n = entry.node, raw = n.progress_rate, valid = raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
+              var score = valid ? fmtScore(Number(raw) > 5 ? Number(raw) / 20 : Number(raw)) + "/5점" : "점수 없음";
+              var src = evidenceSourceList(n.progress_sources || n.sources);
+              return '<div class="leaf"><p class="section-note">' + esc(entry.path.join(" › ")) + '</p><div class="v32-leaf-head"><b>' + esc(entry.label) + '</b><span>' + esc(score) + '</span></div>' + (n.progress_reason ? '<p>' + esc(n.progress_reason) + '</p>' : '') + (src ? '<ul>' + src + '</ul>' : valid ? '<p class="section-note">연결된 평가 근거 없음</p>' : '') + '</div>';
+            }).join("") : '<p class="empty-note">등록된 세부 자료가 없습니다.</p>') +
+            (sources ? '<p class="section-note">공약 원문 출처</p><ul>' + sources + '</ul>' : '') +
+            (pledge.raw_text ? '<details class="v32-raw"><summary>공약 원문 보기</summary><div>' + esc(pledge.raw_text) + '</div></details>' : '');
+        }).catch(function () { delete d.dataset.loaded; panel.textContent = "자료를 불러오지 못했습니다. 접었다가 다시 펼쳐 주세요."; });
+      });
+    });
   }
 
   /* ================= COMPARE VIEW ================= */

@@ -494,7 +494,8 @@ def pledge_page():
 
 @app.route("/promises")
 def promises_page():
-    return render_template("promises.html")
+    # Legacy public index retired; keep existing URLs working without the old UI.
+    return redirect("/scorecard", code=302)
 
 
 _PROMISE_STATS_NODE_SELECT = "id,pledge_id,parent_id,content"

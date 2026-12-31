@@ -43,3 +43,7 @@
   .pledge-detail-scorebox { position: static; order: -1; }
   .pledge-detail-main { min-width: 0; }
 }
+
+/* Shared links use the same v3.2 palette and sans-serif as the scorecard. */
+.pledge-detail-shell{--candora-ink:var(--ink);--candora-ink-soft:var(--ink-2);--candora-muted:var(--muted);--candora-accent:var(--accent);--candora-paper:var(--bg);--candora-paper-raised:var(--card);--candora-rule:var(--line-2);--candora-rule-strong:var(--line);--candora-font-serif:var(--sans);--candora-radius:var(--r-md)}
+.pledge-detail-article{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(14px,3vw,28px)}.pledge-detail-head{border-bottom:1px solid var(--line)}.pledge-detail-scorebox{border:1px solid var(--line);border-radius:var(--r-md)}.pledge-detail-head h1,.pledge-detail-section h2,.pledge-detail-scorebox-value{font-family:var(--sans)}

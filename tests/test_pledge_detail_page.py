@@ -33,8 +33,8 @@ class PledgeDetailPageTest(unittest.TestCase):
         self.assertIn("n > 5 ? n / 20 : n", js)
         self.assertIn("Math.max(0, Math.min(5, score))", js)
         template = read("templates/pledge_detail.html")
-        self.assertIn("css/pledge-detail.css', v='20261224r1'", template)
-        self.assertIn("js/pledge-detail.js', v='20261224r1'", template)
+        self.assertIn("css/pledge-detail.css', v='20261231v32clean1'", template)
+        self.assertIn("js/pledge-detail.js', v='20261231v32clean1'", template)
 
     def test_mobile_no_horizontal_overflow_guards(self):
         css = read("static/css/pledge-detail.css")
@@ -52,8 +52,10 @@ class PledgeDetailPageTest(unittest.TestCase):
     def test_initial_html_and_canonical(self):
         self.assertIn('rel="canonical"', read("templates/layout.html"))
         index = read("templates/index.html")
-        self.assertIn("현 대통령의 공약 등록 현황", index)
-        self.assertIn("주제별 당선자 공약 수", index)
+        self.assertIn("대표 성적표", index)
+        self.assertIn("최근 평가 피드", index)
+        self.assertNotIn("homeCurrentPresident", index)
+        self.assertNotIn("homeTopics", index)
 
     def test_admin_css_uses_tokens(self):
         for path in ("static/css/pledge.css", "static/css/candidate.css"):

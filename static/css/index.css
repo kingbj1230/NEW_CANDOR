@@ -30,108 +30,8 @@
   }
 }
 
-/* "평가를 믿을 수 있게" trust grid (templates/index.html #secTrust) */
-.home-trust-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.4rem;
-  margin-top: 1.1rem;
-}
-
-.home-trust-item {
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--candora-rule-strong, #1c1917);
-}
-
-.home-trust-item h3 {
-  margin: 0 0 0.45rem;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.12rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-trust-item p {
-  margin: 0 0 0.6rem;
-  color: var(--candora-ink-soft, #3f3a35);
-  line-height: 1.65;
-}
-
-.home-trust-item a {
-  font-weight: 700;
-  color: var(--candora-accent, #8c2f1b);
-  text-decoration: none;
-}
-
-.home-trust-item a:hover {
-  text-decoration: underline;
-}
-
-/* admin / participation CTA panels (templates/index.html) */
-.home-admin-panel,
-.home-cta-panel {
-  padding: 1.2rem;
-  border: 1px solid var(--candora-rule, #ddd3c2);
-  border-radius: var(--candora-radius, 2px);
-  background: var(--candora-paper-raised, #fffdf8);
-}
-
-.home-cta-panel h2 {
-  margin: 0;
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-}
-
-.home-cta-panel p {
-  margin: 0.6rem 0 1rem;
-  color: var(--candora-muted, #6f675c);
-}
-
-/* 현 대통령 block rendered by home.js (#homeCurrentPresident) */
-.home-current-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1rem;
-  margin-top: 0.3rem;
-}
-.home-current-name {
-  font-family: var(--candora-font-serif, "Noto Serif KR", serif);
-  font-size: clamp(1.7rem, 4vw, 2.4rem);
-  font-weight: 900;
-  color: var(--candora-ink, #1c1917);
-  text-decoration: none;
-}
-.home-current-score {
-  font-weight: 700;
-  color: var(--candora-ink-soft, #3f3a35);
-}
-.home-current-sub {
-  margin: 0.3rem 0 0;
-  color: var(--candora-muted, #6f675c);
-}
-.home-current-loading {
-  color: var(--candora-muted, #6f675c);
-  margin: 0;
-}
-.home-current-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-.home-unevaluated {
-  align-self: flex-start;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--candora-rule-strong, #1c1917);
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--candora-muted, #6f675c);
-}
+/* Admin tool panel (unexposed to visitors). */
+.home-admin-panel { padding: 1.2rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 
 /* Politician photos (2026-12-23): tone unified near-grayscale so
    photos from different sources sit quietly in the editorial layout. */
@@ -144,7 +44,6 @@
   filter: grayscale(85%) contrast(1.02);
 }
 .home-avatar-rank { width: 48px; height: 48px; }
-.home-avatar-current { width: 72px; height: 72px; }
 .home-avatar-empty {
   display: inline-flex;
   align-items: center;
@@ -155,21 +54,7 @@
   filter: none;
 }
 .home-avatar-rank.home-avatar-empty { font-size: 1.2rem; }
-.home-avatar-current.home-avatar-empty { font-size: 1.8rem; }
-
-@media (max-width: 992px) {
-  .home-trust-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .home-trust-grid {
-    grid-template-columns: 1fr;
-  }
-}
 
 @media (max-width: 640px) {
   .home-avatar-rank { width: 40px; height: 40px; }
-  .home-avatar-current { width: 56px; height: 56px; }
 }
