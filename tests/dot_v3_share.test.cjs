@@ -21,7 +21,7 @@ const context = {document,window:{CandoraV3:{todayKstDate(){return '2026-12-31';
 vm.createContext(context);vm.runInContext(source,context);
 const api=context.testAPI;
 api.buildModel({rows:[
-  {candidate_election_id:'a',candidate_id:'1',candidate_name:'가나다',election_title:'제21대 대통령 선거',election_date:'2025-06-03',avg_progress:3.5,evaluated_count:8,target_count:10,result:'당선'},
+  {candidate_election_id:'a',candidate_id:'1',candidate_name:'가나다',election_title:'제21대 대통령 선거',election_date:'2025-06-03',avg_progress:3.5,evaluated_count:8,target_count:10,result:'당선',latest_evaluation_date:'2026-12-20'},
   {candidate_election_id:'b',candidate_id:'2',candidate_name:'라마바',election_title:'제20대 대통령 선거',election_date:'2022-03-09',avg_progress:0,evaluated_count:10,target_count:10,result:'당선'}
 ]}, {promises:[]});
 api.compareState.a='a';api.compareState.b='b';
@@ -31,9 +31,13 @@ for(const shape of ['square','story']){
   assert.match(stage.innerHTML,/임기 중 · 평가 8\/10개/);
   assert.match(stage.innerHTML,/종료 임기 · 평가 10\/10개/);
   assert.match(stage.innerHTML,/2026-12-31/);
+  assert.match(stage.innerHTML,/최근 평가일 2026-12-20/);
+  assert.match(stage.innerHTML,/최근 평가일 확인 불가/);
   api.saveSharePng();
   assert.equal(canvas.width,1080);assert.equal(canvas.height,shape==='square'?1080:1350);
   assert(recorded.some(x=>x.text==='임기 상태'));
+  assert(recorded.some(x=>x.text==='최근 평가일 2026-12-20'));
+  assert(recorded.some(x=>x.text==='최근 평가일 확인 불가'));
   assert(recorded.some(x=>x.text==='평가 8/10개 항목'));
   for(const row of recorded.filter(x=>x.y<canvas.height-110)){
     assert(row.y+row.size<=canvas.height-110,`row overlaps footer: ${JSON.stringify(row)}`);

@@ -47,6 +47,29 @@ class DotV3FirstPRTests(unittest.TestCase):
         self.assertIn("기준 확정일 2026-12-30", method)
         self.assertIn("미평가", method)
 
+    def test_latest_evaluation_date_only_counts_visible_scored_targets(self):
+        import routes.progress as progress
+        pledges = [
+            {"id": "public", "candidate_election_id": "ce", "status": "active"},
+            {"id": "hidden", "candidate_election_id": "ce", "status": "hidden"},
+        ]
+        nodes = {"public": [{"id": "ok"}, {"id": "bad"}], "hidden": [{"id": "private"}]}
+        evaluations = [
+            {"id": "1", "pledge_node_id": "ok", "progress_rate": 0, "evaluation_date": "2026-01-10"},
+            {"id": "2", "pledge_node_id": "ok", "progress_rate": 2, "evaluation_date": "2025-01-10"},
+            {"id": "3", "pledge_node_id": "bad", "progress_rate": None, "evaluation_date": "2026-12-20"},
+            {"id": "4", "pledge_node_id": "private", "progress_rate": 3, "evaluation_date": "2026-12-30"},
+        ]
+        with patch.object(progress._progress_stats_service, "precompute_enabled", return_value=False), \
+             patch.object(progress._progress_aggregate_service, "fetch_embedded_progress_snapshot",
+                          return_value=(pledges, nodes, evaluations)), \
+             patch.object(progress, "_build_progress_node_context",
+                          side_effect=lambda rows: {"progress_targets": rows}):
+            stats = progress._build_progress_stats_for_candidate_elections(["ce"], is_admin=False)
+        self.assertEqual(stats["ce"]["latest_evaluation_date"], "2026-01-10")
+        self.assertEqual(stats["ce"]["evaluated_count"], 1)
+        self.assertEqual(stats["ce"]["rate_sum"], 0)
+
     @unittest.skipUnless(shutil.which("node"), "Node is required for frontend execution")
     def test_share_render_and_export_coordinates(self):
         subprocess.run(["node", str(ROOT / "tests/dot_v3_share.test.cjs")], check=True, cwd=ROOT)

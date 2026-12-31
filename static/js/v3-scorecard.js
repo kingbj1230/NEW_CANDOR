@@ -125,6 +125,7 @@
         party: String(row.party || ""),
         electionTitle: String(row.election_title || ""),
         electionDate: String(row.election_date || ""),
+        latestEvaluationDate: /^\d{4}-\d{2}-\d{2}$/.test(String(row.latest_evaluation_date || "")) ? String(row.latest_evaluation_date) : "",
         image: String(row.candidate_image || ""),
         score: score,
         pct: pct,
@@ -559,6 +560,10 @@
     } catch (_e) {}
   }
 
+  function shareEvaluationDate(t) {
+    return t.latestEvaluationDate ? "최근 평가일 " + t.latestEvaluationDate : "최근 평가일 확인 불가";
+  }
+
   function renderShare(A, B) {
     var stage = $("shareStage");
     if (!stage) return;
@@ -568,17 +573,17 @@
       '<div class="sh-title">' + esc(A.name) + " <em>vs</em> " + esc(B.name) + "</div>" +
       '<div class="sh-body">' +
         '<div class="sh-side" style="--sc:#7FB2FF">' + (imgA ? '<img src="' + esc(imgA) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(A.name.charAt(0)) + "</span>") +
-          "<b>" + esc(A.name) + "</b><span>" + esc(A.electionTitle) + (A.party ? " · " + esc(A.party) : "") + "</span><span>" + esc(A.statusLabel) + " · 평가 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + "개</span><strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
+          "<b>" + esc(A.name) + "</b><span>" + esc(A.electionTitle) + (A.party ? " · " + esc(A.party) : "") + "</span><span>" + esc(A.statusLabel) + " · 평가 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + "개</span><span>" + esc(shareEvaluationDate(A)) + "</span><strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
         '<div class="sh-vs">VS</div>' +
         '<div class="sh-side" style="--sc:#FFB07A">' + (imgB ? '<img src="' + esc(imgB) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(B.name.charAt(0)) + "</span>") +
-          "<b>" + esc(B.name) + "</b><span>" + esc(B.electionTitle) + (B.party ? " · " + esc(B.party) : "") + "</span><span>" + esc(B.statusLabel) + " · 평가 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</span><strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
+          "<b>" + esc(B.name) + "</b><span>" + esc(B.electionTitle) + (B.party ? " · " + esc(B.party) : "") + "</span><span>" + esc(B.statusLabel) + " · 평가 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</span><span>" + esc(shareEvaluationDate(B)) + "</span><strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
       "</div>" +
       '<div class="sh-rows">' +
         '<div class="sh-row"><b class="a">' + fmtScore(A.score) + '점</b><span>평균 점수</span><b class="b">' + fmtScore(B.score) + "점</b></div>" +
         '<div class="sh-row"><b class="a">' + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + '개</b><span>평가 항목</span><b class="b">' + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</b></div>" +
         '<div class="sh-row"><b class="a">' + fmtInt(A.pledgeCount) + '건</b><span>공약 수</span><b class="b">' + fmtInt(B.pledgeCount) + "건</b></div>" +
       "</div>" +
-      '<div class="sh-foot"><b>candora.kr</b><span>조회일 ' + esc(today()) + " · 평가일은 원문 참조</span></div>" +
+      '<div class="sh-foot"><b>candora.kr</b><span>조회일 ' + esc(today()) + "</span></div>" +
       "</div>";
     Array.prototype.forEach.call(document.querySelectorAll("#shapeSeg button"), function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-shape") === compareState.shape);
@@ -616,8 +621,9 @@
       ctx.fillStyle = "#9DB0C9"; ctx.font = "500 26px sans-serif";
       ctx.fillText("공약 " + fmtInt(t.pledgeCount) + "건", x, 637, colW);
       ctx.fillText("평가 " + fmtInt(t.evaluated) + "/" + fmtInt(t.target) + "개 항목", x, 669, colW);
-      ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(x, 712, colW, 14);
-      ctx.fillStyle = color; ctx.fillRect(x, 712, Math.max(4, colW * t.pct / 100), 14);
+      ctx.fillText(shareEvaluationDate(t), x, 701, colW);
+      ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(x, 738, colW, 14);
+      ctx.fillStyle = color; ctx.fillRect(x, 738, Math.max(0, colW * t.pct / 100), 14);
     }
     drawSide(A, 72, "#7FB2FF");
     drawSide(B, 72 + colW + 80, "#FFB07A");
@@ -630,8 +636,8 @@
       ["공약 수", fmtInt(A.pledgeCount) + "건", fmtInt(B.pledgeCount) + "건"],
       ["임기 상태", A.statusLabel, B.statusLabel],
     ];
-    var y = 734;
-    var rowStep = compareState.shape === "story" ? 100 : 50;
+    var y = 754;
+    var rowStep = compareState.shape === "story" ? 95 : 45;
     rows.forEach(function (r) {
       y += rowStep;
       ctx.fillStyle = "#DCE5F0"; ctx.font = "700 34px sans-serif"; ctx.fillText(r[1], 72, y);
@@ -642,7 +648,7 @@
     ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.beginPath(); ctx.moveTo(72, H - 110); ctx.lineTo(W - 72, H - 110); ctx.stroke();
     ctx.fillStyle = "#DCE5F0"; ctx.font = "700 28px sans-serif"; ctx.fillText("candora.kr", 72, H - 82);
     ctx.fillStyle = "#8CA0B9"; ctx.font = "500 24px sans-serif"; ctx.textAlign = "right";
-    ctx.fillText("조회일 " + today() + " · 평가일은 원문 참조", W - 72, H - 82);
+    ctx.fillText("조회일 " + today() + "", W - 72, H - 82);
 
     try {
       var link = document.createElement("a");

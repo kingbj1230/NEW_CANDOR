@@ -318,6 +318,15 @@ def _build_progress_stats_for_candidate_elections(candidate_election_ids, *, is_
             stat["evaluated_count"] += 1
             stat["rate_sum"] += score
             stat["rate_count"] += 1
+            # Use only dates from the same visible, scored target rows
+            # that contributed to the aggregate. No extra database reads.
+            date_text = str(latest.get("evaluation_date") or "").strip()
+            try:
+                evaluation_date = datetime.strptime(date_text, "%Y-%m-%d").date().isoformat()
+            except ValueError:
+                evaluation_date = None
+            if evaluation_date and evaluation_date > (stat.get("latest_evaluation_date") or ""):
+                stat["latest_evaluation_date"] = evaluation_date
 
     return stats_by_candidate_election
 
@@ -488,6 +497,9 @@ def api_progress_overview():
             row["target_count"] = int(stat.get("target_count") or 0)
             row["evaluated_count"] = int(stat.get("evaluated_count") or 0)
             row["avg_progress"] = avg_progress
+            # The optional precomputed stats view has counts and scores but
+            # no evaluation date; never substitute its computed_at or today.
+            row["latest_evaluation_date"] = stat.get("latest_evaluation_date")
 
         _cache_set(
             cache_key,
