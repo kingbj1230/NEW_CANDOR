@@ -7,11 +7,7 @@
   var TARGETS = {
     "/": [
       {
-        api: "/api/progress-overview?limit=200&offset=0",
-        cacheKey: "progress_overview_cache_v20261221",
-        build: function (payload) {
-          return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
-        },
+        overviewScope: "대통령",
       },
       {
         api: "/api/politicians",
@@ -39,18 +35,10 @@
       },
     },
     "/progress": {
-      api: "/api/progress-overview?limit=200&offset=0",
-      cacheKey: "progress_overview_cache_v20261221",
-      build: function (payload) {
-        return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
-      },
+      overviewScope: "",
     },
     "/elections": {
-      api: "/api/progress-overview?limit=200&offset=0",
-      cacheKey: "progress_overview_cache_v20261221",
-      build: function (payload) {
-        return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
-      },
+      overviewScope: "대통령",
     },
     "/promises": {
       api: "/api/promises?fields=compact",
@@ -87,6 +75,12 @@
   }
 
   function prefetchTarget(path, target) {
+    if (Object.prototype.hasOwnProperty.call(target, "overviewScope")) {
+      if (!window.CandoraOverview.read(target.overviewScope)?.isFresh) {
+        window.CandoraOverview.fetchAll(target.overviewScope).catch(function () {});
+      }
+      return;
+    }
     if (inFlight.has(path) || cacheIsFresh(target.cacheKey)) return;
     inFlight.add(path);
     fetch(target.api, { credentials: "same-origin", headers: { Accept: "application/json" } })

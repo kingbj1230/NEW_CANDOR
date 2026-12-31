@@ -1563,15 +1563,18 @@ function applyTermScores(rows) {
 
 function loadTermScores() {
   if (!document.querySelector("[data-term-score]")) return;
-  try {
-    const raw = sessionStorage.getItem("progress_overview_cache_v20261221");
-    const cached = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(cached?.rows) && cached.rows.length) applyTermScores(cached.rows);
-  } catch (_err) { /* cache is best-effort */ }
-  fetch("/api/progress-overview?limit=200&offset=0", { credentials: "same-origin", headers: { Accept: "application/json" } })
-    .then((resp) => { if (!resp.ok) throw new Error("term score load failed"); return resp.json(); })
-    .then((payload) => applyTermScores(payload?.rows))
-    .catch(() => { /* leave placeholders empty rather than inventing scores */ });
+  const scopes = new Set(electionSections.map((section) =>
+    window.CandoraOverview.scopeOf(section?.election?.election_type || "대통령")));
+  for (const scope of scopes) {
+    const cached = window.CandoraOverview.read(scope);
+    if (cached) {
+      applyTermScores(cached.rows);
+      if (cached.isFresh) continue;
+    }
+    window.CandoraOverview.fetchAll(scope)
+      .then((payload) => applyTermScores(payload.rows))
+      .catch(() => { /* leave placeholders empty rather than inventing scores */ });
+  }
 }
 
 function renderElectionSection(section, index) {

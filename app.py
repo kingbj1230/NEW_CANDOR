@@ -1789,8 +1789,10 @@ def adsense_inpage_slots():
 
 @app.context_processor
 def inject_template_flags():
+    is_admin_user = _session_is_admin()
     return {
-        "is_admin_user": _session_is_admin(),
+        "is_admin_user": is_admin_user,
+        "overview_visibility": _public_visibility_service.visibility_cache_variant(is_admin_user),
         "csp_nonce": getattr(g, "csp_nonce", ""),
         "debug_mode": DEBUG_MODE,
         "auth_redirect_origin": _canonical_auth_redirect_origin(),

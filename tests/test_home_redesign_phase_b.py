@@ -70,7 +70,8 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
 
     def test_cache_first_rendering_shared_with_list_pages(self):
         for key in (
-            "progress_overview_cache_v20261221",
+            'overviewScope: "대통령"',
+            'overviewScope: "국회의원"',
             "politician_list_cache_v20261222",
             "promise_cards_cache_v20261222",
         ):

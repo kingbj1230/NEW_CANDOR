@@ -767,7 +767,7 @@
     var isCompare = Boolean($("compareRoot"));
     if (!isScorecard && !isCompare) return;
     Promise.all([
-      apiGet("/api/progress-overview?limit=200&offset=0"),
+      window.CandoraOverview.fetchAll("대통령"),
       apiGet("/api/promises?fields=compact"),
     ]).then(function (parts) {
       buildModel(parts[0], parts[1]);

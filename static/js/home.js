@@ -18,13 +18,8 @@
   var CHART_LIMIT = 8;
 
   var SOURCES = {
-    progress: {
-      api: "/api/progress-overview?limit=200&offset=0",
-      cacheKey: "progress_overview_cache_v20261221",
-      pick: function (payload) {
-        return { rows: Array.isArray(payload?.rows) ? payload.rows : [], total: payload?.total };
-      },
-    },
+    progress: { overviewScope: "대통령" },
+    assemblyProgress: { overviewScope: "국회의원" },
     politicians: {
       api: "/api/politicians",
       cacheKey: "politician_list_cache_v20261222",
@@ -93,6 +88,9 @@
 
   var state = {
     progress: null,
+    assemblyProgress: null,
+    assemblyLoading: false,
+    assemblyError: false,
     politicians: null,
     promises: null,
     recent: null,
@@ -223,6 +221,16 @@
 
   function loadSource(name, onData) {
     var source = SOURCES[name];
+    if (source.overviewScope) {
+      var overviewCache = window.CandoraOverview.read(source.overviewScope);
+      if (overviewCache) {
+        onData(overviewCache);
+        if (overviewCache.isFresh) return;
+      }
+      window.CandoraOverview.fetchAll(source.overviewScope)
+        .then(onData).catch(function () { if (!overviewCache) onData(null); });
+      return;
+    }
     var cached = readCache(source);
     if (cached) {
       onData(cached.data);
@@ -756,8 +764,13 @@
     var overlay = document.getElementById("overlayEval");
     var sheet = document.getElementById("evalSheet");
     if (!item || !overlay || !sheet) return;
+    state.activeEvalIndex = index;
+    // An Assembly feed item can be opened before the map tab was loaded.
+    if (isAssemblyType(item.election_title) && !state.assemblyProgress && !state.assemblyLoading && !state.assemblyError) {
+      loadAssemblyOverview();
+    }
     var sm = scoreMeta(item.score);
-    var matchingTerm = (state.progress?.rows || []).find(function (row) {
+    var matchingTerm = (state.progress?.rows || []).concat(state.assemblyProgress?.rows || []).find(function (row) {
       return String(row.candidate_id || "") === String(item.politician_id || "") &&
         String(row.election_title || "") === String(item.election_title || "");
     });
@@ -808,10 +821,35 @@
   /* ---------------- 국회의원 탭: 17개 시·도 실제 지도 (switch-compatible) ---------------- */
 
   function assemblyMembers() {
-    var rows = Array.isArray(state.politicians?.politicians) ? state.politicians.politicians : [];
+    var rows = Array.isArray(state.assemblyProgress?.rows) ? state.assemblyProgress.rows : [];
+    var latest = rows.find(function (row) { return isAssemblyType(row?.election_type); });
+    if (!latest) return [];
+    var seen = new Set();
+    // For the map use elected members of the newest disclosed assembly
+    // election, not whichever election happened to be latest per person.
     return rows.filter(function (row) {
-      var title = String(row?.election_title || row?.election || "");
-      return isAssemblyType(title) && String(row?.result || "").includes("당선");
+      var id = String(row?.candidate_id || "");
+      if (!id || seen.has(id) || String(row.election_id) !== String(latest.election_id) ||
+          !isWinnerRow(row)) return false;
+      seen.add(id);
+      return true;
+    }).map(function (row) {
+      return {...row, id: row.candidate_id, name: row.candidate_name, image: row.candidate_image};
+    });
+  }
+
+  function loadAssemblyOverview() {
+    if (state.assemblyLoading || state.assemblyProgress) return;
+    state.assemblyLoading = true;
+    state.assemblyError = false;
+    renderAssembly();
+    loadSource("assemblyProgress", function (data) {
+      state.assemblyProgress = data;
+      state.assemblyLoading = false;
+      state.assemblyError = !data;
+      renderAssembly();
+      var overlay = document.getElementById("overlayEval");
+      if (data && overlay?.classList.contains("open") && Number.isInteger(state.activeEvalIndex)) openEvalSheet(state.activeEvalIndex);
     });
   }
 
@@ -1091,7 +1129,7 @@
     if (grid) {
       if (!list.length) {
         grid.innerHTML = '<div class="empty-note" style="grid-column:1 / -1">' +
-          (total ? "조건에 맞는 국회의원이 없습니다." : "국회의원 공약 데이터는 평가가 완료된 공약부터 차례로 공개됩니다.") +
+          (state.assemblyLoading ? "국회의원 데이터를 불러오는 중입니다." : state.assemblyError ? "국회의원 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요." : total ? "조건에 맞는 국회의원이 없습니다." : "국회의원 공약 데이터는 평가가 완료된 공약부터 차례로 공개됩니다.") +
           "</div>";
       } else {
         var show = list.slice(0, state.asmLimit);
@@ -1312,7 +1350,7 @@
           b.classList.toggle("active", on);
           b.setAttribute("aria-selected", on ? "true" : "false");
         });
-        if (tab === "asm") renderAssembly();
+        if (tab === "asm") { renderAssembly(); loadAssemblyOverview(); }
       });
     });
   }

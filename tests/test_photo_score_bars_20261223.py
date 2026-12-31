@@ -59,7 +59,7 @@ class PhotoScoreBarsTest(unittest.TestCase):
         self.assertIn("termScoreMarkup", self.detail_js)
         self.assertIn("data-term-score", self.detail_js)
         self.assertIn("candidate_election_id", self.detail_js)
-        self.assertIn("/api/progress-overview?limit=200&offset=0", self.detail_js)
+        self.assertIn("CandoraOverview.fetchAll(scope)", self.detail_js)
         self.assertIn("term-score-bar", self.browse_css)
         # 평가 건수 n/N 병기
         self.assertIn("evaluated_count", self.detail_js)

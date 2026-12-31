@@ -70,5 +70,8 @@
     </div>
 </section>
 
-<script defer src="{{ url_for('static', filename='js/progress-admin.js', v='20261224r1') }}"></script>
+{% endblock %}
+
+{% block page_scripts %}
+<script defer src="{{ url_for('static', filename='js/progress-admin.js', v='20261224r1', rev='20261231r5') }}"></script>
 {% endblock %}

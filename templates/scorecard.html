@@ -4,7 +4,7 @@
 {% block description %}{% if scorecard_mode == 'compare' %}두 대통령의 공약 이행 점수·평가 항목·표본 수를 같은 0~5점 기준으로 나란히 비교하고 SNS 공유 카드로 저장하세요.{% else %}대통령의 공약 이행 성적을 한 장으로 확인하세요. 평균 0~5점, 등급, 공약·세부 항목 수와 근거를 함께 표시합니다.{% endif %}{% endblock %}
 
 {% block head %}
-<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0" crossorigin="use-credentials">
+<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0&amp;election_type=%EB%8C%80%ED%86%B5%EB%A0%B9" crossorigin="use-credentials">
 <link rel="preload" as="fetch" href="/api/promises?fields=compact" crossorigin="use-credentials">
 {% endblock %}
 
@@ -140,5 +140,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20261231r3') }}"></script>
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20261231r5') }}"></script>
 {% endblock %}

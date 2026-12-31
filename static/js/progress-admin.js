@@ -15,15 +15,6 @@ const countLabelEl = document.getElementById("overviewCountLabel");
 let loadingCount = 0;
 let overviewRows = [];
 let overviewFetchPromise = null;
-const OVERVIEW_FETCH_LIMIT = 200;
-const OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221";
-const OVERVIEW_CACHE_TTL_MS = 90 * 1000;
-// A slightly stale overview is still useful for first paint while the
-// network refresh runs; older than this we fall back to skeleton + network.
-// /api/progress-overview can take 17-21s on a server cache miss, so a
-// revisit should never sit on a blank list when we already have rows.
-const OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000;
-
 function setMessage(text, type = "info") {
   if (!messageEl) return;
   messageEl.className = `progress-overview-message ${type}`;
@@ -43,33 +34,7 @@ function setLoading(isLoading, text = "처리 중입니다...") {
 }
 
 function readOverviewCache() {
-  try {
-    const raw = sessionStorage.getItem(OVERVIEW_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const savedAt = Number(parsed?.savedAt || 0);
-    const age = Date.now() - savedAt;
-    if (!savedAt || age < 0 || age > OVERVIEW_CACHE_STALE_MS) return null;
-    if (!Array.isArray(parsed?.rows)) return null;
-    return {
-      rows: parsed.rows,
-      savedAt,
-      isFresh: age <= OVERVIEW_CACHE_TTL_MS,
-    };
-  } catch (_err) {
-    return null;
-  }
-}
-
-function writeOverviewCache(rows) {
-  try {
-    sessionStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify({
-      savedAt: Date.now(),
-      rows: Array.isArray(rows) ? rows : [],
-    }));
-  } catch (_err) {
-    // Ignore cache write failures (quota/private mode).
-  }
+  return window.CandoraOverview.read("");
 }
 
 function renderOverviewSkeleton() {
@@ -271,7 +236,7 @@ function applyFilters() {
 function fetchOverview() {
   if (overviewFetchPromise) return overviewFetchPromise;
   overviewFetchPromise = (async () => {
-    const payload = await apiGet(`/api/progress-overview?limit=${OVERVIEW_FETCH_LIMIT}&offset=0`);
+    const payload = await window.CandoraOverview.fetchAll("");
     return payload;
   })().finally(() => {
     overviewFetchPromise = null;
@@ -307,7 +272,7 @@ async function loadOverview(forceNetwork = false) {
       return;
     }
     overviewRows = Array.isArray(payload.rows) ? payload.rows : [];
-    if (!payload.warning) writeOverviewCache(overviewRows);
+    // fetchAll caches only complete, same-visibility snapshots.
     renderElectionTypeOptions();
     applyFilters();
     if (payload.warning) {

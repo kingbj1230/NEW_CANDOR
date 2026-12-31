@@ -24,21 +24,21 @@ class ProgressLoadingCacheTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = _read("static", "js", "progress-admin.js")
+        cls.overview = _read("static", "js", "progress-overview-data.js")
         cls.prefetch = _read("static", "js", "list-prefetch.js")
         cls.css = _read("static", "css", "progress.css")
         cls.tpl = _read("templates", "progress.html")
         cls.layout = _read("templates", "layout.html")
 
     def test_session_cache_like_politician_list(self):
-        self.assertIn(
-            'OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221"', self.js
-        )
-        self.assertIn("OVERVIEW_CACHE_TTL_MS = 90 * 1000", self.js)
-        self.assertIn("OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000", self.js)
-        self.assertIn("function readOverviewCache", self.js)
-        self.assertIn("function writeOverviewCache", self.js)
-        self.assertIn("sessionStorage.getItem(OVERVIEW_CACHE_KEY)", self.js)
-        self.assertIn("sessionStorage.setItem(OVERVIEW_CACHE_KEY", self.js)
+        self.assertIn("progress_overview_cache_v20261231:", self.overview)
+        self.assertIn("FRESH = 90 * 1000", self.overview)
+        self.assertIn("STALE = 10 * 60 * 1000", self.overview)
+        self.assertIn('CandoraOverview.read("")', self.js)
+        self.assertIn("sessionStorage.getItem(keyFor", self.overview)
+        self.assertIn("sessionStorage.setItem(key", self.overview)
+        self.assertIn("variant", self.overview)
+        self.assertIn("scope", self.overview)
 
     def test_stale_while_revalidate_and_fallbacks(self):
         # Cache paints first; stale cache still revalidates in background,
@@ -56,12 +56,12 @@ class ProgressLoadingCacheTest(unittest.TestCase):
         # A failed background refresh keeps the cached list visible.
         self.assertIn("저장된 이행현황을 표시 중입니다", self.js)
         # Expired / malformed cache falls back to skeleton + network.
-        self.assertIn("age > OVERVIEW_CACHE_STALE_MS", self.js)
-        self.assertIn("if (!Array.isArray(parsed?.rows)) return null;", self.js)
+        self.assertIn("age > STALE", self.overview)
+        self.assertIn("!Array.isArray(box.rows)", self.overview)
         self.assertIn("renderOverviewSkeleton();", self.js)
         # Partial (warning) payloads never overwrite a usable cache.
         self.assertIn("if (payload.warning && cached)", self.js)
-        self.assertIn("if (!payload.warning) writeOverviewCache(overviewRows);", self.js)
+        self.assertIn("rows.length === total", self.overview)
 
     def test_fetch_dedupes(self):
         self.assertIn("if (overviewFetchPromise) return overviewFetchPromise;", self.js)
@@ -79,8 +79,8 @@ class ProgressLoadingCacheTest(unittest.TestCase):
 
     def test_nav_intent_prefetch_warms_progress_cache(self):
         self.assertIn('"/progress"', self.prefetch)
-        self.assertIn("/api/progress-overview?limit=200&offset=0", self.prefetch)
-        self.assertIn('"progress_overview_cache_v20261221"', self.prefetch)
+        self.assertIn('CandoraOverview.fetchAll(target.overviewScope)', self.prefetch)
+        self.assertIn('overviewScope: ""', self.prefetch)
         for event in ("mouseover", "focusin", "touchstart"):
             self.assertIn(f'"{event}"', self.prefetch)
         # No idle prefetch of the heavy APIs.

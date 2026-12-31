@@ -157,7 +157,8 @@ def _build_overview_base_rows(candidate_elections, candidate_map, election_map, 
     for candidate_election in candidate_elections or []:
         election = election_map.get(str(candidate_election.get("election_id"))) or {}
         election_type = election.get("election_type")
-        if election_type_filter and election_type_filter != _normalize_compact_text(election_type):
+        canonical_type = _public_visibility_service.normalize_election_type(election_type)
+        if election_type_filter and election_type_filter != _normalize_compact_text(canonical_type):
             continue
         if allowed_election_types is not None and not _public_visibility_service.is_election_type_allowed(
             election_type, allowed_election_types
@@ -410,7 +411,11 @@ def progress_page():
 @app.route("/api/progress-overview", methods=["GET"])
 def api_progress_overview():
     limit, offset = _pagination_params(default_limit=PROGRESS_OVERVIEW_DEFAULT_LIMIT, max_limit=PROGRESS_OVERVIEW_MAX_LIMIT)
-    election_type_filter = _normalize_compact_text(request.args.get("election_type"))
+    raw_election_type = str(request.args.get("election_type") or "").strip()
+    # Canonicalize the already-supported presidential aliases (including
+    # legacy blank types), while retaining historic whitespace-insensitive
+    # filtering of explicit non-presidential names.
+    election_type_filter = _normalize_compact_text(_public_visibility_service.normalize_election_type(raw_election_type)) if raw_election_type else ""
     is_admin = _session_is_admin()
     allowed_election_types = _public_visibility_service.public_allowed_for_request(is_admin)
     if (
