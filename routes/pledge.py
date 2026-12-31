@@ -1,3 +1,4 @@
+from services.term_status_service import term_end_for_pair
 import re
 
 from routes_bootstrap import bind_core, build_pledge_patch_payload, runtime_error_response
@@ -1118,6 +1119,7 @@ def _build_public_pledge_detail_payload(pledge, *, context, is_admin, warning=No
         ),
         "election_type": election.get("election_type"),
         "election_date": election.get("election_date"),
+        "term_end": context.get("term_end"),
         "party": candidate_election.get("party"),
         "result": candidate_election.get("result"),
         "candidate_number": candidate_election.get("candidate_number"),
@@ -1238,6 +1240,18 @@ def _load_pledge_detail_payload(pledge_id, *, is_admin=False, progress_history_l
         election = context.get("election") or {}
         if not _public_visibility_service.is_election_type_public(election.get("election_type")):
             return None
+
+    # Only after the existing visibility guard, and only for the selected
+    # candidate/election. Optional metadata never blocks detail retrieval.
+    candidate_election = context.get("candidate_election") or {}
+    candidate_id = candidate_election.get("candidate_id")
+    election_id = candidate_election.get("election_id")
+    if candidate_id is not None and election_id is not None:
+        try:
+            terms = _fetch_terms_rows(candidate_id=candidate_id, limit="200")
+            context["term_end"] = term_end_for_pair(terms, candidate_id, election_id)
+        except RuntimeError as exc:
+            app.logger.warning("pledge detail term dates unavailable: %s", exc)
 
     warning = None
     try:

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from routes_bootstrap import bind_core, runtime_error_response
 from services import progress_aggregate_service as _progress_aggregate_service
 from services import progress_stats_service as _progress_stats_service
+from services.term_status_service import term_end_for_pair
 from services import public_visibility_service as _public_visibility_service
 from services.pledge_read_service import (
     derive_progress_status_from_rate as _service_derive_progress_status_from_rate,
@@ -482,6 +483,23 @@ def api_progress_overview():
         if not paged_rows:
             return jsonify({"rows": [], "total": total, "limit": limit, "offset": offset})
 
+        # Query only candidates and elections already visible on this page,
+        # bounded by the existing chunk/page helpers. Pair-match on output.
+        term_rows = []
+        try:
+            election_filter = _to_in_filter(_unique_string_values([row.get("election_id") for row in paged_rows]))
+            candidate_ids = _unique_string_values([row.get("candidate_id") for row in paged_rows])
+            if election_filter:
+                for chunk in _chunk_values(candidate_ids, PROGRESS_OVERVIEW_IN_CHUNK_SIZE):
+                    term_rows.extend(_fetch_rows_with_offset_pages("terms", {
+                        "select": "id,candidate_id,election_id,term_start,term_end",
+                        "candidate_id": _to_in_filter(chunk),
+                        "election_id": election_filter,
+                        "order": "id.asc",
+                    }))
+        except RuntimeError as exc:
+            app.logger.warning("progress overview term dates unavailable: %s", exc)
+
         stats_by_candidate_election = _build_progress_stats_for_candidate_elections(
             [row.get("candidate_election_id") for row in paged_rows if row.get("candidate_election_id") is not None],
             is_admin=is_admin,
@@ -496,6 +514,7 @@ def api_progress_overview():
 
             row["target_count"] = int(stat.get("target_count") or 0)
             row["evaluated_count"] = int(stat.get("evaluated_count") or 0)
+            row["term_end"] = term_end_for_pair(term_rows, row.get("candidate_id"), row.get("election_id"))
             row["avg_progress"] = avg_progress
             # The optional precomputed stats view has counts and scores but
             # no evaluation date; never substitute its computed_at or today.

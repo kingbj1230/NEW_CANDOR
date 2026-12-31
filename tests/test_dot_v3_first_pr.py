@@ -70,6 +70,17 @@ class DotV3FirstPRTests(unittest.TestCase):
         self.assertEqual(stats["ce"]["evaluated_count"], 1)
         self.assertEqual(stats["ce"]["rate_sum"], 0)
 
+    def test_term_end_pair_matching_uses_real_dates_only(self):
+        from services.term_status_service import term_end_for_pair
+        terms = [
+            {"id": 1, "candidate_id": 7, "election_id": 10, "term_start": "1960-08-13", "term_end": "1962-03-24"},
+            {"id": 2, "candidate_id": 8, "election_id": 10, "term_start": "1963-01-01", "term_end": "1966-01-01"},
+            {"id": 3, "candidate_id": 7, "election_id": 11, "term_start": "1967-01-01", "term_end": "1970-01-01"},
+        ]
+        self.assertEqual(term_end_for_pair(terms, 7, 10), "1962-03-24")
+        self.assertIsNone(term_end_for_pair(terms, 7, 12))
+        self.assertIsNone(term_end_for_pair([{"candidate_id": 7, "election_id": 10, "term_end": "2026-02-30"}], 7, 10))
+
     @unittest.skipUnless(shutil.which("node"), "Node is required for frontend execution")
     def test_share_render_and_export_coordinates(self):
         subprocess.run(["node", str(ROOT / "tests/dot_v3_share.test.cjs")], check=True, cwd=ROOT)

@@ -18,11 +18,11 @@ const document = {
   }
 };
 const context = {document,window:{CandoraV3:{todayKstDate(){return '2026-12-31';}}}};
-vm.createContext(context);vm.runInContext(source,context);
+vm.createContext(context);vm.runInContext(fs.readFileSync('static/js/v3-term-status.js','utf8'),context);vm.runInContext(source,context);
 const api=context.testAPI;
 api.buildModel({rows:[
-  {candidate_election_id:'a',candidate_id:'1',candidate_name:'가나다',election_title:'제21대 대통령 선거',election_date:'2025-06-03',avg_progress:3.5,evaluated_count:8,target_count:10,result:'당선',latest_evaluation_date:'2026-12-20'},
-  {candidate_election_id:'b',candidate_id:'2',candidate_name:'라마바',election_title:'제20대 대통령 선거',election_date:'2022-03-09',avg_progress:0,evaluated_count:10,target_count:10,result:'당선'}
+  {candidate_election_id:'a',candidate_id:'1',candidate_name:'가나다',election_title:'제21대 대통령 선거',election_date:'2025-06-03',avg_progress:3.5,evaluated_count:8,target_count:10,result:'당선',latest_evaluation_date:'2026-12-20',term_end:'2030-06-03'},
+  {candidate_election_id:'b',candidate_id:'2',candidate_name:'라마바',election_title:'제20대 대통령 선거',election_date:'2022-03-09',avg_progress:0,evaluated_count:10,target_count:10,result:'당선',term_end:'2025-04-04'}
 ]}, {promises:[]});
 api.compareState.a='a';api.compareState.b='b';
 for(const shape of ['square','story']){
@@ -45,5 +45,9 @@ for(const shape of ['square','story']){
 }
 assert.equal(downloaded.length,2);
 
-api.buildModel({rows:[{candidate_election_id:"new",candidate_id:"3",election_title:"제22대 대통령 선거",election_date:"2030-01-01",result:"당선",evaluated_count:0,target_count:10,avg_progress:null}, {candidate_election_id:"old",candidate_id:"2",election_title:"제21대 대통령 선거",election_date:"2025-01-01",result:"당선",evaluated_count:10,target_count:10,avg_progress:0}]},{promises:[]});
+api.buildModel({rows:[{candidate_election_id:"new",candidate_id:"3",election_title:"제22대 대통령 선거",election_date:"2030-01-01",result:"당선",evaluated_count:0,target_count:10,avg_progress:null}, {candidate_election_id:"old",candidate_id:"2",election_title:"제21대 대통령 선거",election_date:"2025-01-01",result:"당선",evaluated_count:10,target_count:10,avg_progress:0,term_end:"2026-12-30"}]},{promises:[]});
 assert.equal(api.model.byCe.new,undefined);assert.equal(api.model.byCe.old.statusLabel,"종료 임기");
+
+const label=context.window.CandoraTermStatus.endedScoreLabel;const end='2026-12-30',today='2026-12-31';
+for(const [score,expected] of [[5,'완료'],[4.5,'상당 이행'],[3.5,'상당 이행'],[3.49,'부분 이행'],[3,'부분 이행'],[1.5,'부분 이행'],[1.49,'미미·미이행'],[1,'미미·미이행'],[0,'미미·미이행']])assert.equal(label(score,true,end,today),expected);
+assert.equal(label(null,false,end,today),'미평가');assert.equal(label(0,false,end,today),'미평가');assert.equal(label(0,true,'2026-12-31',today),'');assert.equal(label(0,true,'2027-01-01',today),'');assert.equal(label(0,true,null,today),'');assert.equal(label(5,true,'2026-02-30',today),'');

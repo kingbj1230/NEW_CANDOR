@@ -1,3 +1,4 @@
+from services.term_status_service import term_end_for_pair
 import copy
 import re
 import time
@@ -1040,6 +1041,9 @@ def api_politician_detail(candidate_id):
         terms_ms=round(terms_fetch_ms, 2),
         view=view_mode,
     )
+
+    for section in election_sections:
+        section["term_end"] = term_end_for_pair(terms, candidate_id, (section.get("election") or {}).get("id"))
 
     candidate = _apply_candidate_latest_fields(candidate, election_links, terms)
 

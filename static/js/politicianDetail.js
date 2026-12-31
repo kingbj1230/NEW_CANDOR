@@ -892,10 +892,17 @@ function deriveProgressStatusFromScore(scoreValue, currentStatus = "") {
   return "in_progress";
 }
 
-function scoreBarMarkup(node) {
+function endedLabelForElection(score, evaluated, candidateElectionId) {
+  const section = findElectionSectionByCandidateElectionId(candidateElectionId);
+  return window.CandoraTermStatus
+    ? window.CandoraTermStatus.endedScoreLabel(score, evaluated, section?.term_end)
+    : "";
+}
+
+function scoreBarMarkup(node, candidateElectionId = "") {
   const numeric = toScoreValue(node?.progress_rate);
   const completed = isEvaluationCompleted(node);
-  const status = progressStatusLabel(node?.progress_status);
+  const status = endedLabelForElection(numeric, completed, candidateElectionId) || progressStatusLabel(node?.progress_status);
   const evaluator = evaluatorDisplayLabel(node?.progress_evaluator);
   const evaluationDate = toDateLabel(node?.progress_evaluation_date);
   const tooltipParts = [];
@@ -932,8 +939,9 @@ function renderScoreBadge(node, meta = {}) {
   const candidateElectionId = normalizeCandidateElectionId(meta?.candidateElectionId);
   const canEditProgress = canInputProgressForCandidateElection(candidateElectionId);
   if (!canEditProgress) return "";
-  const bar = scoreBarMarkup(node);
-  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}/5점` : "미평가";
+  const bar = scoreBarMarkup(node, candidateElectionId);
+  const endedLabel = endedLabelForElection(bar.numeric, Number.isFinite(bar.numeric), candidateElectionId);
+  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}/5점` + (endedLabel ? " · " + endedLabel : "") : "미평가";
   if (!node?.id) return `<span class="score-readonly">${bar.html}<span class="score-input-label">${escapeHtml(scoreLabel)}</span></span>`;
   const actionLabel = canEditProgress && isLoggedIn && !Number.isFinite(bar.numeric)
     ? "평가 입력"
@@ -1134,8 +1142,10 @@ function fillProgressDetailModal(button, entry) {
   const canEditProgress = canEditProgressFromButton(button, entry);
   const latest = Array.isArray(node?.progress_history) && node.progress_history.length ? (node.progress_history[0] || {}) : null;
   const progressId = String(latest?.id || button?.getAttribute("data-progress-id") || "").trim();
-  const bar = scoreBarMarkup(node);
-  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)} / 5점` : UNEVALUATED_LABEL;
+  const candidateElectionId = String(button?.getAttribute("data-candidate-election-id") || entry?.pledge?.candidate_election_id || "");
+  const bar = scoreBarMarkup(node, candidateElectionId);
+  const endedLabel = endedLabelForElection(bar.numeric, Number.isFinite(bar.numeric), candidateElectionId);
+  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)} / 5점${endedLabel ? " · " + endedLabel : ""}` : UNEVALUATED_LABEL;
   const evaluator = evaluatorDisplayLabel((latest || node)?.evaluator || node?.progress_evaluator);
   const evaluationDate = toDateLabel((latest || node)?.evaluation_date || node?.progress_evaluation_date);
   const reason = String((latest || node)?.reason || node?.progress_reason || "").trim();
@@ -1521,7 +1531,8 @@ function termScoreMarkup(row) {
   }
   const score = Math.max(0, Math.min(5, Number(row.avg_progress)));
   const percent = (score / 5) * 100;
-  return `<span class="term-score"><span class="term-score-bar" aria-hidden="true"><span style="width:${percent.toFixed(1)}%"></span></span><strong>${escapeHtml(formatScoreText(Math.round(score * 100) / 100))}/5점</strong><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
+  const endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(score, true, row.term_end) : "";
+  return `<span class="term-score"><span class="term-score-bar" aria-hidden="true"><span style="width:${percent.toFixed(1)}%"></span></span><strong>${escapeHtml(formatScoreText(Math.round(score * 100) / 100))}/5점${endedLabel ? " · " + escapeHtml(endedLabel) : ""}</strong><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
 }
 
 function applyTermScores(rows) {

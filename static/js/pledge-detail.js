@@ -100,11 +100,14 @@
     }).filter(Boolean).join("");
   }
 
-  function leafHtml(entry) {
+  function leafHtml(entry, termEnd) {
     var node = entry.node;
     var evaluated = node.progress_rate !== null && node.progress_rate !== undefined && node.progress_rate !== "";
+    var normalized = evaluated ? Number(node.progress_rate) : null;
+    if (normalized > 5) normalized /= 20;
+    var endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(normalized, evaluated, termEnd) : "";
     var score = evaluated
-      ? '<strong class="pledge-detail-leaf-score">' + esc(scoreText(node.progress_rate)) + "/5점</strong>"
+      ? '<strong class="pledge-detail-leaf-score">' + esc(scoreText(node.progress_rate)) + "/5점" + (endedLabel ? " · " + esc(endedLabel) : "") + "</strong>"
       : '<strong class="pledge-detail-leaf-score is-unevaluated">미평가</strong>';
     var reason = String(node.progress_reason || "").trim();
     var sources = sourceItems(node.progress_sources || node.sources);
@@ -131,6 +134,7 @@
     var election = String(pledge.election_title || "");
     var metaLine = [candidate, election, pledge.party, pledge.result, pledge.district]
       .map(function (v) { return String(v || "").trim(); }).filter(Boolean).join(" · ");
+    var endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(pledge.progress_rate, evaluated, pledge.term_end) : "";
     var scoreLabel = evaluated ? scoreText(pledge.progress_rate) + "/5점" : "미평가";
     var description = candidate + " " + election + " 공약 「" + title + "」 이행 점수 " +
       (evaluated ? scoreLabel + " (평가 " + evaluatedCount + "/" + targetCount + "개 항목)" : "미평가 (0점과 다릅니다)") +
@@ -161,7 +165,7 @@
           (rawText ? '<section class="pledge-detail-section"><h2>공약 내용</h2><div class="pledge-detail-raw">' + esc(rawText) + "</div></section>" : "") +
           '<section class="pledge-detail-section"><h2>세부 항목별 점수</h2>' +
             (leaves.length
-              ? '<ul class="pledge-detail-leaves">' + leaves.map(leafHtml).join("") + "</ul>"
+              ? '<ul class="pledge-detail-leaves">' + leaves.map(function (entry) { return leafHtml(entry, pledge.term_end); }).join("") + "</ul>"
               : '<p class="pledge-detail-empty">등록된 세부 항목이 없습니다.</p>') +
           "</section>" +
           (pledgeSources
@@ -171,6 +175,7 @@
         '<aside class="pledge-detail-scorebox" aria-label="이행 점수 요약">' +
           '<p class="pledge-detail-scorebox-label">이행 점수</p>' +
           '<p class="pledge-detail-scorebox-value' + (evaluated ? "" : " is-unevaluated") + '">' + esc(scoreLabel) + "</p>" +
+          (endedLabel && endedLabel !== "미평가" ? '<p class="pledge-detail-scorebox-note">이행 상태 · ' + esc(endedLabel) + "</p>" : "") +
           '<p class="pledge-detail-scorebox-note">' +
             (evaluated
               ? "평가 대상 " + targetCount + "개 중 " + evaluatedCount + "개 평가. 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균입니다."
