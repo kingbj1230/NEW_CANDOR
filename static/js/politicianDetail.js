@@ -265,7 +265,7 @@ async function ensurePledgeDetailLoaded(pledgeId) {
   const request = (async () => {
     const candidateId = currentCandidateIdOrThrow();
     const payload = await apiGet(
-      `/api/politicians/${encodeURIComponent(candidateId)}/pledges/${encodeURIComponent(id)}/detail`
+      `/api/politicians/${encodeURIComponent(candidateId)}/pledges/${encodeURIComponent(id)}/detail?tree=compact`
     );
     const detailRow = payload?.pledge || payload;
     if (!detailRow || typeof detailRow !== "object") {
