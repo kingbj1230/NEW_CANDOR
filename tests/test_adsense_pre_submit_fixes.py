@@ -46,8 +46,9 @@ class AdsensePreSubmitFixesTests(unittest.TestCase):
     def test_policy_pages_menu_order_and_canonical(self):
         for page in ("about", "privacy", "terms", "contact"):
             html = _read(os.path.join("static", "pages", f"{page}.html"))
-            self.assertLess(html.index("현 대통령"), html.index("선거 확인"))
-            self.assertLess(html.index("선거 확인"), html.index(">정치인<"))
+            import re
+            nav = re.search(r'<nav class="topnav"[^>]*>(.*?)</nav>', html, re.S).group(1)
+            self.assertEqual(re.findall(r'href="([^"]+)"', nav), ["/", "/scorecard", "/compare", "/methodology"])
             self.assertIn(
                 f'<link rel="canonical" href="https://www.candora.kr/static/pages/{page}.html">',
                 html,

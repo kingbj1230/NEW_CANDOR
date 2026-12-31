@@ -138,7 +138,7 @@ class WordingAndPolicyTests(unittest.TestCase):
     def test_about_has_sources_and_editorial_principles(self):
         self.assertIn("편집 원칙", self.about)
         self.assertIn("중앙선거관리위원회", self.about)
-        self.assertIn("최종 업데이트: 2026-12-24", self.about)
+        self.assertIn("최종 업데이트: 2026-12-31", self.about)
 
     def test_privacy_has_overseas_transfer_and_officer(self):
         self.assertIn("국외 이전", self.privacy)
