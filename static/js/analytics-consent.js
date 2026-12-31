@@ -93,6 +93,9 @@
         window.dataLayer = window.dataLayer || [];
         function gtag() { window.dataLayer.push(arguments); }
         gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'});
+        // Set the privacy, cookie and page-view controls globally before tag initialization.
+        // The destination config alone did not reliably prevent duplicate automatic hits in live QA.
+        gtag('set', {...config, restricted_data_processing: true});
         gtag('js', new Date());
         gtag('config', id, config);
         gtag('event', 'page_view', {send_to: id, page_location: location, page_title: title, page_referrer: '', ignore_referrer: true});
