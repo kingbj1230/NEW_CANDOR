@@ -18,6 +18,7 @@ os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
 import app as app_module
 import routes.candidate as candidate_routes
 from services import public_visibility_service as visibility
+from test_recent_evaluations_api import apply_feed_scope
 
 
 LEE_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -95,8 +96,10 @@ class FakeSupabase:
             for row in rows:
                 row["pledge_nodes"] = nodes_by_pledge.get(str(row.get("id")), [])
 
+        if table == "pledge_node_progress":
+            rows = apply_feed_scope(rows, params, self.tables)
         for key, value in params.items():
-            if key in {"select", "order", "limit", "offset"}:
+            if key.startswith("feed_node.") or key in {"select", "order", "limit", "offset"}:
                 continue
             text = str(value)
             if text.startswith("eq."):
