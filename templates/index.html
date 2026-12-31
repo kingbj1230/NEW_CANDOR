@@ -54,7 +54,7 @@
         <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
-        <div class="stat"><span class="stat-label">평가 항목 <span data-metric-sub="evaluatedRatio">…</span></span><div class="stat-val" data-metric="evaluated"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">평가 완료율 · <span data-metric-sub="evaluatedRatio">…</span>개 항목</span><div class="stat-val" data-metric="evaluated" title="평가를 완료한 항목의 비율이며 공약 이행률이 아닙니다."><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
     </div>
     <noscript><p class="section-note">현황 지표와 순위는 자바스크립트가 켜진 환경에서 불러옵니다. 역대 대통령 선거 당선자의 공약과 이행 평가를 공개하고 있으며, 역대 대통령 당선 임기의 공약 이행 점수는 정치인 화면에서 바로 확인할 수 있습니다.</p></noscript>
@@ -293,5 +293,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231r2') }}"></script>
 {% endblock %}

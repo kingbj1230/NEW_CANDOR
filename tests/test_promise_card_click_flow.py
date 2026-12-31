@@ -31,9 +31,9 @@ class PromiseCardClickFlowTest(unittest.TestCase):
     def test_target_pledge_and_section_open(self):
         self.assertIn("function isTargetPledge", self.detail_js)
         self.assertIn("sectionMatchesTarget", self.detail_js)
-        # Target pledge card renders open; without a target the first
-        # election section keeps the previous default-open behavior.
-        self.assertIn("hasTarget ? sectionMatchesTarget : index === 0", self.detail_js)
+        # Target pledge card renders open; without a target the latest
+        # elected section opens, falling back to first when there is no winner.
+        self.assertIn("hasTarget ? sectionMatchesTarget : representative ? section === representative : index === 0", self.detail_js)
 
     def test_target_pledge_scrolls_into_view(self):
         self.assertIn("function scrollToTargetPledge", self.detail_js)

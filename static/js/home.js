@@ -22,7 +22,7 @@
       api: "/api/progress-overview?limit=200&offset=0",
       cacheKey: "progress_overview_cache_v20261221",
       pick: function (payload) {
-        return { rows: Array.isArray(payload?.rows) ? payload.rows : [] };
+        return { rows: Array.isArray(payload?.rows) ? payload.rows : [], total: payload?.total };
       },
     },
     politicians: {
@@ -39,6 +39,7 @@
         return {
           candidates: Array.isArray(payload?.candidates) ? payload.candidates : [],
           promises: Array.isArray(payload?.promises) ? payload.promises : [],
+          total: payload?.total,
         };
       },
     },
@@ -356,6 +357,15 @@
     return map;
   }
 
+  function termDisplayLabel(row) {
+    var state = window.CandoraTermStatus ? window.CandoraTermStatus.termState(row?.term_end) : "unknown";
+    return state === "ended" ? "종료 임기" : state === "ongoing" ? "임기 중" : "임기 확인 불가";
+  }
+
+  function endedStatus(row, score, evaluated) {
+    return window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(score, evaluated, row?.term_end) : "";
+  }
+
   function termStats(row, byCe) {
     var ce = String(row?.candidate_election_id || "");
     var list = byCe[ce] || [];
@@ -416,7 +426,8 @@
       var completionRate = targetSum > 0 ? Math.round((evaluatedSum / targetSum) * 100) : 0;
       setMetric("persons", formatInt(Object.keys(personKeys).length), "명");
       setMetricSub("terms", formatInt(completedTermRows.length));
-      setMetric("evaluated", formatInt(completionRate), "%");
+      if (targetSum > 0) setMetric("evaluated", formatInt(completionRate), "%");
+      else setMetric("evaluated", "—", "");
       setMetricSub("target", formatInt(targetSum));
       setMetricSub("evaluatedRatio", formatInt(evaluatedSum) + " / " + formatInt(targetSum));
     }
@@ -467,7 +478,7 @@
     grid.innerHTML = list.map(function (person) {
       var row = person.primary;
       var st = termStats(row, byCe);
-      var isCurrent = current && String(current.candidate_election_id) === String(row.candidate_election_id);
+      var isCurrent = current && String(current.candidate_election_id) === String(row.candidate_election_id) && termDisplayLabel(row) === "임기 중";
       var href = "/scorecard?ce=" + encodeURIComponent(String(row.candidate_election_id || ""));
       return '<a class="pcard" href="' + href + '" aria-label="' + escapeHtml(person.name) + " " + escapeHtml(person.range) + ' 한 장 성적표 보기">' +
         '<span class="pcard-top">' +
@@ -477,14 +488,14 @@
           '<span class="pcard-info">' +
             '<span class="pcard-name">' + escapeHtml(row.candidate_name) + "</span>" +
             '<span class="pcard-meta">' + escapeHtml(person.range) + (row.party ? " · " + escapeHtml(row.party) : "") + "</span>" +
-            '<span class="pcard-meta">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · <span class=\"pcard-meta-keep\">세부 항목 " + formatInt(st.evaluated) + "개</span></span>" +
+            '<span class="pcard-meta">' + termDisplayLabel(row) + " · 공약 " + formatInt(st.pledgeCount) + "건 · <span class=\"pcard-meta-keep\">세부 항목 " + formatInt(st.evaluated) + "개</span></span>" +
           "</span>" +
           '<span class="pcard-grade grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span>" +
         "</span>" +
         '<span class="pcard-score"><span class="pcard-pct" style="color:' + st.band.c + '">' + st.pct.toFixed(1) + '%</span>' +
           '<span class="pcard-pt">' + formatScore(st.score) + "점 / 5</span></span>" +
         '<span class="bar"><i style="width:' + st.pct.toFixed(1) + '%;background:' + st.band.c + '"></i></span>' +
-        '<span class="pcard-foot"><span>공약 ' + formatInt(st.pledgeCount) + "건 · 항목 " + formatInt(st.evaluated) + "/" + formatInt(st.target) + "</span>" +
+        '<span class="pcard-foot"><span>' + (endedStatus(row, st.score, true) ? escapeHtml(endedStatus(row, st.score, true)) + " · " : "") + '공약 ' + formatInt(st.pledgeCount) + "건 · 항목 " + formatInt(st.evaluated) + "/" + formatInt(st.target) + "</span>" +
           '<span class="pcard-arrow" aria-hidden="true">→</span></span>' +
         "</a>";
     }).join("");
@@ -566,19 +577,48 @@
           '<span class="rank-top"><b>' + escapeHtml(row.candidate_name) + "</b>" +
             '<span class="rank-meta">' + escapeHtml(person.range) + (row.party ? " · " + escapeHtml(row.party) : "") + "</span></span>" +
           scoreBarMarkup(st.score, true) +
-          '<span class="rank-sample">' + (isCurrent ? "임기 중" : "종료 임기") + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "/" + formatInt(st.target) + "개</span>" +
+          '<span class="rank-sample">' + termDisplayLabel(row) + " · 공약 " + formatInt(st.pledgeCount) + "건 · 세부 항목 " + formatInt(st.evaluated) + "/" + formatInt(st.target) + "개" + (endedStatus(row, st.score, true) ? " · " + escapeHtml(endedStatus(row, st.score, true)) : "") + "</span>" +
         "</span>" +
         '<span class="rank-val"><b>' + st.pct.toFixed(1) + "%</b><small>" + formatScore(st.score) + "점 " +
           '<span class="grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span></small></span>" +
         "</a>";
     }).join("");
     var moreLabel = state.chartAll ? "접기" : "전체 " + list.length + "명 보기";
-    var allWinnerPersons = groupPersons(winnerTerms()).length;
-    var unevaluated = Math.max(0, allWinnerPersons - list.length);
+    var allPersons = groupPersons(winnerTerms());
+    var unevaluated = Math.max(0, allPersons.length - list.length);
+    // Only disclose full histories when the existing public overview has
+    // returned all rows. Do not fetch additional data or add score/rank.
+    var overviewRows = Array.isArray(state.progress?.rows) ? state.progress.rows : [];
+    var completeOverview = Number(state.progress?.total) === overviewRows.length;
+    var allPromises = Array.isArray(state.promises?.promises) ? state.promises.promises : [];
+    var completePromises = Number(state.promises?.total) === allPromises.length;
+    var evaluatedKeys = new Set(list.map(function (person) { return person.key; }));
+    var unrankedRows = completeOverview ? allPersons.filter(function (person) {
+      return !evaluatedKeys.has(person.key);
+    }).map(function (person) {
+      var row = person.primary;
+      var history = presidentRows().filter(function (r) { return personKeyOf(r) === person.key; })
+        .sort(function (a, b) { return String(a.election_date || "").localeCompare(String(b.election_date || "")); })
+        .map(function (r) {
+          var n = electionNoOf(r.election_title);
+          return (Number.isFinite(n) ? "제" + n + "대" : String(r.election_title || "선거")) + " " + String(r.result || "결과 미상");
+        }).join(" · ");
+      var indirect = String(row.election_date || "").slice(0, 10) === "1960-08-12" &&
+        electionNoOf(row.election_title) === 4;
+      var countLabel = completePromises ? ((byCe[String(row.candidate_election_id)] || []).length
+        ? "공약 " + (byCe[String(row.candidate_election_id)] || []).length + "건" : "공약 없음") : "";
+      return '<a class="rank-row" href="/politicians/' + encodeURIComponent(person.candidateId) + '?ce=' +
+        encodeURIComponent(String(row.candidate_election_id || "")) + '" aria-label="' + escapeHtml(person.name) + ' 선거 이력 보기">' +
+        '<span class="rank-no" aria-hidden="true">—</span>' + avatarMarkup(row, "home-avatar-rank rank-photo", 30) +
+        '<span class="rank-mid"><span class="rank-top"><b>' + escapeHtml(person.name) + '</b><span class="rank-meta">' +
+        escapeHtml(person.range + " 당선" + (row.party ? " · " + row.party : "")) + '</span></span>' +
+        '<span class="rank-sample">' + escapeHtml([indirect ? "국회 간선" : "", countLabel, history].filter(Boolean).join(" · ")) + '</span></span>' +
+        '<span class="rank-val"><small>미평가</small></span></a>';
+    }).join("") : "";
     var note = unevaluated > 0
       ? '<p class="section-note">평가가 완료되지 않은 당선인 ' + unevaluated + '명은 순위에 넣지 않았습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다. 여러 임기를 가진 인물은 평가 완료 임기 중 가장 최신 임기를 대표로 표시합니다.</p>'
       : '<p class="section-note">모든 당선인의 세부 이행항목 평가가 완료됐습니다. 임기 중 대통령과 종료 임기는 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</p>';
-    card.innerHTML = rows + '<div class="rank-more"><button type="button" data-chart-more>' + moreLabel + "</button></div>" + note;
+    card.innerHTML = rows + unrankedRows + '<div class="rank-more"><button type="button" data-chart-more>' + moreLabel + "</button></div>" + note;
   }
 
   /* ---------------- 최근 평가 피드 (honest snapshot labels) ---------------- */
@@ -717,6 +757,11 @@
     var sheet = document.getElementById("evalSheet");
     if (!item || !overlay || !sheet) return;
     var sm = scoreMeta(item.score);
+    var matchingTerm = (state.progress?.rows || []).find(function (row) {
+      return String(row.candidate_id || "") === String(item.politician_id || "") &&
+        String(row.election_title || "") === String(item.election_title || "");
+    });
+    var levelLabel = endedStatus(matchingTerm, item.score, item.score != null) || (item.score == null ? "미평가" : sm.label);
     var sources = Array.isArray(item.sources) ? item.sources : [];
     var sourceHtml = sources.map(function (s) {
       var url = String(s?.url || "").trim();
@@ -737,7 +782,7 @@
           (item.score != null ? Number(item.score).toFixed(1) + "<small>점</small>" : "미평가") + "</span>" +
       "</div>" +
       '<div class="evs-meta">' +
-        '<span class="evs-level" style="--c:' + sm.c + ";--cbg:" + sm.bg + '">' + escapeHtml(sm.label) + "</span>" +
+        '<span class="evs-level" style="--c:' + sm.c + ";--cbg:" + sm.bg + '">' + escapeHtml(levelLabel) + "</span>" +
         '<span class="evs-meta-item">0~5점 만점</span>' +
         (item.progress_rate != null ? '<span class="evs-meta-item">이행률 ' + Math.round(Number(item.progress_rate)) + "%</span>" : "") +
         '<span class="evs-meta-item">' + escapeHtml(item.evaluator || "평가자") + "</span>" +

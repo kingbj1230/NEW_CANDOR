@@ -282,6 +282,7 @@ class ProgressOverviewPrecomputeTests(unittest.TestCase):
         self.assertEqual(row["target_count"], 4)
         self.assertEqual(row["evaluated_count"], 3)
         self.assertEqual(row["avg_progress"], 4.17)
+        self.assertIsNone(row["latest_evaluation_date"])
         view_calls = [call for call in calls if call[1] == stats_service.CE_STATS_VIEW]
         self.assertEqual(len(view_calls), 1)
         self.assertNotIn("admin_", str(view_calls[0][2].get("select") or ""))
@@ -323,6 +324,7 @@ class ProgressOverviewPrecomputeTests(unittest.TestCase):
         self.assertEqual(row["target_count"], 4)
         self.assertEqual(row["evaluated_count"], 3)
         self.assertEqual(row["avg_progress"], 4.17)
+        self.assertEqual(row["latest_evaluation_date"], "2026-02-01")
         embed_calls = [call for call in calls if call[1] == "pledges" and "pledge_nodes" in str(call[2].get("select") or "")]
         self.assertEqual(len(embed_calls), 1)
 
@@ -355,6 +357,7 @@ class ProgressOverviewPrecomputeTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         row = (resp.get_json() or {}).get("rows")[0]
         self.assertEqual((row["target_count"], row["evaluated_count"], row["avg_progress"]), (4, 3, 4.17))
+        self.assertEqual(row["latest_evaluation_date"], "2026-02-01")
         self.assertFalse([call for call in calls if call[1] == stats_service.CE_STATS_VIEW])
 
 

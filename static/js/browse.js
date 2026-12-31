@@ -199,6 +199,7 @@ function readPoliticiansCache() {
     const age = Date.now() - savedAt;
     if (!savedAt || age < 0 || age > POLITICIAN_CACHE_STALE_MS) return null;
     if (!Array.isArray(parsed?.politicians)) return null;
+    if (parsed.politicians.some((row) => !Object.hasOwn(row, "representative_election"))) return null;
     return {
       politicians: parsed.politicians,
       savedAt,
@@ -507,9 +508,17 @@ function renderPoliticians(items) {
         const candidateName = escapeHtml(c.name || "-");
         const publicPosition = getPublicPositionLabel(c);
         const position = escapeHtml(publicPosition || "-");
-        const party = escapeHtml(c.party || "-");
-        const bioLine = [publicPosition, c.party].map((v) => String(v || "").trim()).filter(Boolean).join(" · ") || "-";
-        const electionTitle = escapeHtml(formatPresidentialElectionTitle(c.election_title));
+        const selectedElection = getPoliticianFilterValues().election;
+        const filteredElection = selectedElection && cachedOverviewRows.find((row) =>
+          String(row.candidate_id) === String(c.id) &&
+          formatPresidentialElectionTitle(row.election_title) === selectedElection);
+        const rep = filteredElection || c.representative_election || c;
+        const party = escapeHtml(rep.party || "-");
+        const bioLine = [publicPosition, rep.party].map((v) => String(v || "").trim()).filter(Boolean).join(" · ") || "-";
+        const electionTitle = escapeHtml(formatPresidentialElectionTitle(rep.election_title));
+        const result = escapeHtml(rep.result || "");
+        const indirect = String(rep.election_date || "").slice(0, 10) === "1960-08-12" &&
+          formatPresidentialElectionTitle(rep.election_title) === "제4대 대통령 선거";
         const imageUrl = sanitizeUrl(c.image);
         return `
     <article class="politician-card" data-candidate-id="${candidateId}">
@@ -524,8 +533,9 @@ function renderPoliticians(items) {
         <h3>${candidateName}</h3>
         <p class="bio">${escapeHtml(bioLine)}</p>
         <div class="politician-stats">
-          <span><strong>${electionTitle}</strong> 최근 선거</span>
-          <span><strong>${party}</strong> 정당 (최근 선거)</span>
+          <span><strong>${electionTitle}</strong> ${result || "선거 이력"}</span>
+          <span><strong>${party}</strong> 정당 (표시 선거)</span>
+          ${indirect ? '<span>국회 간선</span>' : ''}
           ${publicPosition ? `<span><strong>${position}</strong> 직책</span>` : ""}
         </div>
         <div class="card-actions-row">

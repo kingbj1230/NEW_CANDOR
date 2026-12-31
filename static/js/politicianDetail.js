@@ -892,10 +892,17 @@ function deriveProgressStatusFromScore(scoreValue, currentStatus = "") {
   return "in_progress";
 }
 
-function scoreBarMarkup(node) {
+function endedLabelForElection(score, evaluated, candidateElectionId) {
+  const section = findElectionSectionByCandidateElectionId(candidateElectionId);
+  return window.CandoraTermStatus
+    ? window.CandoraTermStatus.endedScoreLabel(score, evaluated, section?.term_end)
+    : "";
+}
+
+function scoreBarMarkup(node, candidateElectionId = "") {
   const numeric = toScoreValue(node?.progress_rate);
   const completed = isEvaluationCompleted(node);
-  const status = progressStatusLabel(node?.progress_status);
+  const status = endedLabelForElection(numeric, completed, candidateElectionId) || progressStatusLabel(node?.progress_status);
   const evaluator = evaluatorDisplayLabel(node?.progress_evaluator);
   const evaluationDate = toDateLabel(node?.progress_evaluation_date);
   const tooltipParts = [];
@@ -932,8 +939,9 @@ function renderScoreBadge(node, meta = {}) {
   const candidateElectionId = normalizeCandidateElectionId(meta?.candidateElectionId);
   const canEditProgress = canInputProgressForCandidateElection(candidateElectionId);
   if (!canEditProgress) return "";
-  const bar = scoreBarMarkup(node);
-  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}/5점` : "미평가";
+  const bar = scoreBarMarkup(node, candidateElectionId);
+  const endedLabel = endedLabelForElection(bar.numeric, Number.isFinite(bar.numeric), candidateElectionId);
+  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)}/5점` + (endedLabel ? " · " + endedLabel : "") : "미평가";
   if (!node?.id) return `<span class="score-readonly">${bar.html}<span class="score-input-label">${escapeHtml(scoreLabel)}</span></span>`;
   const actionLabel = canEditProgress && isLoggedIn && !Number.isFinite(bar.numeric)
     ? "평가 입력"
@@ -1134,8 +1142,10 @@ function fillProgressDetailModal(button, entry) {
   const canEditProgress = canEditProgressFromButton(button, entry);
   const latest = Array.isArray(node?.progress_history) && node.progress_history.length ? (node.progress_history[0] || {}) : null;
   const progressId = String(latest?.id || button?.getAttribute("data-progress-id") || "").trim();
-  const bar = scoreBarMarkup(node);
-  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)} / 5점` : UNEVALUATED_LABEL;
+  const candidateElectionId = String(button?.getAttribute("data-candidate-election-id") || entry?.pledge?.candidate_election_id || "");
+  const bar = scoreBarMarkup(node, candidateElectionId);
+  const endedLabel = endedLabelForElection(bar.numeric, Number.isFinite(bar.numeric), candidateElectionId);
+  const scoreLabel = Number.isFinite(bar.numeric) ? `${formatScoreText(bar.numeric)} / 5점${endedLabel ? " · " + endedLabel : ""}` : UNEVALUATED_LABEL;
   const evaluator = evaluatorDisplayLabel((latest || node)?.evaluator || node?.progress_evaluator);
   const evaluationDate = toDateLabel((latest || node)?.evaluation_date || node?.progress_evaluation_date);
   const reason = String((latest || node)?.reason || node?.progress_reason || "").trim();
@@ -1521,7 +1531,8 @@ function termScoreMarkup(row) {
   }
   const score = Math.max(0, Math.min(5, Number(row.avg_progress)));
   const percent = (score / 5) * 100;
-  return `<span class="term-score"><span class="term-score-bar" aria-hidden="true"><span style="width:${percent.toFixed(1)}%"></span></span><strong>${escapeHtml(formatScoreText(Math.round(score * 100) / 100))}/5점</strong><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
+  const endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(score, true, row.term_end) : "";
+  return `<span class="term-score"><span class="term-score-bar" aria-hidden="true"><span style="width:${percent.toFixed(1)}%"></span></span><strong>${escapeHtml(formatScoreText(Math.round(score * 100) / 100))}/5점${endedLabel ? " · " + escapeHtml(endedLabel) : ""}</strong><span class="term-score-counts">${escapeHtml(counts)}</span></span>`;
 }
 
 function applyTermScores(rows) {
@@ -1566,10 +1577,14 @@ function renderElectionSection(section, index) {
     (targetCandidateElectionId && String(section?.candidate_election_id || "").trim() === targetCandidateElectionId)
     || pledges.some((pledge) => isTargetPledge(pledge))
   );
-  const isOpen = (hasTarget ? sectionMatchesTarget : index === 0) ? " open" : "";
+  const elected = electionSections.filter((item) => isElectedResultValue(item?.result));
+  const representative = elected.sort((a, b) => String(b?.election?.election_date || "").localeCompare(String(a?.election?.election_date || "")))[0];
+  const isOpen = (hasTarget ? sectionMatchesTarget : representative ? section === representative : index === 0) ? " open" : "";
+  const indirect = String(election?.election_date || "").slice(0, 10) === "1960-08-12" &&
+    electionTitle === "제4대 대통령 선거";
 
   return `
-    <details class="election-section"${isOpen}>
+    <details class="election-section" id="election-section-${index}"${isOpen}>
       <summary class="election-summary">
         <div class="election-summary-main">
           <h4>${escapeHtml(electionTitle)}</h4>
@@ -1581,7 +1596,7 @@ function renderElectionSection(section, index) {
           <span>${escapeHtml(party)}</span>
           <span>${escapeHtml(result)}</span>
           <span>기호 ${escapeHtml(candidateNumber)}</span>
-          <strong class="election-count-badge">${pledgeCount}개 공약</strong>
+          <strong class="election-count-badge">${indirect ? "국회 간선 · " : ""}${pledgeCount ? pledgeCount + "개 공약" : "공약 없음"}</strong>
           <span class="term-score-slot" data-term-score="${escapeHtml(String(section?.candidate_election_id || ""))}"></span>
         </div>
       </summary>
@@ -1639,9 +1654,19 @@ function renderDetail() {
     return;
   }
 
-  listEl.innerHTML = `<div class="election-sections">${electionSections
+  const termChips = electionSections.map((section, index) => {
+    const title = formatPresidentialElectionTitle(section?.election?.title);
+    return `<button type="button" class="term-chip" data-election-section-index="${index}"><b>${escapeHtml(title)}</b><span>${escapeHtml(section?.result || "결과 미상")}</span></button>`;
+  }).join("");
+  listEl.innerHTML = `<nav aria-label="선거 이력" class="term-chips">${termChips}</nav><div class="election-sections">${electionSections
     .map((section, index) => renderElectionSection(section, index))
     .join("")}</div>`;
+  listEl.querySelectorAll("[data-election-section-index]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const target = document.getElementById("election-section-" + chip.dataset.electionSectionIndex);
+      if (target) { target.open = true; target.scrollIntoView({ block: "start" }); }
+    });
+  });
   bindTreeAccordions();
   loadTermScores();
 }
