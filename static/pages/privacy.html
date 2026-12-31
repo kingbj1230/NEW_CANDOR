@@ -26,6 +26,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/design-tokens.css?v=20261221r1">
   <link rel="stylesheet" href="../css/static-pages.css?v=20261222r1">
+  <link rel="stylesheet" href="../css/analytics-consent.css?v=20261231r1">
+  <script defer src="../js/analytics-consent.js?v=20261231r1"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3089186928715025" crossorigin="anonymous"></script>
   <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script>
   <script defer src="/_vercel/insights/script.js"></script>
@@ -82,6 +84,7 @@
         <ul>
           <li><strong>Supabase</strong>(데이터베이스·회원 인증) — 이전 국가: 인도(ap-south-1) · 이전 항목: 회원 식별 정보, 등록·수정·신고 기록 · 목적: 데이터 저장 및 회원 인증 · 보유 기간: 각 항목의 보관 기간과 동일</li>
           <li><strong>Vercel</strong>(호스팅·CDN·방문 통계) — 이전 국가: 미국 등 글로벌 엣지 서버 · 이전 항목: 접속 로그, IP 주소, 기기·브라우저 정보, 페이지 방문 기록 · 목적: 서비스 호스팅 및 트래픽 전송, 쿠키를 사용하지 않는 익명 방문 통계(Vercel Web Analytics)로 서비스 이용 현황 파악 · 보유 기간: 접속 로그 보관 기간</li>
+          <li><strong>Google LLC</strong>(선택적 Google Analytics 4) — 이전 국가: 미국 등 Google의 데이터 처리 지역 · 이전 항목: 일반 방문에 대한 가명 쿠키 식별자, 페이지 위치(홈/평가 기준만), 접속·기기·브라우저 및 통계 정보 · 목적: 방문 통계 및 서비스 품질 개선 · 이전 시점·방법: 분석에 동의한 뒤 대상 화면을 방문할 때 네트워크를 통한 전송 · 사용자·이벤트 수준 보관 기간: 속성의 설정에 따라 2개월(집계 통계는 별도) · 문의: <a href="https://support.google.com/policies/contact/general_privacy_form" rel="noopener noreferrer">Google 개인정보 문의</a>. 사용자는 아래 설정에서 분석을 거부하거나 철회할 수 있으며 서비스 이용에 불이익이 없습니다.</li>
           <li><strong>Google LLC</strong>(광고·쿠키) — 이전 국가: 미국 · 이전 항목: 광고 게재를 위한 쿠키·접속 정보 · 목적: Google AdSense 광고 게재 및 부정 트래픽 방지 · 보유 기간: Google의 쿠키 보존 정책에 따름</li>
         </ul>
         <p>
@@ -112,6 +115,17 @@
         </ul>
       </section>
 
+      <section id="analytics-preferences" aria-labelledby="analytics-heading">
+        <h2 id="analytics-heading">선택적 방문 통계 (Google Analytics 4)</h2>
+        <p>Candora는 방문 현황을 파악하기 위해 GA4를 사용할 수 있습니다. 분석이 활성화된 경우에도 이용자가 명시적으로 동의한 뒤에만 로그인하지 않은 홈 및 평가 기준의 일반 방문에 한해 태그를 불러옵니다. 상세 공약·정치인, 검색어, 비교 대상, 계정·신고 정보, URL 쿼리·해시, 전체 유입 주소 또는 회원 ID를 GA4에 보내도록 설정하지 않습니다. 광고 개인 최적화 및 Google Signals는 사용하지 않습니다.</p>
+        <p>분석용 쿠키는 방문 및 재방문을 구분하기 위한 가명 식별자를 저장하며 최대 90일 동안 유지됩니다. 이용자는 아래에서 언제든지 선택을 변경할 수 있습니다. 거부 또는 철회하면 새로운 GA4 전송을 중지하고 이 사이트가 설정한 GA4 분석 쿠키를 삭제하며, 이미 전송된 데이터까지 즉시 삭제되는 것은 아닙니다. 기존 로그인, 보안, Vercel Web Analytics 및 광고 관련 안내는 위 항목을 참고하세요.</p>
+        <div class="cd-analytics-consent cd-analytics-settings" data-analytics-settings>
+          <p data-analytics-status role="status" aria-live="polite">현재 선택을 확인하는 중입니다.</p>
+          <div class="cd-analytics-actions"><button type="button" data-analytics-choice="denied">분석 거부·동의 철회</button><button type="button" data-analytics-choice="granted">분석에 동의</button></div>
+          <noscript>브라우저에서 JavaScript를 사용하지 않으면 GA4 분석 태그를 불러오지 않습니다.</noscript>
+        </div>
+      </section>
+
       <section>
         <h2>7. 개인정보 보호책임자 및 문의처</h2>
         <p>
@@ -121,7 +135,7 @@
         <p>개인정보의 열람·정정·삭제·처리정지 요청과 불만·피해 구제 문의는 위 이메일로 접수합니다.</p>
       </section>
 
-      <p class="meta">시행일: 2026-12-24</p>
+      <p class="meta">최초 시행일: 2026-12-24 · 선택적 방문 통계 항목은 GA4 활성화 시 적용</p>
       <p class="bottom-link"><a href="/">메인으로 돌아가기</a></p>
     </article>
   </main>

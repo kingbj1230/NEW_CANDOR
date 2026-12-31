@@ -392,6 +392,18 @@ def _apply_cache_policy(response):
 
 
 
+def _ga4_measurement_id_for_request():
+    """No GA script/hosts outside explicitly enabled, anonymous clean public pages."""
+    measurement_id = (os.getenv("GA4_MEASUREMENT_ID") or "").strip()
+    if not _env_bool("GA4_ENABLED", False) or not re.fullmatch(r"G-[A-Z0-9]{10}", measurement_id):
+        return ""
+    if request.host != "www.candora.kr":
+        return ""
+    if request.path not in {"/", "/methodology"} or request.query_string or session.get("user_id"):
+        return ""
+    return measurement_id
+
+
 def _build_csp_header(nonce):
     return _http_security_service.build_csp_header(
         nonce,
@@ -399,6 +411,7 @@ def _build_csp_header(nonce):
         is_production=IS_PRODUCTION,
         csp_report_uri=CSP_REPORT_URI,
         supabase_url=SUPABASE_URL,
+        allow_ga4=bool(_ga4_measurement_id_for_request()),
     )
 
 
@@ -1817,6 +1830,7 @@ def inject_template_flags():
         "debug_mode": DEBUG_MODE,
         "auth_redirect_origin": _canonical_auth_redirect_origin(),
         "adsense_slots": adsense_inpage_slots(),
+        "ga4_measurement_id": _ga4_measurement_id_for_request(),
     }
 
 
