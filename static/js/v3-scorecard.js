@@ -66,11 +66,63 @@
     return m ? m[1] : "";
   }
 
-  function apiGet(url) {
-    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {
+  function apiGet(url, signal) {
+    return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" }, signal: signal }).then(function (r) {
       if (!r.ok) throw new Error("api failed: " + url);
       return r.json();
     });
+  }
+
+  // The overview may be a precomputed/CDN snapshot without dates. Fetch
+  // only the selected term(s) whose dates are missing, after rendering the
+  // main card, and accept a date only when the scored snapshot agrees.
+  function loadSelectedEvaluationDates(terms, onUpdate) {
+    var seen = {};
+    var missing = terms.filter(function (t) {
+      if (!t || t.latestEvaluationDate || t.dateState || seen[t.ce]) return false;
+      seen[t.ce] = true;
+      t.dateState = "pending";
+      return true;
+    });
+    if (!missing.length) return Promise.resolve();
+    var url = "/api/progress-evaluation-dates?" + missing.map(function (t) {
+      return "ce=" + encodeURIComponent(t.ce);
+    }).join("&");
+    // A stalled lookup must not disable sharing indefinitely. The visible
+    // unknown fallback remains available if the scoped request times out.
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer;
+    var deadline = new Promise(function (_resolve, reject) {
+      timer = setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error("evaluation date timeout"));
+      }, 20000);
+    });
+    return Promise.race([apiGet(url, controller ? controller.signal : undefined), deadline]).then(function (payload) {
+      var rows = Array.isArray(payload?.rows) ? payload.rows : [];
+      missing.forEach(function (t) {
+        var row = rows.find(function (r) { return String(r.candidate_election_id) === t.ce; });
+        if (row && row.avg_progress != null &&
+            Number(row.target_count) === t.target &&
+            Number(row.evaluated_count) === t.evaluated &&
+            Number(row.avg_progress) === t.score &&
+            /^\d{4}-\d{2}-\d{2}$/.test(String(row.latest_evaluation_date || ""))) {
+          t.latestEvaluationDate = String(row.latest_evaluation_date);
+        }
+        t.dateState = "done";
+      });
+    }).catch(function () {
+      missing.forEach(function (t) { t.dateState = "done"; });
+    }).then(function () {
+      clearTimeout(timer);
+      // Resolve into the matching term objects, never whichever pair happened
+      // to be visible when the network response arrived.
+      if (onUpdate) onUpdate();
+    });
+  }
+
+  function datesPending(terms) {
+    return terms.some(function (t) { return t && t.dateState === "pending"; });
   }
 
   function buildModel(progressPayload, promisesPayload) {
@@ -223,7 +275,8 @@
   function scorecardQuoteText(t) {
     var words = [
       "출처: Candora(candora.kr)",
-      "기준일 " + today(),
+      "조회일 " + today(),
+      shareEvaluationDate(t),
       t.name + " " + t.electionTitle + " 공약 이행 평가",
       "평균 " + fmtScore(t.score) + "/5점 (" + t.pct.toFixed(1) + "%, 등급 " + t.band.g + ")",
       "공약 " + fmtInt(t.pledgeCount) + "건",
@@ -266,8 +319,24 @@
     }
   }
 
+  var activeScorecardCe = "";
+
+  function updateScorecardDate(term) {
+    if (!term || activeScorecardCe !== term.ce) return;
+    var termEl = $("scTerm");
+    if (termEl) termEl.textContent = "선거일 " + fmtDot(term.electionDate) + " · " + term.statusLabel + " · " + shareEvaluationDate(term);
+    var quoteBtn = $("scQuoteBtn");
+    if (quoteBtn) {
+      quoteBtn.setAttribute("data-quote-text", scorecardQuoteText(term));
+      quoteBtn.disabled = datesPending([term]);
+    }
+  }
+
   function renderScorecard(term) {
     if (!term) return;
+    activeScorecardCe = term.ce;
+    loadSelectedEvaluationDates([term], function () { updateScorecardDate(term); });
+    updateScorecardDate(term);
     renderPersonStrip(term);
     var person = model.personByTermCe[term.ce] || null;
     // 상세 성적표 맨 위 [제N대] 임기 전환 칩 — 임기가 2개 이상인 인물만 노출 (단임 인물은 미노출)
@@ -318,8 +387,6 @@
     }
     var metaEl = $("scMeta");
     if (metaEl) metaEl.textContent = [term.electionTitle, term.party].filter(Boolean).join(" · ");
-    var termEl = $("scTerm");
-    if (termEl) termEl.textContent = "선거일 " + fmtDot(term.electionDate) + " · " + term.statusLabel;
     var chipsEl = $("scChips");
     if (chipsEl) {
       chipsEl.innerHTML =
@@ -343,8 +410,6 @@
         (term.termState === "unknown" ? "임기 종료일이 확인되지 않아 " : term.isCurrent ? "임기 중 대통령은 종료 임기와 평가 시점이 달라 " : "종료 임기 대통령은 임기 중 대통령과 평가 시점이 달라 ") +
         "단순 비교에 주의하세요. 표본: 공약 <b>" + fmtInt(term.pledgeCount) + "건</b> · 세부 항목 <b>" + fmtInt(term.target) + "개</b> 중 <b>" + fmtInt(term.evaluated) + "개</b> 평가.";
     }
-    var quoteBtn = $("scQuoteBtn");
-    if (quoteBtn) quoteBtn.setAttribute("data-quote-text", scorecardQuoteText(term));
     var cmpLink = $("scCompareLink");
     if (cmpLink) {
       var other = model.terms.filter(function (t) { return t.ce !== term.ce; })[0];
@@ -369,7 +434,7 @@
             ? '<span class="pl-score" style="--c:var(--muted)">미평가</span>'
             : '<span class="pl-score" style="--c:' + b.c + '">' + fmtScore(rate) + "점 · " + pct.toFixed(1) + "%</span>";
           var endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(pct == null ? null : rate, pct != null, term.termEnd, today()) : "";
-          var quote = "출처: Candora(candora.kr), 기준일 " + today() + ", " + term.name + " '" + (p.promise_title || "") + "' 공약 · " +
+          var quote = "출처: Candora(candora.kr), 조회일 " + today() + ", " + term.name + " '" + (p.promise_title || "") + "' 공약 · " +
             (pct == null ? "미평가" : "평균 " + fmtScore(rate) + "/5점 (" + pct.toFixed(1) + "%)") +
             " · 세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가 · " +
             window.location.origin + "/promises/" + encodeURIComponent(String(p.pledge_id || ""));
@@ -450,9 +515,9 @@
   }
 
   function compareSummaryText(A, B) {
-    return "출처: Candora(candora.kr), 기준일 " + today() + ", " + A.name + " vs " + B.name + " 공약 이행 비교, " +
-      A.name + " " + fmtScore(A.score) + "/5점 (" + A.pct.toFixed(1) + "%, " + A.band.g + ", 공약 " + fmtInt(A.pledgeCount) + "건·세부 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + ") · " +
-      B.name + " " + fmtScore(B.score) + "/5점 (" + B.pct.toFixed(1) + "%, " + B.band.g + ", 공약 " + fmtInt(B.pledgeCount) + "건·세부 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + ") · " +
+    return "출처: Candora(candora.kr), 조회일 " + today() + ", " + A.name + " vs " + B.name + " 공약 이행 비교, " +
+      A.name + " " + fmtScore(A.score) + "/5점 (" + A.pct.toFixed(1) + "%, " + A.band.g + ", 공약 " + fmtInt(A.pledgeCount) + "건·세부 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + ", " + shareEvaluationDate(A) + ") · " +
+      B.name + " " + fmtScore(B.score) + "/5점 (" + B.pct.toFixed(1) + "%, " + B.band.g + ", 공약 " + fmtInt(B.pledgeCount) + "건·세부 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + ", " + shareEvaluationDate(B) + ") · " +
       window.location.origin + "/compare?a=" + encodeURIComponent(A.ce) + "&b=" + encodeURIComponent(B.ce);
   }
 
@@ -556,10 +621,8 @@
         esc(B.name) + "은(는) <b>" + esc(B.statusLabel) + "</b>(공약 " + fmtInt(B.pledgeCount) + "건 · 세부 항목 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개 평가). " +
         "평가 시점과 표본 수가 달라 단순 비교에 주의하세요.</span>";
     }
-    var quoteBtn = $("cmpQuoteBtn");
-    if (quoteBtn) quoteBtn.setAttribute("data-quote-text", compareSummaryText(A, B));
-
-    renderShare(A, B);
+    loadSelectedEvaluationDates([A, B], updateCompareShare);
+    updateCompareShare();
     try {
       var url = "/compare?a=" + encodeURIComponent(A.ce) + "&b=" + encodeURIComponent(B.ce);
       window.history.replaceState(null, "", url);
@@ -567,7 +630,24 @@
   }
 
   function shareEvaluationDate(t) {
-    return t.latestEvaluationDate ? "최근 평가일 " + t.latestEvaluationDate : "최근 평가일 확인 불가";
+    if (t.latestEvaluationDate) return "최근 평가일 " + t.latestEvaluationDate;
+    return t.dateState === "pending" ? "최근 평가일 확인 중…" : "최근 평가일 확인 불가";
+  }
+
+  function updateCompareShare() {
+    var A = model.byCe[compareState.a], B = model.byCe[compareState.b];
+    if (!A || !B) return;
+    var pending = datesPending([A, B]);
+    var quoteBtn = $("cmpQuoteBtn");
+    if (quoteBtn) {
+      quoteBtn.setAttribute("data-quote-text", compareSummaryText(A, B));
+      quoteBtn.disabled = pending;
+    }
+    ["shareSave", "shareCopy"].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.disabled = pending;
+    });
+    renderShare(A, B);
   }
 
   function renderShare(A, B) {
@@ -598,7 +678,7 @@
 
   function saveSharePng() {
     var A = model.byCe[compareState.a], B = model.byCe[compareState.b];
-    if (!A || !B) return;
+    if (!A || !B || datesPending([A, B])) return;
     var W = 1080, H = compareState.shape === "story" ? 1350 : 1080;
     var canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
@@ -727,7 +807,7 @@
     var copy = $("shareCopy");
     if (copy) copy.addEventListener("click", function () {
       var A = model.byCe[compareState.a], B = model.byCe[compareState.b];
-      if (!A || !B) return;
+      if (!A || !B || datesPending([A, B])) return;
       var text = compareSummaryText(A, B);
       var util = window.CandoraV3 || {};
       var done = function (ok) { toast(ok ? "요약 문구를 복사했어요." : "복사에 실패했어요."); };

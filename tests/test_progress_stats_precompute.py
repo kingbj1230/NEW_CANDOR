@@ -361,6 +361,160 @@ class ProgressOverviewPrecomputeTests(unittest.TestCase):
         self.assertFalse([call for call in calls if call[1] == stats_service.CE_STATS_VIEW])
 
 
+class SelectedEvaluationDatesTests(unittest.TestCase):
+    def setUp(self):
+        app_module._api_cache.clear()
+        self.client = app_module.app.test_client()
+
+    @staticmethod
+    def _fixture():
+        active = _sample_embed_pledge()
+        active["candidate_election_id"] = 1
+        # Freshly registered backdated history does not replace the latest
+        # effective evaluation; the same date with newer created_at does.
+        i1 = next(n for n in active["pledge_nodes"] if n["id"] == "i1")
+        i1["progress"].extend([
+            {"id": "old-new-write", "pledge_node_id": "i1", "progress_rate": 0,
+             "created_at": "2026-12-29T00:00:00Z", "evaluation_date": "2026-01-01"},
+            {"id": "same-date", "pledge_node_id": "i1", "progress_rate": 40,
+             "created_at": "2026-02-02T00:00:00Z", "evaluation_date": "2026-02-01"},
+        ])
+        # A newer invalid score and non-target cannot advance the date.
+        for n in active["pledge_nodes"]:
+            if n["id"] in {"i3", "x1"}:
+                n["progress"][0]["evaluation_date"] = "2026-12-29"
+        def other(ce_id, status, date, suffix):
+            pledge = copy.deepcopy(_sample_embed_pledge())
+            pledge.update(id="p-" + suffix, candidate_election_id=ce_id, status=status)
+            for n in pledge["pledge_nodes"]:
+                n["id"] += "-" + suffix
+                n["pledge_id"] = pledge["id"]
+                if n["parent_id"]:
+                    n["parent_id"] += "-" + suffix
+                for progress in n["progress"]:
+                    progress["id"] += "-" + suffix
+                    progress["pledge_node_id"] = n["id"]
+                    progress["evaluation_date"] = date
+            return pledge
+        return {
+            "candidates": [{"id": 1, "name": "공개"}],
+            "candidate_elections": [
+                {"id": 1, "candidate_id": 1, "election_id": 1, "result": "당선"},
+                {"id": 2, "candidate_id": 1, "election_id": 2, "result": "당선"},
+                {"id": 3, "candidate_id": 1, "election_id": 1, "result": "낙선"},
+                {"id": 4, "candidate_id": 1, "election_id": 4, "result": "당선"},
+            ],
+            "elections": [{"id": 1, "title": 21, "election_type": "대통령선거"},
+                          {"id": 2, "title": 22, "election_type": "국회의원"}],
+            "pledges": [
+                active, other(1, "hidden", "2026-12-20", "hidden"),
+                other(1, "deleted", "2026-12-30", "deleted"),
+                other(2, "active", "2026-12-31", "assembly"),
+                other(3, "active", "2026-12-31", "losing"),
+            ],
+            stats_service.CE_STATS_VIEW: [
+                dict(ProgressOverviewPrecomputeTests._view_row(
+                    candidate_election_id=1, score_sum=9.5
+                )),
+            ],
+        }
+
+    def _request(self, fake, path, *, precompute="1", is_admin=False):
+        with patch.dict(os.environ, {
+            stats_service.PRECOMPUTE_ENV: precompute,
+            "PUBLIC_ALLOWED_ELECTION_TYPES": "대통령",
+        }), patch.object(app_module, "_session_is_admin", return_value=is_admin), patch.object(
+            app_module, "_supabase_request", side_effect=fake.request
+        ):
+            return self.client.get(path)
+
+    def test_selected_date_matches_live_and_keeps_default_rollup_fast(self):
+        fake = _FakeTables(self._fixture())
+        # Verify the targeted endpoint matches a forced live calculation
+        # independently of the precompute feature switch.
+        for flag in ("0", "1"):
+            app_module._api_cache.clear()
+            fake.calls.clear()
+            response = self._request(fake, "/api/progress-evaluation-dates?ce=1", precompute=flag)
+            self.assertEqual(response.status_code, 200)
+            row = response.get_json()["rows"][0]
+            self.assertEqual(row, {
+                "candidate_election_id": "1", "target_count": 4,
+                "evaluated_count": 3, "avg_progress": 3.17,
+                "latest_evaluation_date": "2026-02-01",
+            })
+            self.assertIn("no-store", response.headers.get("Cache-Control", ""))
+            self.assertFalse(any(c[1] == stats_service.CE_STATS_VIEW for c in fake.calls))
+            pledge_calls = [c for c in fake.calls if c[1] == "pledges"]
+            self.assertEqual(len(pledge_calls), 1)
+            self.assertEqual(_in_values(pledge_calls[0][2]["candidate_election_id"]), {"1"})
+        app_module._api_cache.clear()
+        response = self._request(fake, "/api/progress-overview?election_type=대통령", precompute="0")
+        live = next(r for r in response.get_json()["rows"] if r["candidate_election_id"] == 1)
+        self.assertEqual(live["latest_evaluation_date"], row["latest_evaluation_date"])
+        self.assertEqual(live["avg_progress"], row["avg_progress"])
+        self.assertEqual(live["evaluated_count"], row["evaluated_count"])
+
+    def test_visibility_and_admin_cache_separation(self):
+        fake = _FakeTables(self._fixture())
+        for query in ("ce=2", "ce=3", "ce=4", "ce=999"):
+            fake.calls.clear()
+            self.assertEqual(self._request(fake, "/api/progress-evaluation-dates?" + query).get_json(), {"rows": []})
+            self.assertFalse(any(c[1] == "pledges" for c in fake.calls))
+        path = "/api/progress-evaluation-dates?ce=1"
+        admin = self._request(fake, path, is_admin=True).get_json()["rows"][0]
+        self.assertEqual(admin["latest_evaluation_date"], "2026-12-20")
+        public = self._request(fake, path).get_json()["rows"][0]
+        self.assertEqual(public["latest_evaluation_date"], "2026-02-01")
+        self.assertEqual(admin["evaluated_count"], 6)
+        self.assertEqual(public["evaluated_count"], 3)
+
+    def test_two_selected_terms_use_one_scoped_snapshot_and_repeat_is_cached(self):
+        tables = self._fixture()
+        tables["candidate_elections"][3].update(id=4, election_id=4)
+        tables["elections"].append({"id": 4, "election_type": "대통령"})
+        other = tables["pledges"][-1]
+        other["candidate_election_id"] = 4
+        fake = _FakeTables(tables)
+        path = "/api/progress-evaluation-dates?ce=4&ce=1"
+        response = self._request(fake, path)
+        rows = response.get_json()["rows"]
+        self.assertEqual({r["candidate_election_id"]: r["latest_evaluation_date"] for r in rows},
+                         {"1": "2026-02-01", "4": "2026-12-31"})
+        pledge_calls = [c for c in fake.calls if c[1] == "pledges"]
+        self.assertEqual(len(pledge_calls), 1)
+        self.assertEqual(_in_values(pledge_calls[0][2]["candidate_election_id"]), {"1", "4"})
+        fake.calls.clear()
+        self.assertEqual(self._request(fake, "/api/progress-evaluation-dates?ce=1&ce=4").get_json(),
+                         response.get_json())
+        self.assertEqual(fake.calls, [])
+
+    def test_scope_rejects_invalid_or_too_many_ids_without_io(self):
+        fake = _FakeTables(self._fixture())
+        for query in ("", "ce=1&ce=2&ce=3", "ce=0", "ce=1%29", "ce=9223372036854775808"):
+            self.assertEqual(self._request(fake, "/api/progress-evaluation-dates?" + query).status_code, 400)
+        self.assertEqual(fake.calls, [])
+
+    def test_scoped_live_fallback_when_embed_missing(self):
+        tables = self._fixture()
+        nodes, progress = [], []
+        for pledge in tables["pledges"]:
+            for embedded in pledge.pop("pledge_nodes"):
+                progress.extend(embedded.pop("progress"))
+                nodes.append(embedded)
+        tables.update(pledge_nodes=nodes, pledge_node_progress=progress)
+        fake = _FakeTables(tables)
+
+        class Fallback:
+            def request(self, method, table, query_params=None, **kw):
+                if table == "pledges" and "pledge_nodes(" in str((query_params or {}).get("select")):
+                    raise RuntimeError("PGRST200 missing relationship")
+                return fake.request(method, table, query_params, **kw)
+        response = self._request(Fallback(), "/api/progress-evaluation-dates?ce=1")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["rows"][0]["latest_evaluation_date"], "2026-02-01")
+
+
 class PromisesPrecomputeTests(unittest.TestCase):
     def setUp(self):
         self.client = app_module.app.test_client()
