@@ -228,12 +228,33 @@ def _build_pledge_summary_rows(pledges):
     return rows
 
 
-def _build_pledge_detail_payload(pledge):
+def _compact_pledge_goal_nodes(nodes):
+    """Drop only duplicate legacy aliases; preserve all actual tree/history data."""
+    result = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            result.append(node)
+            continue
+        children = node.get("children")
+        out = {
+            key: value for key, value in node.items()
+            if not (key in ("promises", "items") and isinstance(children, list) and value == children)
+        }
+        for key in ("children", "promises", "items"):
+            if isinstance(out.get(key), list):
+                out[key] = _compact_pledge_goal_nodes(out[key])
+        result.append(out)
+    return result
+
+
+def _build_pledge_detail_payload(pledge, *, compact_tree=False):
     payload = _pick_row_fields(pledge, DETAIL_FULL_PLEDGE_FIELDS)
     if not isinstance(payload.get("goals"), list):
         payload["goals"] = []
     if not isinstance(payload.get("sources"), list):
         payload["sources"] = []
+    if compact_tree:
+        payload["goals"] = _compact_pledge_goal_nodes(payload["goals"])
     return payload
 
 
@@ -1230,7 +1251,9 @@ def api_politician_pledge_detail(candidate_id, pledge_id):
     payload = {
         "candidate_id": candidate_id,
         "is_admin": is_admin,
-        "pledge": _build_pledge_detail_payload(payload_pledge),
+        "pledge": _build_pledge_detail_payload(
+            payload_pledge, compact_tree=request.args.get("tree") == "compact"
+        ),
     }
     if warning:
         payload["warning"] = warning

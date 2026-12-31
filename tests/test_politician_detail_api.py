@@ -22,6 +22,50 @@ EXPECTED_DETAIL_KEYS = {
 
 
 class PoliticianDetailApiTests(unittest.TestCase):
+    def test_compact_lazy_tree_keeps_all_history_and_default_cache(self):
+        cid = '11111111-1111-4111-8111-111111111111'
+        leaves = [{'id': f'leaf-{i}', 'children': [], 'progress_history': [
+            {'id': f'new-{i}', 'progress_rate': 80, 'sources': [{'id':'link-n'}]},
+            {'id': f'old-{i}', 'progress_rate': 0, 'sources': [{'id':'link-o'}]},
+        ]} for i in range(1200)]
+        strategy = {'id':'strategy', 'children':leaves, 'items':leaves}
+        goals = [{'id':'goal','text':'이행방법','children':[strategy],'promises':[strategy]}]
+        row = {'id':'p-1','status':'active','goals':goals,'sources':[]}
+        candidate_routes._detail_tree_cache_set(cid, False, [row], 0)
+        path = f'/api/politicians/{cid}/pledges/p-1/detail'
+        with patch.object(app_module, '_session_is_admin', return_value=False):
+            original = self.client.get(path)
+            compact = self.client.get(path+'?tree=compact')
+            self.assertEqual(self.client.get(path+'?tree=unknown').data, original.data)
+            self.assertEqual(self.client.get(path).data, original.data)
+        self.assertEqual(original.status_code, 200)
+        self.assertEqual(compact.status_code, 200)
+        old = original.get_json()['pledge']['goals'][0]
+        new = compact.get_json()['pledge']['goals'][0]
+        self.assertIn('promises', old)
+        self.assertNotIn('promises', new)
+        self.assertIn('items', old['children'][0])
+        self.assertNotIn('items', new['children'][0])
+        self.assertEqual(new['children'][0]['children'], old['children'][0]['children'])
+        self.assertEqual(len(new['children'][0]['children']), 1200)
+        self.assertLess(len(compact.data), len(original.data)/2)
+
+    def test_compact_preserves_nonduplicate_legacy_aliases(self):
+        child = {'id':'canonical','children':[]}
+        distinct = {'id':'other','children':[],'progress_history':[{'id':'old','progress_rate':0}]}
+        nodes = [
+            {'id':'a','children':[child],'promises':[child],'items':[distinct]},
+            {'id':'b','children':[],'items':[distinct]},
+            {'id':'c','promises':[distinct]},
+        ]
+        compact = candidate_routes._compact_pledge_goal_nodes(nodes)
+        self.assertNotIn('promises', compact[0])
+        self.assertEqual(compact[0]['children'], [child])
+        self.assertEqual(compact[0]['items'], [distinct])
+        self.assertEqual(compact[1]['items'], [distinct])
+        self.assertEqual(compact[2]['promises'], [distinct])
+        self.assertEqual(nodes[0]['promises'], [child])
+
     def setUp(self):
         self.client = app_module.app.test_client()
         with candidate_routes._DETAIL_TREE_POSTPROCESS_CACHE_LOCK:
