@@ -45,7 +45,7 @@ class FrontendPerformanceTests(unittest.TestCase):
             self.assertIn(f"<script defer src=\"{{{{ url_for('static', filename='js/{script}'", html)
 
     def test_home_api_preload(self):
-        self.assertIn('<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0"', self.index)
+        self.assertIn('<link rel="preload" as="fetch" href="/api/progress-overview?limit=200&amp;offset=0&amp;election_type=%EB%8C%80%ED%86%B5%EB%A0%B9"', self.index)
         self.assertIn('<link rel="preload" as="fetch" href="/api/politicians"', self.index)
 
 

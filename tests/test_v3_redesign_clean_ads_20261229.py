@@ -226,7 +226,7 @@ class ScorecardCompareTests(unittest.TestCase):
             self.assertIn(marker, html)
 
     def test_scorecard_js_uses_public_apis_only(self):
-        self.assertIn("/api/progress-overview?limit=200&offset=0", self.scorecard_js)
+        self.assertIn('CandoraOverview.fetchAll("대통령")', self.scorecard_js)
         self.assertIn("/api/promises?fields=compact", self.scorecard_js)
         # no invented figures baked into the script
         for hard in ("3.71", "2026-12-29, 이재명"):

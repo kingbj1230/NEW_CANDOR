@@ -76,15 +76,12 @@
   }
 
   function load() {
-    try {
-      var raw = sessionStorage.getItem("progress_overview_cache_v20261221");
-      if (raw) {
-        var cached = JSON.parse(raw);
-        if (Array.isArray(cached?.rows) && cached.rows.length) render(cached.rows);
-      }
-    } catch (_e) {}
-    fetch("/api/progress-overview?limit=200&offset=0", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (r) { if (!r.ok) throw new Error("load failed"); return r.json(); })
+    var cached = window.CandoraOverview.read("대통령");
+    if (cached) {
+      render(cached.rows);
+      if (cached.isFresh) return;
+    }
+    window.CandoraOverview.fetchAll("대통령")
       .then(function (data) { render(Array.isArray(data.rows) ? data.rows : []); })
       .catch(function () {
         if (!listEl.querySelector(".elections-item")) {

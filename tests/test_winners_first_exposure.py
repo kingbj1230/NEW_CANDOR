@@ -41,7 +41,7 @@ class WinnersFirstExposureTests(unittest.TestCase):
         # confirmed through the overview candidate-election rows.
         self.assertIn("isWinnerResultValue(row.result)", self.browse_js)
         self.assertIn("function politicianIsWinner(row)", self.browse_js)
-        self.assertIn("/api/progress-overview?limit=200&offset=0", self.browse_js)
+        self.assertIn('CandoraOverview.fetchAll("")', self.browse_js)
 
     def test_election_selection_shows_all_candidates(self):
         # Politicians: election selection lifts the winners scope and

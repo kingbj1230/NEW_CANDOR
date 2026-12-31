@@ -15,9 +15,6 @@ let politicianFetchPromise = null;
 // what lets an election selection show every candidate who ran in
 // that election (not only those whose most recent election it was).
 // Shared cache key with the progress/home pages.
-const OVERVIEW_CACHE_KEY = "progress_overview_cache_v20261221";
-const OVERVIEW_CACHE_TTL_MS = 90 * 1000;
-const OVERVIEW_CACHE_STALE_MS = 10 * 60 * 1000;
 let cachedOverviewRows = [];
 let overviewFetchPromise = null;
 
@@ -52,37 +49,14 @@ function promiseIsEvaluated(row) {
 }
 
 function readOverviewCache() {
-  try {
-    const raw = sessionStorage.getItem(OVERVIEW_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const savedAt = Number(parsed?.savedAt || 0);
-    const age = Date.now() - savedAt;
-    if (!savedAt || age < 0 || age > OVERVIEW_CACHE_STALE_MS) return null;
-    if (!Array.isArray(parsed?.rows)) return null;
-    return { rows: parsed.rows, isFresh: age <= OVERVIEW_CACHE_TTL_MS };
-  } catch (_err) {
-    return null;
-  }
-}
-
-function writeOverviewCache(rows) {
-  try {
-    sessionStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify({
-      savedAt: Date.now(),
-      rows: Array.isArray(rows) ? rows : [],
-    }));
-  } catch (_err) {
-    // Ignore cache write failures (quota/private mode).
-  }
+  return window.CandoraOverview.read("");
 }
 
 async function fetchOverviewRows() {
   if (overviewFetchPromise) return overviewFetchPromise;
   overviewFetchPromise = (async () => {
-    const payload = await apiGet("/api/progress-overview?limit=200&offset=0");
-    cachedOverviewRows = Array.isArray(payload?.rows) ? payload.rows : [];
-    writeOverviewCache(cachedOverviewRows);
+    const payload = await window.CandoraOverview.fetchAll("");
+    cachedOverviewRows = payload.rows;
     return cachedOverviewRows;
   })();
   try {
