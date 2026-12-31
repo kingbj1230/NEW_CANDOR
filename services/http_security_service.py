@@ -245,6 +245,9 @@ def build_csp_header(
     ]
     script_parts = [
         "'self'",
+        # Vercel Web Analytics queue snippet (inline, identical in layout
+        # and static pages which cannot carry a per-request nonce).
+        "'sha256-qA1xVLVZZkhsh2h8PEraeZsQhOHWWH9fm/J8tFPbbXg='",
         "https://cdn.jsdelivr.net",
         "https://pagead2.googlesyndication.com",
         *adsense_hosts,
