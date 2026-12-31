@@ -40,7 +40,8 @@ class ElectionsPageTest(unittest.TestCase):
         self.assertIn("js/elections.js', v='20261224r1'", self.tpl)
 
     def test_elections_js_grouping_and_detail_link(self):
-        self.assertIn('CandoraOverview.fetchAll("대통령")', self.js)
+        self.assertIn('CandoraOverview.fetchAll(scope)', self.js)
+        self.assertIn('params.get("type") || "대통령"', self.js)
         self.assertIn("?ce=", self.js)
         self.assertIn("미평가", self.js)
         self.assertIn("공약 기록 없음", self.js)
