@@ -168,7 +168,7 @@ class WinnerScopedCountsTests(unittest.TestCase):
 
     def test_home_metric_scopes_denominator_to_winners(self):
         self.assertIn("평가 항목 (당선인 기준)", self.index)
-        self.assertIn('String(row?.result || "").includes("당선")', self.home_js)
+        self.assertIn("presidentRows.filter(isWinnerRow)", self.home_js)
         self.assertIn("metricRows.reduce", self.home_js)
         self.assertIn("js/home.js', v='20261229r4'", self.index)
 

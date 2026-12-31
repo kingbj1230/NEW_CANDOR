@@ -298,11 +298,11 @@
   }
 
   /* ---------------- 인물(정치인) 묶기 — v3.2 ----------------
-     임기별 카드 중복 제거: 역대 대통령 15개 평가 완료 임기 = 12명.
+     임기별 카드 중복 제거: 평가 점수가 등록된 당선 임기를 인물별로 묶음.
      한 사람이 여러 임기를 가진 경우(박정희 제5~7대, 이승만 제2~3대)는
      카드·랭킹·검색에서 인물 1건으로만 보여주고, 성적표·맞비교의
      [제N대] 임기 전환 칩으로 임기를 바꾼다.
-     - 대표(기본) 임기: 평가 완료 임기 중 가장 최신(대선일 기준)
+     - 대표(기본) 임기: 평가 점수가 있는 임기 중 가장 최신(대선일 기준)
      - range / rangeShort: 보유 임기 범위 라벨 (예: 제5~7대 / 5~7대) */
   function personKeyOf(row) {
     return String(row?.candidate_id || row?.candidate_name || "");
@@ -415,17 +415,13 @@
       setMetric("elections", formatInt(Object.keys(elections).length), "회");
       // 이행 평가는 당선인 공약 항목을 대상으로 하므로 분모도 당선 행만 합산한다
       // (낙선·사퇴 후보의 미평가 항목까지 섞이면 진행률이 실제보다 낮아 보인다).
-      var evaluatedRows = presidentRows.filter(function (row) {
-        return String(row?.result || "").includes("당선");
-      });
-      var metricRows = evaluatedRows.length ? evaluatedRows : presidentRows;
+      var evaluatedRows = presidentRows.filter(isWinnerRow);
+      var metricRows = evaluatedRows;
       var evaluatedSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.evaluated_count || 0); }, 0);
       var targetSum = metricRows.reduce(function (sum, row) { return sum + Number(row?.target_count || 0); }, 0);
       // 평가가 시작된(evaluated_count>0, 점수 있음) 당선 임기 → 인물 1명당 1건으로 묶어 센다.
-      // v3.2 통계 바: 21회 역대 대선 / 12명 대통령 당선인 · 15개 임기 / 640건 공약 · 세부 1,588항목 / 100% 평가 항목
-      var completedTermRows = evaluatedRows.filter(function (row) {
-        return Number(row?.evaluated_count || 0) > 0 && row?.avg_progress != null;
-      });
+      // 평가 결과가 있는 임기 및 당선인만 집계하며, 전체 당선인 수와 구분한다.
+      var completedTermRows = evaluatedRows.filter(isEvaluatedRow);
       var personKeys = {};
       completedTermRows.forEach(function (row) {
         var key = personKeyOf(row);
@@ -479,7 +475,7 @@
     var current = latestWinnerTerm();
     var list = featuredPersons();
     if (!list.length) {
-      grid.innerHTML = '<p class="empty-note">아직 평가가 완료된 대통령 임기가 없습니다.</p>';
+      grid.innerHTML = '<p class="empty-note">아직 평가 점수가 등록된 대통령 임기가 없습니다.</p>';
       updateScrollHint();
       return;
     }
@@ -567,7 +563,7 @@
       });
     }
     if (!list.length) {
-      card.innerHTML = '<p class="empty-note">아직 평가가 완료된 대통령 당선 임기가 없습니다. 평가가 진행되면 이곳에 순위가 표시됩니다.</p>';
+      card.innerHTML = '<p class="empty-note">아직 평가 점수가 등록된 대통령 당선 임기가 없습니다. 평가가 진행되면 이곳에 순위가 표시됩니다.</p>';
       return;
     }
     var current = latestWinnerTerm();
@@ -591,7 +587,7 @@
           '<span class="grade" style="--c:' + st.band.c + ";--cbg:" + st.band.bg + '" title="' + escapeHtml(GRADE_NOTE) + '">' + st.band.g + "</span></small></span>" +
         "</a>";
     }).join("");
-    var moreLabel = state.chartAll ? "접기" : "전체 " + list.length + "명 보기";
+    var moreLabel = state.chartAll ? "접기" : "평가 순위 " + list.length + "명 보기";
     var allPersons = groupPersons(winnerTerms());
     var unevaluated = Math.max(0, allPersons.length - list.length);
     // Only disclose full histories when the existing public overview has
@@ -623,10 +619,16 @@
         '<span class="rank-sample">' + escapeHtml([indirect ? "국회 간선" : "", countLabel, history].filter(Boolean).join(" · ")) + '</span></span>' +
         '<span class="rank-val"><small>미평가</small></span></a>';
     }).join("") : "";
-    var note = unevaluated > 0
-      ? '<p class="section-note">평가가 완료되지 않은 당선인 ' + unevaluated + '명은 순위에 넣지 않았습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다. 여러 임기를 가진 인물은 평가 완료 임기 중 가장 최신 임기를 대표로 표시합니다.</p>'
-      : '<p class="section-note">모든 당선인의 세부 이행항목 평가가 완료됐습니다. 임기 중 대통령과 종료 임기는 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</p>';
-    card.innerHTML = rows + unrankedRows + '<div class="rank-more"><button type="button" data-chart-more>' + moreLabel + "</button></div>" + note;
+    var cohortNote = completeOverview
+      ? "공개된 대통령 당선인 " + formatInt(allPersons.length) + "명 중 평가 점수가 있는 " + formatInt(list.length) + "명"
+        + (unevaluated ? " · 미평가 " + formatInt(unevaluated) + "명(순위 제외)" : "")
+      : "평가 점수가 있는 대통령 당선인 " + formatInt(list.length) + "명";
+    var note = '<p class="section-note">' + cohortNote +
+      ". 평가가 없는 임기는 0점이 아니라 미평가입니다. 여러 임기를 가진 인물은 평가 점수가 있는 임기 중 가장 최신 임기를 대표로 표시합니다. 평가 시점·표본 수가 달라 단순 비교에 주의하세요.</p>";
+    var more = list.length > CHART_LIMIT
+      ? '<div class="rank-more"><button type="button" data-chart-more>' + moreLabel + "</button></div>"
+      : "";
+    card.innerHTML = rows + unrankedRows + more + note;
   }
 
   /* ---------------- 최근 평가 피드 (honest snapshot labels) ---------------- */
@@ -930,7 +932,7 @@
       };
     });
     var parts = [];
-    parts.push('<svg viewBox="0 0 1000 1356" preserveAspectRatio="xMidYMid meet" role="img" aria-label="대한민국 17개 시·도 지도. 색이 진할수록 해당 지역 국회의원이 많습니다.">');
+    parts.push('<svg viewBox="0 0 1000 1356" preserveAspectRatio="xMidYMid meet" role="img" aria-label="대한민국 17개 시·도 지도. 색이 진할수록 공개된 해당 지역 국회의원이 많습니다.">');
     MAP_ORDER.forEach(function (code) {
       var r = byCode[code];
       var d = geo.regions[code] ? geo.regions[code].d : "";
@@ -1028,7 +1030,7 @@
 
     var legend = document.getElementById("mapLegend");
     if (legend && !legend.getAttribute("data-done")) {
-      legend.innerHTML = '<span class="legend-min">적음</span><i class="legend-bar" style="background:linear-gradient(90deg,#E6EEFC,#A9C2F3,#5A85DD,#224C9E,#0F2440)"></i><span class="legend-max">많음</span><span class="legend-note">시·도별 국회의원 수</span>';
+      legend.innerHTML = '<span class="legend-min">적음</span><i class="legend-bar" style="background:linear-gradient(90deg,#E6EEFC,#A9C2F3,#5A85DD,#224C9E,#0F2440)"></i><span class="legend-max">많음</span><span class="legend-note">시·도별 공개 국회의원 수</span>';
       legend.setAttribute("data-done", "1");
     }
 
@@ -1122,7 +1124,7 @@
       if (q) cond.push("‘" + q + "’ 검색");
       summary.innerHTML = "<span><b>" + escapeHtml(cond.join(" · ")) + "</b> · <b>" + list.length + "명</b>" +
         (list.length > state.asmLimit ? " 중 " + state.asmLimit + "명 표시" : "") + "</span>" +
-        '<span class="asm-summary-note">당선인 기준 · 낙선자 제외</span>';
+        '<span class="asm-summary-note">공개된 당선인 기준 · 낙선자 제외</span>';
     }
     var grid = document.getElementById("asmMemberGrid");
     var more = document.getElementById("asmMore");
@@ -1258,7 +1260,7 @@
       var pols = Array.isArray(state.politicians?.politicians) ? state.politicians.politicians : [];
       var nameById = {};
       pols.forEach(function (p) { if (p && p.id) nameById[String(p.id)] = p.name || ""; });
-      // 인물(당선인)은 1명당 1건으로 묶는다 — 평가 완료 임기 15개 → 인물 12명.
+      // 인물(당선인)은 평가 점수가 있는 임기를 1명당 1건으로 묶는다.
       // 대표(가장 최신) 임기 기준으로 보여주고 /scorecard?ce=<대표 임기 ce>로 연결한다.
       var persons = evaluatedPersons();
       var personById = {};
