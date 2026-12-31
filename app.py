@@ -964,6 +964,13 @@ def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
         if key and key not in latest_link_by_candidate:
             latest_link_by_candidate[key] = row
 
+    # Preserve latest-election fields for existing API consumers while exposing
+    # the representative election separately (most recent win, else latest race).
+    representative_by_candidate = {}
+    for link in sorted(candidate_elections, key=_election_link_sort_key, reverse=True):
+        if _is_elected_result(link.get("result")) or _is_elected_flag(link.get("is_elect")):
+            representative_by_candidate.setdefault(str(link.get("candidate_id")), link)
+
     latest_term_by_candidate = {}
     for row in sorted(terms, key=lambda x: str(x.get("term_start") or ""), reverse=True):
         key = str(row.get("candidate_id"))
@@ -988,6 +995,17 @@ def _enrich_candidates_with_latest(rows, *, allowed_election_types=None):
         row["party"] = latest_link.get("party")
         row["result"] = latest_link.get("result")
         row["ever_elected"] = cid in ever_elected_ids
+        representative = representative_by_candidate.get(cid) or latest_link
+        rep_election = election_map.get(str(representative.get("election_id"))) or {}
+        row["representative_election"] = {
+            "candidate_election_id": representative.get("id"),
+            "election_title": _format_presidential_election_title(
+                rep_election.get("title"), rep_election.get("election_type")
+            ),
+            "election_date": rep_election.get("election_date"),
+            "party": representative.get("party"),
+            "result": ("당선" if cid in representative_by_candidate else representative.get("result")),
+        }
         row["position"] = latest_term.get("position")
         row["term_start"] = latest_term.get("term_start")
         row["term_end"] = latest_term.get("term_end")

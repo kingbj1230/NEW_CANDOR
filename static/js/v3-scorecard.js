@@ -83,14 +83,19 @@
       if (!byCe[key]) byCe[key] = [];
       byCe[key].push(p);
     });
-    var winners = rows.filter(function (row) {
+    var electedPresidents = rows.filter(function (row) {
       var type = String(row?.election_type || "");
       var isAssembly = type.indexOf("국회") !== -1 || type.indexOf("총선") !== -1;
-      return !isAssembly && String(row?.result || "") === "당선" && Number(row?.evaluated_count || 0) > 0 && row?.avg_progress != null;
+      return !isAssembly && String(row?.result || "") === "당선";
     }).sort(function (a, b) {
       return String(b.election_date || "").localeCompare(String(a.election_date || ""));
     });
-    var latestCe = winners.length ? String(winners[0].candidate_election_id || "") : "";
+    // The most recent elected term can be unevaluated. That must not make an
+    // older evaluated term appear current in a comparison.
+    var latestCe = electedPresidents.length ? String(electedPresidents[0].candidate_election_id || "") : "";
+    var winners = electedPresidents.filter(function (row) {
+      return Number(row?.evaluated_count || 0) > 0 && row?.avg_progress != null;
+    });
     var terms = winners.map(function (row) {
       var ce = String(row.candidate_election_id || "");
       var list = (byCe[ce] || []).slice().sort(function (a, b) {
@@ -559,21 +564,21 @@
     if (!stage) return;
     var imgA = safeImageUrl(A.image), imgB = safeImageUrl(B.image);
     stage.innerHTML = '<div class="share-card ' + compareState.shape + '">' +
-      '<div class="sh-top"><span class="sh-brand">Candora</span><span class="sh-date">' + esc(today().replace(/-/g, ".")) + " · 공약 이행 리포트</span></div>" +
+      '<div class="sh-top"><span class="sh-brand">Candora</span><span class="sh-date">' + esc(today().replace(/-/g, ".")) + " 조회 · 공약 이행 리포트</span></div>" +
       '<div class="sh-title">' + esc(A.name) + " <em>vs</em> " + esc(B.name) + "</div>" +
       '<div class="sh-body">' +
         '<div class="sh-side" style="--sc:#7FB2FF">' + (imgA ? '<img src="' + esc(imgA) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(A.name.charAt(0)) + "</span>") +
-          "<b>" + esc(A.name) + "</b><span>" + esc(A.electionTitle) + (A.party ? " · " + esc(A.party) : "") + "</span><strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
+          "<b>" + esc(A.name) + "</b><span>" + esc(A.electionTitle) + (A.party ? " · " + esc(A.party) : "") + "</span><span>" + esc(A.statusLabel) + " · 평가 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + "개</span><strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
         '<div class="sh-vs">VS</div>' +
         '<div class="sh-side" style="--sc:#FFB07A">' + (imgB ? '<img src="' + esc(imgB) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(B.name.charAt(0)) + "</span>") +
-          "<b>" + esc(B.name) + "</b><span>" + esc(B.electionTitle) + (B.party ? " · " + esc(B.party) : "") + "</span><strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
+          "<b>" + esc(B.name) + "</b><span>" + esc(B.electionTitle) + (B.party ? " · " + esc(B.party) : "") + "</span><span>" + esc(B.statusLabel) + " · 평가 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</span><strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
       "</div>" +
       '<div class="sh-rows">' +
         '<div class="sh-row"><b class="a">' + fmtScore(A.score) + '점</b><span>평균 점수</span><b class="b">' + fmtScore(B.score) + "점</b></div>" +
-        '<div class="sh-row"><b class="a">' + fmtInt(A.evaluated) + '개</b><span>평가 항목</span><b class="b">' + fmtInt(B.evaluated) + "개</b></div>" +
+        '<div class="sh-row"><b class="a">' + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + '개</b><span>평가 항목</span><b class="b">' + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</b></div>" +
         '<div class="sh-row"><b class="a">' + fmtInt(A.pledgeCount) + '건</b><span>공약 수</span><b class="b">' + fmtInt(B.pledgeCount) + "건</b></div>" +
       "</div>" +
-      '<div class="sh-foot"><b>candora.kr</b><span>기준일 ' + esc(today()) + " · 표본 공약 " + fmtInt(A.pledgeCount) + "/" + fmtInt(B.pledgeCount) + "건</span></div>" +
+      '<div class="sh-foot"><b>candora.kr</b><span>조회일 ' + esc(today()) + " · 평가일은 원문 참조</span></div>" +
       "</div>";
     Array.prototype.forEach.call(document.querySelectorAll("#shapeSeg button"), function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-shape") === compareState.shape);
@@ -594,7 +599,7 @@
     ctx.fillStyle = "#FFFFFF"; ctx.font = "900 54px 'Noto Serif KR', serif"; ctx.textBaseline = "top";
     ctx.fillText("Candora", 72, 66);
     ctx.fillStyle = "#9DB0C9"; ctx.font = "600 24px sans-serif"; ctx.textAlign = "right";
-    ctx.fillText(today().replace(/-/g, ".") + " · 공약 이행 리포트", W - 72, 78);
+    ctx.fillText(today().replace(/-/g, ".") + " 조회 · 공약 이행 리포트", W - 72, 78);
     ctx.textAlign = "left"; ctx.fillStyle = "#FFFFFF"; ctx.font = "800 52px sans-serif";
     ctx.fillText(A.name + "  vs  " + B.name, 72, 170);
     ctx.font = "600 24px sans-serif"; ctx.fillStyle = "#9DB0C9";
@@ -602,20 +607,22 @@
 
     var colW = (W - 144 - 80) / 2;
     function drawSide(t, x, color) {
-      ctx.fillStyle = color; ctx.font = "800 30px sans-serif"; ctx.fillText(t.electionTitle + " · " + t.statusLabel, x, 340);
-      ctx.fillStyle = "#FFFFFF"; ctx.font = "900 76px sans-serif"; ctx.fillText(t.name, x, 390);
-      ctx.fillStyle = color; ctx.font = "900 120px sans-serif"; ctx.fillText(t.pct.toFixed(1) + "%", x, 490);
+      ctx.fillStyle = color; ctx.font = "800 30px sans-serif"; ctx.fillText(t.electionTitle, x, 308, colW);
+      ctx.fillText(t.statusLabel, x, 346, colW);
+      ctx.fillStyle = "#FFFFFF"; ctx.font = "900 76px sans-serif"; ctx.fillText(t.name, x, 382, colW);
+      ctx.fillStyle = color; ctx.font = "900 120px sans-serif"; ctx.fillText(t.pct.toFixed(1) + "%", x, 465, colW);
       ctx.fillStyle = "#DCE5F0"; ctx.font = "700 34px sans-serif";
-      ctx.fillText(fmtScore(t.score) + "점 / 5 · 등급 " + t.band.g, x, 630);
+      ctx.fillText(fmtScore(t.score) + "점 / 5 · 등급 " + t.band.g, x, 590, colW);
       ctx.fillStyle = "#9DB0C9"; ctx.font = "500 26px sans-serif";
-      ctx.fillText("공약 " + fmtInt(t.pledgeCount) + "건 · 세부 항목 " + fmtInt(t.evaluated) + "/" + fmtInt(t.target) + "개 평가", x, 684);
-      ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(x, 750, colW, 14);
-      ctx.fillStyle = color; ctx.fillRect(x, 750, Math.max(4, colW * t.pct / 100), 14);
+      ctx.fillText("공약 " + fmtInt(t.pledgeCount) + "건", x, 637, colW);
+      ctx.fillText("평가 " + fmtInt(t.evaluated) + "/" + fmtInt(t.target) + "개 항목", x, 669, colW);
+      ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(x, 712, colW, 14);
+      ctx.fillStyle = color; ctx.fillRect(x, 712, Math.max(4, colW * t.pct / 100), 14);
     }
     drawSide(A, 72, "#7FB2FF");
     drawSide(B, 72 + colW + 80, "#FFB07A");
     ctx.fillStyle = "#9DB0C9"; ctx.font = "700 40px serif"; ctx.textAlign = "center";
-    ctx.fillText("VS", W / 2, 540); ctx.textAlign = "left";
+    ctx.fillText("VS", W / 2, 510); ctx.textAlign = "left";
 
     var rows = [
       ["평균 점수", fmtScore(A.score) + "점", fmtScore(B.score) + "점"],
@@ -623,9 +630,10 @@
       ["공약 수", fmtInt(A.pledgeCount) + "건", fmtInt(B.pledgeCount) + "건"],
       ["임기 상태", A.statusLabel, B.statusLabel],
     ];
-    var y = 820;
+    var y = 734;
+    var rowStep = compareState.shape === "story" ? 100 : 50;
     rows.forEach(function (r) {
-      y += 74;
+      y += rowStep;
       ctx.fillStyle = "#DCE5F0"; ctx.font = "700 34px sans-serif"; ctx.fillText(r[1], 72, y);
       ctx.fillStyle = "#9DB0C9"; ctx.font = "600 28px sans-serif"; ctx.textAlign = "center"; ctx.fillText(r[0], W / 2, y + 2);
       ctx.fillStyle = "#F0C8A8"; ctx.font = "700 34px sans-serif"; ctx.textAlign = "right"; ctx.fillText(r[2], W - 72, y + 2);
@@ -634,7 +642,7 @@
     ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.beginPath(); ctx.moveTo(72, H - 110); ctx.lineTo(W - 72, H - 110); ctx.stroke();
     ctx.fillStyle = "#DCE5F0"; ctx.font = "700 28px sans-serif"; ctx.fillText("candora.kr", 72, H - 82);
     ctx.fillStyle = "#8CA0B9"; ctx.font = "500 24px sans-serif"; ctx.textAlign = "right";
-    ctx.fillText("기준일 " + today() + " · 출처 표본 공약 " + fmtInt(A.pledgeCount) + "/" + fmtInt(B.pledgeCount) + "건", W - 72, H - 82);
+    ctx.fillText("조회일 " + today() + " · 평가일은 원문 참조", W - 72, H - 82);
 
     try {
       var link = document.createElement("a");

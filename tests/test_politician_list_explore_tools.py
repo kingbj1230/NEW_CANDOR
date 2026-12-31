@@ -36,8 +36,8 @@ class PoliticianListExploreToolsTest(unittest.TestCase):
     def test_party_basis_is_latest_election(self):
         # party comes from the most recent election link, not current party.
         self.assertIn("정당 (최근 선거 기준)", self.politicians)
-        self.assertIn("가장 최근 선거 당시 정당", self.politicians)
-        self.assertIn("정당 (최근 선거)", self.browse)
+        self.assertIn("정당 필터는 최근 선거 당시 정당 기준", self.politicians)
+        self.assertIn("정당 (표시 선거)", self.browse)
 
     def test_report_button_is_quiet_text_button(self):
         self.assertIn("report-btn report-btn-quiet", self.browse)

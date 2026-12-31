@@ -416,7 +416,8 @@
       var completionRate = targetSum > 0 ? Math.round((evaluatedSum / targetSum) * 100) : 0;
       setMetric("persons", formatInt(Object.keys(personKeys).length), "명");
       setMetricSub("terms", formatInt(completedTermRows.length));
-      setMetric("evaluated", formatInt(completionRate), "%");
+      if (targetSum > 0) setMetric("evaluated", formatInt(completionRate), "%");
+      else setMetric("evaluated", "—", "");
       setMetricSub("target", formatInt(targetSum));
       setMetricSub("evaluatedRatio", formatInt(evaluatedSum) + " / " + formatInt(targetSum));
     }

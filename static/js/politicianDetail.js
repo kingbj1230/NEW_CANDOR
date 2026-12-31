@@ -1566,10 +1566,14 @@ function renderElectionSection(section, index) {
     (targetCandidateElectionId && String(section?.candidate_election_id || "").trim() === targetCandidateElectionId)
     || pledges.some((pledge) => isTargetPledge(pledge))
   );
-  const isOpen = (hasTarget ? sectionMatchesTarget : index === 0) ? " open" : "";
+  const elected = electionSections.filter((item) => isElectedResultValue(item?.result));
+  const representative = elected.sort((a, b) => String(b?.election?.election_date || "").localeCompare(String(a?.election?.election_date || "")))[0];
+  const isOpen = (hasTarget ? sectionMatchesTarget : representative ? section === representative : index === 0) ? " open" : "";
+  const indirect = String(election?.election_date || "").slice(0, 10) === "1960-08-12" &&
+    electionTitle === "제4대 대통령 선거";
 
   return `
-    <details class="election-section"${isOpen}>
+    <details class="election-section" id="election-section-${index}"${isOpen}>
       <summary class="election-summary">
         <div class="election-summary-main">
           <h4>${escapeHtml(electionTitle)}</h4>
@@ -1581,7 +1585,7 @@ function renderElectionSection(section, index) {
           <span>${escapeHtml(party)}</span>
           <span>${escapeHtml(result)}</span>
           <span>기호 ${escapeHtml(candidateNumber)}</span>
-          <strong class="election-count-badge">${pledgeCount}개 공약</strong>
+          <strong class="election-count-badge">${indirect ? "국회 간선 · " : ""}${pledgeCount ? pledgeCount + "개 공약" : "공약 없음"}</strong>
           <span class="term-score-slot" data-term-score="${escapeHtml(String(section?.candidate_election_id || ""))}"></span>
         </div>
       </summary>
@@ -1639,9 +1643,19 @@ function renderDetail() {
     return;
   }
 
-  listEl.innerHTML = `<div class="election-sections">${electionSections
+  const termChips = electionSections.map((section, index) => {
+    const title = formatPresidentialElectionTitle(section?.election?.title);
+    return `<button type="button" class="term-chip" data-election-section-index="${index}"><b>${escapeHtml(title)}</b><span>${escapeHtml(section?.result || "결과 미상")}</span></button>`;
+  }).join("");
+  listEl.innerHTML = `<nav aria-label="선거 이력" class="term-chips">${termChips}</nav><div class="election-sections">${electionSections
     .map((section, index) => renderElectionSection(section, index))
     .join("")}</div>`;
+  listEl.querySelectorAll("[data-election-section-index]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const target = document.getElementById("election-section-" + chip.dataset.electionSectionIndex);
+      if (target) { target.open = true; target.scrollIntoView({ block: "start" }); }
+    });
+  });
   bindTreeAccordions();
   loadTermScores();
 }
