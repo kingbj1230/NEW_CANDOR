@@ -23,7 +23,7 @@ class TrustAndTerminologyTests(unittest.TestCase):
         cls.about = _read(os.path.join("static", "pages", "about.html"))
         cls.privacy = _read(os.path.join("static", "pages", "privacy.html"))
         cls.contact = _read(os.path.join("static", "pages", "contact.html"))
-        cls.static_css = _read(os.path.join("static", "css", "static-pages.css"))
+        cls.static_css = _read(os.path.join("static", "css", "v3-policy.css"))
         cls.layout = _read(os.path.join("templates", "layout.html"))
         cls.promises = _read(os.path.join("templates", "promises.html"))
         cls.politicians = _read(os.path.join("templates", "politicians.html"))
@@ -39,17 +39,18 @@ class TrustAndTerminologyTests(unittest.TestCase):
         self.assertIn('id="evaluation-criteria"', self.about)
         self.assertIn("5점 만점", self.about)
         self.assertIn("미평가", self.about)
-        for status in ("계획", "진행 중", "부분 완료", "완료", "실패·중단"):
-            self.assertIn(status, self.about)
+        self.assertIn('href="/methodology"', self.about)
+        self.assertIn("공식 판정이 아닙니다", self.about)
 
     def test_static_pages_keep_main_navigation(self):
         for page in (self.about, self.privacy, self.contact):
-            self.assertIn('class="site-nav"', page)
-            self.assertIn('href="/promises"', page)
-            self.assertIn('href="/politicians"', page)
-            self.assertIn('href="/progress"', page)
-            self.assertIn("static-pages.css?v=20261221r2", page)
-        self.assertIn(".site-nav", self.static_css)
+            self.assertIn('class="topbar v3-topbar"', page)
+            for route in ("/", "/scorecard", "/compare", "/methodology"):
+                self.assertIn(f'href="{route}"', page)
+            for route in ("/promises", "/politicians", "/progress", "/elections"):
+                self.assertNotIn(f'href="{route}"', page)
+            self.assertIn("v3-policy.css?v=20261231r1", page)
+        self.assertIn(".policy-nav", self.static_css)
 
     def test_progress_links_to_evaluation_criteria(self):
         self.assertIn("/static/pages/about.html#evaluation-criteria", self.progress)
