@@ -116,7 +116,7 @@
         const button = event.target.closest('[data-analytics-choice]');
         if (!button) {
             // Do not continue tracking after login/report entry points or search interaction.
-            if (event.target.closest('#btnOpenLogin, #feedbackFabBtn, [data-feedback-open], #siteSearchForm, #authModal, #feedbackModal, [data-auth-nav="in"]')) stop();
+            if (event.target.closest('#btnOpenLogin, #feedbackFabBtn, [data-feedback-open], #siteSearchForm, #v3HomeSearchInput, .quick-chips, #authModal, #feedbackModal, [data-auth-nav="in"]')) stop();
             return;
         }
         const choice = button.dataset.analyticsChoice;
@@ -132,7 +132,7 @@
         if (choice === 'granted') start();
     }, true);
     document.addEventListener('focusin', function(event) {
-        if (event.target.closest('#siteSearchForm, #authModal, #feedbackModal')) stop();
+        if (event.target.closest('#siteSearchForm, #v3HomeSearchInput, .quick-chips, #authModal, #feedbackModal')) stop();
     });
     window.addEventListener('storage', function(event) {
         if (event.key === null || event.key === KEY || /^sb-.+-auth-token(?:\..*)?$/.test(event.key || '')) {
