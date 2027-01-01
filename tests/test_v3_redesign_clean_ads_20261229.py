@@ -119,6 +119,15 @@ class V3HomeStructureTests(unittest.TestCase):
         self.assertIn("js/home.js', v='20261229r4'", self.index)
         self.assertIn("js/sido-geo.js", self.index)
 
+    def test_home_title_and_social_titles_use_evaluation_phrase_once(self):
+        import app as app_module
+        html = app_module.app.test_client().get("/").get_data(as_text=True)
+        self.assertIn("<title>Candora · 정치인 공약 이행 평가</title>", html)
+        self.assertIn('<meta property="og:title" content="Candora · 정치인 공약 이행 평가">', html)
+        self.assertIn('<meta name="twitter:title" content="Candora · 정치인 공약 이행 평가">', html)
+        self.assertNotIn("Candora Candora", html)
+        self.assertNotIn("Candora 현 대통령", html)
+
     def test_home_numbers_come_from_public_apis(self):
         for api in ("/api/progress-overview", "/api/politicians", "/api/promises?fields=compact", "/api/recent-evaluations?limit=12"):
             self.assertIn(api, self.home_js)
