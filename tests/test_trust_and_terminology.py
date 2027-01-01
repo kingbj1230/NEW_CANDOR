@@ -66,7 +66,7 @@ class TrustAndTerminologyTests(unittest.TestCase):
         self.assertIn("정치인·선거별 역대 이행률", self.progress)
         # Home / hall / progress summary use 정치인 too; registration
         # wording (후보자 등록) intentionally stays.
-        self.assertIn("정치인·공약 검색", self.home)
+        self.assertIn("정치인·공약·지역구 검색", self.home)
         self.assertIn("후보자 등록", self.home)
         self.assertNotIn("후보 상세", self.home)
         self.assertNotIn("후보와 선거", self.home)

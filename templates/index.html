@@ -14,29 +14,30 @@
 <section class="hero" aria-labelledby="homeHeroTitle">
     <div class="wrap hero-grid">
         <div class="hero-copy">
-            <p class="kicker">대한민국 공약 이행 아카이브 · 제1~21대 대선</p>
+            <p class="kicker">대한민국 공약 이행 아카이브 · 제1~21대 대선 · 제22대 국회</p>
             <h1 id="homeHeroTitle">약속은 기록되고,<br>이행은 <span class="mark">숫자</span>로 남습니다.</h1>
             <p class="lede">
-                지금 누가 무엇을 약속했고, 얼마나 지켰는가. 역대 대통령 선거 당선자의 공약을
-                법률소비자연맹 방식의 0~5점 단일 점수로 세부 이행항목별로 매긴 평균으로 평가했습니다.
-                평가 이유와 근거 출처를 함께 확인하세요.
+                역대 대선 <span data-hero-metric="elections">…</span>회, 당선인 <span data-hero-metric="persons">…</span>명(<span data-hero-metric="terms">…</span>개 임기)의
+                공약 <span data-hero-metric="promises">…</span>건을 법률소비자연맹 기준 0~5점으로 평가했습니다.
+                제22대 국회의원 300명을 <b>17개 시·도·비례대표</b>로 찾아보고, <b>최근 평가 피드</b>에서 방금 매겨진 점수와 근거를 확인하세요.
             </p>
         </div>
         <div class="control-card">
             <div class="seg" role="tablist" aria-label="대상 선택">
-                <button type="button" class="seg-btn active" data-v3-tab="pres" role="tab" aria-selected="true">대통령 <span>역대 당선 임기</span></button>
-                <button type="button" class="seg-btn" data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>정원 300석</span></button>
+                <button type="button" class="seg-btn active" data-v3-tab="pres" role="tab" aria-selected="true">대통령 <span><span data-hero-metric="persons">…</span>명 · <span data-hero-metric="terms">…</span>개 임기</span></button>
+                <button type="button" class="seg-btn" data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>300명</span></button>
             </div>
             <div class="search-box">
                 <svg viewBox="0 0 24 24" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
-                <input id="v3HomeSearchInput" type="search" placeholder="정치인·공약 검색 (예: 이재명, 복지)" autocomplete="off" aria-label="통합 검색">
+                <input id="v3HomeSearchInput" type="search" placeholder="정치인·공약·지역구 검색 (예: 이재명, 노원구)" autocomplete="off" aria-label="통합 검색">
+                <kbd>Enter</kbd>
                 <div class="search-drop" id="v3HomeSearchDrop"></div>
             </div>
             <div class="quick-chips" aria-label="인기 검색">
                 <span>인기 검색</span>
                 <button type="button" data-v3-quick="이재명">이재명</button>
-                <button type="button" data-v3-quick="윤석열">윤석열</button>
-                <button type="button" data-v3-quick="문재인">문재인</button>
+                <button type="button" data-v3-quick="안철수">안철수</button>
+                <button type="button" data-v3-quick="서울">서울</button>
                 <button type="button" data-v3-quick="경제">경제</button>
                 <button type="button" data-v3-quick="복지">복지</button>
             </div>
@@ -47,9 +48,9 @@
 <div class="wrap">
     <div class="stat-strip" id="homeMetrics" role="group" aria-label="Candora 현황 지표 · 평가 항목 (당선인 기준)">
         <div class="stat"><span class="stat-label">역대 대선</span><div class="stat-val" data-metric="elections"><span class="home-skeleton" aria-hidden="true"></span></div></div>
-        <div class="stat"><span class="stat-label">평가된 대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">대통령 당선인 · <span data-metric-sub="terms">…</span>개 임기</span><div class="stat-val" data-metric="persons"><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <div class="stat"><span class="stat-label">공약 · 세부 <span data-metric-sub="target">…</span>항목</span><div class="stat-val" data-metric="promises"><span class="home-skeleton" aria-hidden="true"></span></div></div>
-        <div class="stat"><span class="stat-label">평가 완료율 · <span data-metric-sub="evaluatedRatio">…</span>개 항목</span><div class="stat-val" data-metric="evaluated" title="평가를 완료한 항목의 비율이며 공약 이행률이 아닙니다."><span class="home-skeleton" aria-hidden="true"></span></div></div>
+        <div class="stat"><span class="stat-label">평가 항목 <span data-metric-sub="evaluatedRatio">…</span></span><div class="stat-val" data-metric="evaluated" title="평가 완료율 — 평가를 완료한 항목의 비율이며 공약 이행률이 아닙니다."><span class="home-skeleton" aria-hidden="true"></span></div></div>
         <span class="stat-sr">정치인 <span data-metric="politicians"><span class="home-skeleton" aria-hidden="true"></span></span></span>
     </div>
     <noscript><p class="section-note">현황 지표와 순위는 자바스크립트가 켜진 환경에서 불러옵니다. 역대 대통령 선거 당선자의 공약과 이행 평가를 공개하고 있으며, 역대 대통령 당선 임기의 공약 이행 점수는 성적표에서 확인할 수 있습니다.</p></noscript>
@@ -65,10 +66,10 @@
             <div class="sec-head">
                 <div>
                     <h2 id="featTitle">대표 성적표</h2>
-                    <p id="featSub">현 대통령과 역대 최고 이행률 인물 · 인물당 1장(평가 점수가 있는 임기 중 최신 임기) · 한 장 성적표로 자세히 보기</p>
+                    <p id="featSub">현 대통령과 역대 최고 이행률 임기</p>
                 </div>
                 <div class="sec-tools">
-                    <a class="v3-link" href="/scorecard">전체 성적표 →</a>
+                    <a class="v3-link" href="/scorecard">전체 보기 →</a>
                 </div>
             </div>
             <div class="h-scroll" id="featuredScroll">
@@ -95,7 +96,7 @@
             <div class="sec-head">
                 <div>
                     <h2 id="chartTitle">한눈에 보는 역대 이행률</h2>
-                    <p id="chartSub">역대 대통령 당선인을 1명당 1건으로 묶어 대표 임기(평가 점수가 있는 임기 중 가장 최신) 기준으로 표시합니다. 다임기 인물은 성적표·맞비교에서 임기 전환 칩으로 바꿔 볼 수 있습니다. 평가가 없는 임기는 0점이 아니라 미평가입니다.</p>
+                    <p id="chartSub">당선인 <span data-hero-metric="persons">…</span>명(<span data-hero-metric="terms">…</span>개 임기) · 최신 임기 기준 · 평균 0~5점</p>
                 </div>
                 <div class="sec-tools" id="chartSort"></div>
             </div>
@@ -103,6 +104,10 @@
                 <span class="home-ranking-skeleton" aria-hidden="true"></span>
                 <span class="home-ranking-skeleton" aria-hidden="true"></span>
             </div>
+            <p class="caution-note" id="chartCaution">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+                <span><b>비교 주의:</b> 임기 중 대통령과 종료 임기 대통령은 평가 시점·표본 수가 달라 단순 비교에 주의하세요. 각 행의 <b>공약 N건 · 세부 항목 M개</b> 표본을 함께 확인하세요.</span>
+            </p>
         </section>
     </div>
 
@@ -194,7 +199,7 @@
         <div class="cb-copy">
             <p class="cb-kicker">HOW WE SCORE</p>
             <h2 id="criteriaBandTitle">점수만 보여주지 않고,<br>기준과 근거를 함께 공개합니다.</h2>
-            <p class="cb-desc">법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 평가 이유와 근거 출처를 함께 연결합니다. 미평가와 0점 구분을 명확히 표시하고, 아직 평가 전인 국회의원은 점수·등급을 보여주지 않습니다.</p>
+            <p class="cb-desc">법률소비자연맹 방식의 0~5점 단일 점수를 세부 이행항목별로 매기고, 평가 이유와 근거 출처를 함께 연결합니다. 미평가는 0점과 구분해 표시하고, 아직 평가 전인 국회의원은 점수·등급을 보여주지 않습니다.</p>
             <div class="cb-actions">
                 <a class="v3-btn light" href="/methodology">평가 기준 자세히 보기</a>
                 <a class="v3-btn light" style="background:rgba(255,255,255,.1); color:#EAF0F8" href="/scorecard">성적표 보기</a>
@@ -209,7 +214,7 @@
                 <div class="scale-cell" style="--c:#C05A2E"><b>1</b><span>착수<br>입법·예산 단계</span></div>
                 <div class="scale-cell" style="--c:#BC3B2E"><b>0</b><span>미이행<br>중단·무산</span></div>
             </div>
-            <p class="scale-note"><span>법률소비자연맹 0~5점 · 0.5 간격 11단계</span><span>상세 기준·등급표는 평가 기준 페이지에서</span></p>
+            <p class="scale-note"><span>대선 당선인 <span data-hero-metric="persons">…</span>명 · <span data-hero-metric="terms">…</span>개 임기 · <span data-metric-sub="evaluatedRatio">…</span> 항목 평가 완료</span><span>국회의원 300명은 평가 준비 중</span></p>
         </div>
     </section>
 
@@ -233,5 +238,5 @@
 
 {% block page_scripts %}
 <script defer src="{{ url_for('static', filename='js/sido-geo.js', v='20261229r1') }}"></script>
-<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20261231v32clean2') }}"></script>
+<script defer src="{{ url_for('static', filename='js/home.js', v='20261229r4', rev='20270101restoreA') }}"></script>
 {% endblock %}
