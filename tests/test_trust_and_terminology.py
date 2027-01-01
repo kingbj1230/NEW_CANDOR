@@ -49,7 +49,7 @@ class TrustAndTerminologyTests(unittest.TestCase):
                 self.assertIn(f'href="{route}"', page)
             for route in ("/promises", "/politicians", "/progress", "/elections"):
                 self.assertNotIn(f'href="{route}"', page)
-            self.assertIn("v3-policy.css?v=20261231r1", page)
+            self.assertIn("v3-policy.css?v=20270101r1", page)
         self.assertIn(".policy-nav", self.static_css)
 
     def test_progress_links_to_evaluation_criteria(self):

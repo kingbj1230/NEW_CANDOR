@@ -64,8 +64,8 @@ class DesignTokensShellTests(unittest.TestCase):
     def test_static_pages_share_tokens_and_shell(self):
         for page in (self.about, self.privacy, self.contact):
             self.assertIn("../css/design-tokens.css?v=20261221r1", page)
-            self.assertIn("../css/v3.css?v=20261231v32clean2", page)
-            self.assertIn("../css/v3-policy.css?v=20261231r1", page)
+            self.assertIn("../css/v3.css?v=20270101restoreD", page)
+            self.assertIn("../css/v3-policy.css?v=20270101r1", page)
             self.assertIn("Noto+Serif+KR", page)
         self.assertIn("var(--bg)", self.static_css)
         self.assertIn("var(--sans)", self.static_css)

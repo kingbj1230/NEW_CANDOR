@@ -52,7 +52,7 @@ class MobileAccessibilityPolishTests(unittest.TestCase):
         self.assertIn("css/progress.css', v='20261222r4'", self.progress_tpl)
         for page in ("about", "privacy", "contact", "terms"):
             html = _read(os.path.join("static", "pages", f"{page}.html"))
-            self.assertIn("../css/v3-policy.css?v=20261231r1", html)
+            self.assertIn("../css/v3-policy.css?v=20270101r1", html)
 
 
 if __name__ == "__main__":
