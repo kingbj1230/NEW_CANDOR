@@ -57,7 +57,7 @@ class Css2LineHotfixTests(unittest.TestCase):
         self.assertIn("옆으로 넘기면 더 많은 성적표가 있어요", index)
 
     def test_v3_css_cache_busting_rev_bumped(self):
-        self.assertIn("css/v3.css', v='20261229r4', rev='20270101restoreA'", self.layout)
+        self.assertIn("css/v3.css', v='20261229r4', rev='20270101restoreD'", self.layout)
 
 
 if __name__ == "__main__":

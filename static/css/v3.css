@@ -319,6 +319,8 @@ button.pcard:hover{transform:translateY(-2px); box-shadow:var(--shadow-2); borde
 .back-btn svg{width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .sc-crumbs{margin-left:auto; font-size:11.5px; color:var(--faint); display:flex; gap:5px; align-items:center}
 .sc-crumbs b{color:var(--ink-2); font-weight:700}
+.sc-crumbs a{color:inherit; text-decoration:none}
+.sc-crumbs a:hover{color:var(--ink-2)}
 
 .person-strip{display:flex; gap:6px; overflow-x:auto; padding:2px 0 8px; scrollbar-width:none; -ms-overflow-style:none}
 .person-strip::-webkit-scrollbar{display:none}
@@ -1028,6 +1030,8 @@ body.v3-page{
   padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom,0px));
 }
 body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; padding:0}
+/* main.css 의 옛 세리프 h1 규칙이 v3 셸 안으로 새지 않게 — v3 활자 언어는 Pretendard */
+body.v3-page main h1{font-family:var(--sans); font-weight:800}
 .v3-main{min-height:60vh}
 [hidden]{display:none !important}
 .v3-sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
@@ -1284,10 +1288,10 @@ body.v3-page #main.v3-main{display:block; width:100%; max-width:none; margin:0; 
 /* ---------- methodology page ---------- */
 .method-wrap{max-width:920px; margin:0 auto; padding:0 16px 40px}
 .method-hero{padding:30px 0 10px}
-.method-hero h1{margin:10px 0 0; font-size:30px; line-height:1.22; letter-spacing:-.04em; font-weight:800}
+.method-hero h1{margin:10px 0 0; font-size:30px; line-height:1.22; letter-spacing:-.04em; font-weight:800; font-family:var(--sans)}
 .method-hero p{margin:10px 0 0; font-size:14px; line-height:1.68; color:var(--ink-2); max-width:640px}
 .method-toc{display:flex; flex-wrap:wrap; gap:6px; margin-top:14px}
-.method-toc a{display:inline-flex; align-items:center; min-height:38px; padding:0 12px; border-radius:99px; border:1px solid var(--line); background:#FBFAF7; font-size:12px; font-weight:600; color:var(--ink-2); text-decoration:none}
+.method-toc a{display:inline-flex; align-items:center; min-height:36px; padding:0 12px; border-radius:99px; border:1px solid var(--line); background:#FBFAF7; font-size:11.5px; font-weight:600; color:var(--ink-2); text-decoration:none}
 .method-toc a:hover{background:#fff; border-color:#C9C4B6}
 .method-card{background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-1); padding:18px 16px; margin-top:14px}
 .method-card h2{margin:0 0 4px; font-size:19px; font-weight:800; letter-spacing:-.03em}
@@ -1447,8 +1451,14 @@ a.pl-title{text-decoration:none}
 }
 
 /* v3.2 original UI: native scorecard accordion and compact evidence. */
-.v32-pledge-evidence{padding:12px 16px 16px;display:grid;gap:10px;border-top:1px solid var(--line-2);min-width:0}
-.v32-pledge-evidence .leaf{margin:8px 0;overflow-wrap:anywhere}.v32-pledge-evidence ul{padding-inline-start:20px}.v32-evidence-wrap .pledge{margin:10px 0}.v32-evidence-wrap .scorecard{margin-top:12px}
+.v32-pledge-evidence{padding:12px 16px 16px;display:grid;gap:8px;border-top:1px solid var(--line-2);min-width:0}
+.v32-evidence-wrap .scorecard{display:block}
+.v32-leaf-link{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;color:var(--ink)}
+.v32-leaf-link:hover{border-color:#D6D1C4;background:#fff}
+.v32-leaf-link .leaf-title{flex:1;min-width:0}
+.leaf-go{flex:none;color:var(--faint);font-weight:700}
+.v32-pledge-evidence .leaf{margin:0;overflow-wrap:anywhere}.v32-pledge-evidence ul{padding-inline-start:20px}.v32-evidence-wrap .pledge{margin:10px 0}.v32-evidence-wrap .scorecard{margin-top:12px}
+.v32-evidence-wrap .pl-caret{margin-top:0}
 
 
 /* Compact app footer: policy/contact links stay available; main navigation and
