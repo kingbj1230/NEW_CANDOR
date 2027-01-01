@@ -40,6 +40,20 @@ class Ga4ConsentTests(unittest.TestCase):
                 self.assertNotIn('googletagmanager.com', response.headers['Content-Security-Policy'], path)
             self.assertIn('data-analytics-settings', client.get('/static/pages/privacy.html', base_url=BASE).get_data(as_text=True))
 
+    def test_compact_footer_retains_withdrawal_route(self):
+        client = app_module.app.test_client()
+        with patch.dict(os.environ, ENV):
+            html = client.get('/', base_url=BASE).get_data(as_text=True)
+            footer = html.split('<footer class="site-footer v3-footer compact-footer">', 1)[1].split('</footer>', 1)[0]
+            self.assertIn('href="/privacy#analytics-preferences"', footer)
+            self.assertIn('data-feedback-open', footer)
+            self.assertIn('href="/methodology"', footer)
+            response = client.get('/privacy', base_url=BASE, follow_redirects=True)
+            policy = response.get_data(as_text=True)
+            self.assertIn('id="analytics-preferences"', policy)
+            self.assertIn('data-analytics-choice="denied"', policy)
+            self.assertNotIn('data-ga-id', policy)
+
     def test_authenticated_and_invalid_id_fail_closed(self):
         with patch.dict(os.environ, ENV):
             with app_module.app.test_request_context('/', base_url=BASE):

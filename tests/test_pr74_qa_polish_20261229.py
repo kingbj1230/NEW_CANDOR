@@ -5,7 +5,7 @@ Pins the last-round fixes before the v3 review:
 - F2 citation toast is short and wraps inside the viewport
 - D1 the fixed feedback FAB is hidden at every width (PC included); the footer
   "의견 보내기" button opens the same modal
-- D2 footer link columns stack vertically
+- D2 compact footer links wrap horizontally
 - D4 "세부 항목 N개" stays on one line inside the featured card meta
 - F5/F6/D8 the assembly tab label and empty-state copy are public-facing and no
   longer expose internal env var names or PDF sourcing notes
@@ -65,12 +65,11 @@ class LayoutPolishTests(unittest.TestCase):
         # feedback-widget.js still needs the element to bind its handlers
         self.assertIn('id="feedbackFabBtn"', self.layout)
 
-    def test_d2_footer_columns_are_vertical_lists(self):
-        self.assertIn(".v3-footer .foot-col a{min-height:36px; display:flex; align-items:center; width:fit-content}", self.v3_css)
-        links_rule = self.v3_css.split(".v3-footer .app-footer-links{", 1)[1].split("}", 1)[0]
-        self.assertIn("flex-direction:column", links_rule)
-        self.assertIn("align-items:flex-start", links_rule)
-        self.assertNotIn("display:inline-flex", self.v3_css.split(".v3-footer .app-footer-links a{", 1)[1].split("}", 1)[0])
+    def test_d2_footer_links_wrap_compactly(self):
+        links_rule = self.v3_css.split(".compact-footer .app-footer-links{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex-flow:row wrap", links_rule)
+        self.assertIn("align-items:center", links_rule)
+        self.assertIn("min-height:44px", self.v3_css.split(".compact-footer .app-footer-links a,", 1)[1].split("}", 1)[0])
 
     def test_d4_featured_card_meta_groups_sample_count(self):
         self.assertIn('<span class=\\"pcard-meta-keep\\">세부 항목 ', self.home_js)
