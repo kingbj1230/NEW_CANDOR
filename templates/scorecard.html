@@ -14,7 +14,7 @@
     <div class="cmp-head">
         <p class="kicker">Head to head</p>
         <h1>두 대통령을 나란히</h1>
-        <p class="lede">같은 0~5점 기준으로 매긴 공약 이행을 비교하고, SNS 공유용 카드로 저장하세요. 임기 중·종료 임기는 평가 시점과 표본 수가 달라 단순 비교에 주의하세요.</p>
+        <p class="lede">같은 0~5점 기준으로 매긴 공약 이행을 비교하고, SNS 공유용 카드로 저장하세요.</p>
     </div>
     <div class="cmp-pickers">
         <label class="pick a"><span class="pick-tag">A</span><select id="cmpA" aria-label="비교할 대통령 A"></select></label>
@@ -38,7 +38,7 @@
                 <span id="cmpHubSummary"></span>
             </div>
             <div class="hub-chart" id="hubChart"></div>
-            <p class="hub-scale-note">막대는 0~100% 기준 · 해당 분야 공약 평균 점수(0~5점)를 %로 환산 · 표본이 있는 분야만 표시</p>
+            <p class="hub-scale-note">막대는 0~100% 기준 · 해당 분야 공약 평균(0~5점)을 %로 환산</p>
         </div>
     </div>
     <p class="caution-note" id="cmpCaution">
@@ -52,6 +52,7 @@
         </button>
         <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
     </div>
+    <p class="quote-plain" id="cmpQuoteText"></p>
 
     <section class="share-sec" id="shareSec" aria-labelledby="shareTitle">
         <div class="sec-head">
@@ -142,5 +143,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20270101restoreB') }}"></script>
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20270101restoreC') }}"></script>
 {% endblock %}
