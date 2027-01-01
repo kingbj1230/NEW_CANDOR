@@ -222,6 +222,7 @@ def build_csp_header(
     is_production,
     csp_report_uri,
     supabase_url,
+    allow_ga4=False,
 ):
     # AdSense preparation: allow only Google's ad script/frame/connect
     # hosts. Google's preferred strict-CSP mode is nonce-based, so when
@@ -263,6 +264,10 @@ def build_csp_header(
         "https://googleads.g.doubleclick.net",
         *adsense_hosts,
     ]
+    if allow_ga4:
+        # Analytics-only origins on consent-eligible pages; no Ads scopes added.
+        script_parts.append("https://www.googletagmanager.com")
+        connect_parts.extend(["https://*.google-analytics.com", "https://*.analytics.google.com", "https://www.googletagmanager.com"])
     supabase_origin = normalize_origin(supabase_url)
     if supabase_origin:
         connect_parts.append(supabase_origin)
