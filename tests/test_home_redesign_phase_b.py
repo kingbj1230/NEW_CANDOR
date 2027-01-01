@@ -37,11 +37,11 @@ class HomeRedesignPhaseBTests(unittest.TestCase):
             self.assertIn(f'data-metric="{metric}"', self.index)
 
     def test_evaluation_wording_matches_db_model(self):
-        self.assertIn("법률소비자연맹 방식", self.index)
-        self.assertIn("세부 이행항목별로 매긴 평균", self.index)
+        self.assertIn("법률소비자연맹", self.index)
+        self.assertIn("세부 이행항목별로 매기고", self.index)
         self.assertNotIn("3항목 평균", self.index)
         self.assertNotIn("3항목 평균", self.home_js)
-        self.assertIn("미평가와 0점 구분", self.index)
+        self.assertIn("미평가는 0점과 구분", self.index)
 
     def test_numbers_come_from_existing_apis_not_hardcoded(self):
         for api in ("/api/progress-overview", "/api/politicians", "/api/promises"):

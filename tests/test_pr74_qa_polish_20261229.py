@@ -76,7 +76,7 @@ class LayoutPolishTests(unittest.TestCase):
         self.assertIn(".pcard-meta-keep{white-space:nowrap}", self.v3_css)
 
     def test_f5_assembly_tab_label_is_open_copy(self):
-        self.assertIn('data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>정원 300석</span>', self.index)
+        self.assertIn('data-v3-tab="asm" role="tab" aria-selected="false">국회의원 <span>300명</span>', self.index)
         self.assertNotIn("공개 준비 중", self.index)
         self.assertNotIn("공개 준비 중", self.home_js)
         self.assertNotIn("공개 준비 중", self.v3_css)
