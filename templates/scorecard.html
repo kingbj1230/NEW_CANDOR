@@ -117,13 +117,8 @@
         <span id="scCautionText"><b>비교 주의:</b> 현 대통령은 임기 중, 나머지는 종료 임기입니다. 평가 시점과 표본 수(공약·세부 항목 수)가 달라 단순 비교에 주의하세요.</span>
     </p>
 
-    <div class="sc-actions">
-        <button type="button" class="quote-btn" id="scQuoteBtn" data-v3-quote="scorecard">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
-            이 수치 인용하기
-        </button>
-        <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
-        <a class="quote-btn" id="scCompareLink" href="/compare">다른 대통령과 비교</a>
+    <div class="hub-row">
+        <div class="hub-scroll" id="hubRow" role="group" aria-label="분야 필터"></div>
     </div>
 
     <div class="pl-head">
@@ -133,11 +128,19 @@
     <div class="pledge-list" id="pledgeList">
         <p class="empty-note">공약별 이행 평가를 불러오는 중입니다.</p>
     </div>
-    <p class="section-note">평균 점수는 법률소비자연맹 방식 0~5점 단일 점수를 세부 이행항목별로 매긴 평균이며, 미평가는 0점과 구분합니다. 등급 기준과 한계는 <a class="grade-link" href="/methodology">평가 기준</a>에서 확인하세요.</p>
+    <div class="sc-cta" id="scCta"></div>
+    <div class="quote-row" id="scQuoteRow">
+        <button type="button" class="quote-btn" id="scQuoteBtn" data-v3-quote="scorecard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+            이 수치 인용하기
+        </button>
+        <a class="quote-btn" href="/methodology#grades">등급 구간 기준표</a>
+    </div>
+    <p class="quote-plain" id="scQuoteText"></p>
 </div>
 {% endif %}
 {% endblock %}
 
 {% block page_scripts %}
-<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20261231v32clean2') }}"></script>
+<script defer src="{{ url_for('static', filename='js/v3-scorecard.js', v='20261229r3', rev='20270101restoreB') }}"></script>
 {% endblock %}
