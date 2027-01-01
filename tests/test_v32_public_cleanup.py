@@ -38,7 +38,9 @@ def test_new_public_evidence_template_is_read_only_and_escapes_values():
 def test_scorecard_native_accordion_uses_public_read_api():
     js=(ROOT/'static/js/v3-scorecard.js').read_text()
     assert 'details class="pledge" data-v32-pledge' in js
-    assert 'apiGet("/api/promises/" + encodeURIComponent(id) + "?history=latest")' in js
-    assert 'bindEvidence(listEl)' in js and 'evidenceSourceList(n.progress_sources || n.sources)' in js
-    assert '점수 없음' in js
+    assert 'apiGet("/api/promises/" + encodeURIComponent(pledgeId) + "?history=latest")' in js
+    assert 'bindEvidence(listEl)' in js and 'evidenceLeaves(goals, [], [])' in js
+    # v3 원복: 평가된 잎 노드만 leaf 카드(점수 배지·이유 3줄 접기·평가일·출처)로 보여준다
+    assert 'leaf-score' in js and 'leaf-why' in js and 'leaf-source' not in js
+    assert 'node && node.progress_sources' in js
     assert 'history=latest' in js

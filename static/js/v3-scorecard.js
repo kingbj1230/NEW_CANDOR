@@ -48,6 +48,7 @@
     var n = Number(v);
     return Number.isFinite(n) ? Math.round(n).toLocaleString("ko-KR") : "0";
   }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function pctOf(score) {
     var n = Number(score);
     if (!Number.isFinite(n)) return 0;
@@ -150,6 +151,7 @@
       var list = (byCe[ce] || []).slice().sort(function (a, b) {
         return Number(a?.pledge_sort_order || 0) - Number(b?.pledge_sort_order || 0);
       });
+      list.forEach(function (p) { p._hubs = hubsOfCategory(p.category); });
       var score = Number(row.avg_progress);
       var pct = Math.round(pctOf(score) * 10) / 10;
       var evaluated = Number(row.evaluated_count || 0);
@@ -240,11 +242,13 @@
 
   function termStats(t) {
     var evalRate = t.target > 0 ? Math.round((t.evaluated / t.target) * 100) : 0;
+    // 요약 API(/api/progress-overview)는 세부 항목(leaf) 버킷을 제공하지 않아
+    // 공약 평균 점수(0~5) 구간으로 센다. 라벨·설명에 그 기준을 그대로 적는다.
     return [
       { k: "평가 항목", v: fmtInt(t.evaluated) + "<em>/" + fmtInt(t.target) + "</em>", s: evalRate + "% 평가 완료", c: "var(--ink-2)" },
-      { k: "완료 (공약 평균 5.0)", v: t.buckets.done + "<em>건</em>", s: "공약 평균 구간 기준", c: "#0F8A5F" },
-      { k: t.termState === "ended" ? "3.0점 이상·5.0점 미만" : "이행 (3.0~4.9)", v: t.buckets.adv + "<em>건</em>", s: "공약 평균 구간 기준", c: "#2463D4" },
-      { k: t.termState === "ended" ? "3.0점 미만" : "부분·미이행 (3.0 미만)", v: (t.buckets.part + t.buckets.none) + "<em>건</em>", s: t.termState === "ended" ? "1.0점 이상 " + t.buckets.part + " · 1.0점 미만 " + t.buckets.none : "부분 " + t.buckets.part + " · 미이행 " + t.buckets.none, c: "#B2720B" },
+      { k: "완료", v: t.buckets.done + "<em>건</em>", s: "공약 평균 5.0 · 100% 이행", c: "#0F8A5F" },
+      { k: "이행 중", v: t.buckets.adv + "<em>건</em>", s: "공약 평균 60~99% 구간", c: "#2463D4" },
+      { k: "부분·미이행", v: (t.buckets.part + t.buckets.none) + "<em>건</em>", s: "부분 " + t.buckets.part + " · 미이행 " + t.buckets.none, c: "#B2720B" },
     ];
   }
 
@@ -287,6 +291,165 @@
 
   /* ================= SCORECARD VIEW ================= */
 
+  /* v3 분야 필터(hub-row) — 시안의 12개 분야 라벨. 공약 category 문자열을
+     토큰으로 매핑해 분야별 필터와 개수를 만든다. */
+  var HUB_GROUPS = [
+    { slug: "economy", label: "경제·산업" },
+    { slug: "politics-law", label: "정치·법" },
+    { slug: "welfare", label: "복지·보건" },
+    { slug: "housing-infra", label: "주거·국토" },
+    { slug: "defense-diplomacy", label: "외교·안보" },
+    { slug: "education", label: "교육" },
+    { slug: "labor", label: "노동" },
+    { slug: "culture", label: "문화·관광" },
+    { slug: "environment", label: "환경·기후" },
+    { slug: "women-youth", label: "여성·청년" },
+    { slug: "science-it", label: "과학기술·IT" },
+    { slug: "agriculture", label: "농림·수산" }
+  ];
+  var HUB_BY_SLUG = {};
+  HUB_GROUPS.forEach(function (h) { HUB_BY_SLUG[h.slug] = h; });
+  var CATEGORY_HUB_TOKENS = {
+    "경제": "economy", "산업": "economy", "재정": "economy", "금융": "economy", "세제": "economy", "예산": "economy",
+    "정치": "politics-law", "사법": "politics-law", "법": "politics-law", "행정": "politics-law", "민주": "politics-law", "개혁": "politics-law",
+    "복지": "welfare", "보건": "welfare", "보건의료": "welfare", "의료": "welfare", "저출생": "welfare", "고령": "welfare", "아동": "welfare",
+    "주거": "housing-infra", "국토": "housing-infra", "건설": "housing-infra", "교통": "housing-infra", "부동산": "housing-infra",
+    "외교": "defense-diplomacy", "통상": "defense-diplomacy", "안보": "defense-diplomacy", "국방": "defense-diplomacy", "통일": "defense-diplomacy",
+    "교육": "education", "학교": "education",
+    "노동": "labor", "고용": "labor", "일자리": "labor",
+    "문화": "culture", "관광": "culture", "체육": "culture", "콘텐츠": "culture",
+    "환경": "environment", "기후": "environment", "에너지": "environment", "탄소": "environment",
+    "여성": "women-youth", "청년": "women-youth", "가족": "women-youth",
+    "과학": "science-it", "기술": "science-it", "과학기술": "science-it", "정보통신": "science-it", "디지털": "science-it", "IT": "science-it",
+    "농림": "agriculture", "수산": "agriculture", "농업": "agriculture", "농민": "agriculture", "축산": "agriculture", "어업": "agriculture"
+  };
+
+  function hubsOfCategory(category) {
+    var tokens = String(category || "").split(/[,·\/]/).map(function (t) { return t.replace(/\s+/g, ""); }).filter(Boolean);
+    var found = {};
+    tokens.forEach(function (token) {
+      var slug = CATEGORY_HUB_TOKENS[token];
+      if (!slug) {
+        Object.keys(CATEGORY_HUB_TOKENS).some(function (key) {
+          if (token.indexOf(key) !== -1) { slug = CATEGORY_HUB_TOKENS[key]; return true; }
+          return false;
+        });
+      }
+      if (slug) found[slug] = true;
+    });
+    return HUB_GROUPS.filter(function (h) { return found[h.slug]; }).map(function (h) { return h.slug; });
+  }
+  function hubLabels(slugs) {
+    return (slugs || []).map(function (s) { return HUB_BY_SLUG[s] ? HUB_BY_SLUG[s].label : s; });
+  }
+
+  /* v3 leaf 카드 — /api/promises/<id> 의 잎 노드(평가된 세부 항목)만 카드로 보여준다.
+     구조 노드(목표·전략)와 점수 없는 미평가 항목은 카드에서 제외한다. */
+  var LEAF_BUCKETS = {
+    done: { label: "완료", c: "#0F8A5F", bg: "#E6F4EC" },
+    adv: { label: "이행", c: "#2463D4", bg: "#E9F0FD" },
+    part: { label: "부분", c: "#B2720B", bg: "#FAF0DA" },
+    none: { label: "미이행", c: "#BC3B2E", bg: "#F9E8E5" }
+  };
+  var LEAF_ORDER = ["done", "adv", "part", "none"];
+
+  function leafRateOf(node) {
+    var raw = node ? node.progress_rate : null;
+    if (raw === null || raw === undefined || raw === "") return null;
+    var n = Number(raw);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(0, Math.min(100, n));
+  }
+  function leafBucket(rate) {
+    if (rate >= 100) return "done";
+    if (rate >= 60) return "adv";
+    if (rate >= 20) return "part";
+    return "none";
+  }
+  function leafCounts(leaves) {
+    var count = { done: 0, adv: 0, part: 0, none: 0 };
+    (leaves || []).forEach(function (l) { count[leafBucket(l.rate)] += 1; });
+    return count;
+  }
+  function leafSegsHtml(leaves) {
+    var count = leafCounts(leaves);
+    var total = Math.max(1, (leaves || []).length);
+    return LEAF_ORDER.map(function (k) {
+      if (!count[k]) return "";
+      return '<i style="width:' + (count[k] / total * 100).toFixed(2) + "%;background:" + LEAF_BUCKETS[k].c + '" title="' + LEAF_BUCKETS[k].label + " " + count[k] + '"></i>';
+    }).join("");
+  }
+  function leafLegendHtml(leaves) {
+    var count = leafCounts(leaves);
+    return LEAF_ORDER.filter(function (k) { return count[k] > 0; }).map(function (k) {
+      return '<span><i style="background:' + LEAF_BUCKETS[k].c + '"></i>' + LEAF_BUCKETS[k].label + " " + count[k] + "</span>";
+    }).join("");
+  }
+  function leafSourceMarkup(node) {
+    var list = Array.isArray(node && node.progress_sources) ? node.progress_sources : (Array.isArray(node && node.sources) ? node.sources : []);
+    var first = null;
+    for (var i = 0; i < list.length && !first; i += 1) {
+      var row = list[i];
+      if (!row || typeof row !== "object") continue;
+      var src = row.source && typeof row.source === "object" ? row.source : row;
+      var url = String(src.url || src.source_url || src.link || row.url || "");
+      var title = String(src.title || src.name || src.source_title || row.title || "");
+      var publisher = String(src.publisher || src.provider || "");
+      if (!publisher && url) { try { publisher = new URL(url).hostname.replace(/^www\./, ""); } catch (_e) { publisher = ""; } }
+      if (url || title || publisher) first = { p: publisher, t: title, u: /^https?:\/\//i.test(url) ? url : "" };
+    }
+    if (!first) return '<span class="leaf-src none">출처 미연결</span>';
+    var label = (first.p || first.t || "출처") + (first.p && first.t && first.t !== first.p ? " · " + first.t : "");
+    if (first.u) {
+      return '<a class="leaf-src" href="' + esc(first.u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(label) + '">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>' + esc(label) + "</span></a>";
+    }
+    return '<span class="leaf-src none">' + esc(label) + "</span>";
+  }
+  function leafHtml(l) {
+    var bk = LEAF_BUCKETS[leafBucket(l.rate)];
+    return '<div class="leaf">' +
+      '<div class="leaf-head"><span class="leaf-dot" style="--c:' + bk.c + '"></span>' +
+        '<span class="leaf-title">' + esc(l.label) + "</span>" +
+        '<span class="leaf-score" style="--c:' + bk.c + ";--cbg:" + bk.bg + '">' + (l.rate / 20).toFixed(1) + "점 · " + Math.round(l.rate) + "%</span></div>" +
+      (l.reason ? '<p class="leaf-why" data-toggle-why>' + esc(l.reason) + "</p>" : "") +
+      '<div class="leaf-foot"><span class="leaf-date num">' + (l.date ? "평가일 " + fmtDot(l.date) : "평가일 —") + "</span>" + leafSourceMarkup(l.node) + "</div>" +
+      "</div>";
+  }
+  function evidenceLeaves(nodes, path, out) {
+    (Array.isArray(nodes) ? nodes : []).forEach(function (node) {
+      if (!node || typeof node !== "object") return;
+      var label = String(node.text || node.name || "").trim();
+      var children = Array.isArray(node.children) ? node.children : [];
+      if (children.length) evidenceLeaves(children, label ? path.concat(label) : path, out);
+      else if (label) out.push({ node: node, path: path, label: label });
+    });
+    return out;
+  }
+  function scoredLeaves(goals) {
+    return evidenceLeaves(goals, [], []).map(function (entry) {
+      var rate = leafRateOf(entry.node);
+      if (rate == null) return null;
+      var n = entry.node;
+      return {
+        label: entry.label,
+        rate: rate,
+        reason: String(n.progress_reason || ""),
+        date: String(n.progress_evaluation_date || ""),
+        node: n
+      };
+    }).filter(Boolean);
+  }
+  var scView = { ce: "", hub: "all", expanded: "", leaves: {}, leafState: {}, leafAll: {} };
+  var activeScorecardCe = "";
+
+  function scKey(ce, pledgeId) { return String(ce) + ":" + String(pledgeId || ""); }
+
+  function evalDateLabel(term) {
+    if (term.latestEvaluationDate) return fmtDot(term.latestEvaluationDate);
+    return term.dateState === "pending" ? "확인 중…" : "확인 불가";
+  }
+
   function currentTermFromUrl() {
     var params = new URLSearchParams(window.location.search || "");
     var ce = String(params.get("ce") || "").trim();
@@ -307,9 +470,12 @@
     strip.innerHTML = (model.persons || []).map(function (p) {
       var isActive = activePerson && p.key === activePerson.key;
       var target = isActive ? active : p.primary;
+      var img = safeImageUrl(p.primary.image);
+      var face = img
+        ? '<img src="' + esc(img) + '" alt="" width="26" height="26" loading="lazy" decoding="async">'
+        : '<span class="pchip-initial" aria-hidden="true">' + esc(p.name.charAt(0)) + "</span>";
       return '<button type="button" class="pchip ' + (isActive ? "active" : "") + '" data-ce="' + esc(target.ce) + '" aria-pressed="' + (isActive ? "true" : "false") + '">' +
-        '<span class="pchip-initial" aria-hidden="true">' + esc(p.name.charAt(0)) + "</span>" +
-        esc(p.name) + " <small>" + esc(p.rangeShort || ((termNo(p.primary.electionTitle) ? termNo(p.primary.electionTitle) + "대" : p.primary.electionTitle))) + "</small></button>";
+        face + esc(p.name) + " <small>" + esc(p.rangeShort || ((termNo(p.primary.electionTitle) ? termNo(p.primary.electionTitle) + "대" : p.primary.electionTitle))) + "</small></button>";
     }).join("");
     // 현재 인물 칩이 보이도록 가로 스트립을 중앙 정렬
     var actChip = strip.querySelector(".pchip.active");
@@ -319,24 +485,176 @@
     }
   }
 
-  var activeScorecardCe = "";
-
   function updateScorecardDate(term) {
     if (!term || activeScorecardCe !== term.ce) return;
     var termEl = $("scTerm");
-    if (termEl) termEl.textContent = "선거일 " + fmtDot(term.electionDate) + " · " + term.statusLabel + " · " + shareEvaluationDate(term);
+    if (termEl) {
+      termEl.textContent = term.termEnd
+        ? (term.isCurrent ? "임기 " + fmtDot(term.termEnd) + "까지" : "임기 종료 " + fmtDot(term.termEnd))
+        : term.statusLabel;
+      termEl.title = term.electionDate ? "선거일 " + fmtDot(term.electionDate) : "";
+    }
+    var chip = $("scEvalDateChip");
+    if (chip) chip.textContent = "평가일 " + evalDateLabel(term);
     var quoteBtn = $("scQuoteBtn");
     if (quoteBtn) {
-      quoteBtn.setAttribute("data-quote-text", scorecardQuoteText(term));
+      var text = scorecardQuoteText(term);
+      quoteBtn.setAttribute("data-quote-text", text);
       quoteBtn.disabled = datesPending([term]);
+      var plain = $("scQuoteText");
+      if (plain) plain.textContent = text;
+    }
+  }
+
+  function pledgeQuoteText(term, p) {
+    var evaluated = Number(p && p.evaluated_count || 0) > 0;
+    var rate = Number(p && p.progress_rate);
+    var pct = evaluated && Number.isFinite(rate) ? Math.round(pctOf(rate) * 10) / 10 : null;
+    return "출처: Candora(candora.kr), 조회일 " + today() + ", " + term.name + " '" + (p && p.promise_title || "") + "' 공약 · " +
+      (pct == null ? "미평가" : "평균 " + fmtScore(rate) + "/5점 (" + pct.toFixed(1) + "%)") +
+      " · 세부 항목 " + fmtInt(p && p.evaluated_count) + "/" + fmtInt(p && p.target_count) + "개 평가 · " +
+      window.location.origin + "/promises/" + encodeURIComponent(String(p && p.pledge_id || ""));
+  }
+
+  function renderHub(term) {
+    var box = $("hubRow");
+    if (!box) return;
+    var counts = {};
+    (term.pledges || []).forEach(function (p) {
+      (p._hubs || []).forEach(function (h) { counts[h] = (counts[h] || 0) + 1; });
+    });
+    box.innerHTML = '<button type="button" class="hub-chip ' + (scView.hub === "all" ? "active" : "") + '" data-hub="all" aria-pressed="' + (scView.hub === "all" ? "true" : "false") + '">전체 <b>' + fmtInt(term.pledgeCount) + "</b></button>" +
+      HUB_GROUPS.map(function (h) {
+        var c = counts[h.slug] || 0;
+        var on = scView.hub === h.slug;
+        return '<button type="button" class="hub-chip ' + (on ? "active " : "") + (c === 0 ? "zero" : "") + '" data-hub="' + h.slug + '" aria-pressed="' + (on ? "true" : "false") + '">' + h.label + " <b>" + c + "</b></button>";
+      }).join("");
+  }
+
+  function pledgeBodyHtml(term, p, quote) {
+    var pid = String(p.pledge_id || "");
+    var key = scKey(term.ce, pid);
+    var cached = scView.leaves[key];
+    var quoteBtn = quote ? '<button type="button" class="quote-btn sm" data-v3-quote="attr" data-quote-text="' + esc(quote) + '">인용</button>' : "";
+    if (!cached) {
+      var msg = scView.leafState[key] === "error" ? "세부 항목을 불러오지 못했습니다. 접었다가 다시 펼쳐 주세요." : "세부 항목을 불러오는 중입니다.";
+      return '<p class="section-note">' + msg + "</p>" + quoteBtn;
+    }
+    if (!cached.length) {
+      return '<p class="section-note">평가된 세부 항목이 아직 없습니다.</p>' + quoteBtn;
+    }
+    var showAll = !!scView.leafAll[key];
+    var leaves = showAll ? cached : cached.slice(0, 3);
+    return '<div class="legend-row">' + leafLegendHtml(cached) + "</div>" +
+      '<div class="leaf-list">' + leaves.map(leafHtml).join("") + "</div>" +
+      (cached.length > 3 ? '<button type="button" class="more-btn" data-leaf-more="' + esc(key) + '">' + (showAll ? "접기" : "세부 항목 " + cached.length + "개 모두 보기") + "</button>" : "") +
+      quoteBtn;
+  }
+
+  function loadPledgeLeaves(term, pledgeId) {
+    var key = scKey(term.ce, pledgeId);
+    if (scView.leafState[key] === "loading" || scView.leaves[key]) return;
+    scView.leafState[key] = "loading";
+    apiGet("/api/promises/" + encodeURIComponent(pledgeId) + "?history=latest").then(function (payload) {
+      var pledge = payload && payload.pledge;
+      if (!pledge || String(pledge.id || pledge.pledge_id) !== String(pledgeId)) throw new Error("pledge missing");
+      scView.leaves[key] = scoredLeaves(pledge.goals);
+      scView.leafState[key] = "done";
+      refreshPledgeBody(term, pledgeId);
+    }).catch(function () {
+      scView.leafState[key] = "error";
+      refreshPledgeBody(term, pledgeId);
+    });
+  }
+
+  function refreshPledgeBody(term, pledgeId) {
+    var listEl = $("pledgeList");
+    if (!listEl) return;
+    var details = Array.prototype.filter.call(listEl.querySelectorAll("details[data-v32-pledge]"), function (d) {
+      return d.getAttribute("data-v32-pledge") === String(pledgeId);
+    })[0];
+    if (!details) return;
+    var p = (term.pledges || []).filter(function (x) { return String(x.pledge_id) === String(pledgeId); })[0] || {};
+    var body = details.querySelector(".pl-body");
+    if (body) body.innerHTML = pledgeBodyHtml(term, p, pledgeQuoteText(term, p));
+    var cached = scView.leaves[scKey(term.ce, pledgeId)];
+    if (cached && cached.length) {
+      var dist = details.querySelector(".pl-dist");
+      if (dist) dist.innerHTML = leafSegsHtml(cached);
+    }
+  }
+
+  function renderPledgeList(term) {
+    var listEl = $("pledgeList");
+    if (!listEl) return;
+    var all = term.pledges || [];
+    var list = scView.hub === "all" ? all : all.filter(function (p) { return (p._hubs || []).indexOf(scView.hub) !== -1; });
+    var hubName = scView.hub === "all" ? "" : (HUB_BY_SLUG[scView.hub] ? HUB_BY_SLUG[scView.hub].label : scView.hub);
+    var sub = $("plSub");
+    if (sub) {
+      sub.textContent = scView.hub === "all"
+        ? term.name + " · " + term.electionTitle + " · 공약 " + fmtInt(term.pledgeCount) + "건 · 세부 항목 " + fmtInt(term.evaluated) + "/" + fmtInt(term.target) + "개 평가 · 평균 " + fmtScore(term.score) + "/5점"
+        : "「" + hubName + "」 주제 " + fmtInt(list.length) + "개 공약 · 세부 항목 " + fmtInt(list.reduce(function (a, p) { return a + Number(p.target_count || 0); }, 0)) + "개";
+    }
+    listEl._term = term;
+    if (!list.length) {
+      listEl.innerHTML = '<div class="empty-state">「' + esc(hubName) + '」 주제로 분류된 공약이 없습니다.<br><button type="button" class="v3-btn ghost v3-small" data-hub="all">전체 공약 보기</button></div>';
+      return;
+    }
+    listEl.innerHTML = list.map(function (p, i) {
+      var pid = String(p.pledge_id || "");
+      var key = scKey(term.ce, pid);
+      var evaluated = Number(p.evaluated_count || 0) > 0;
+      var rate = Number(p.progress_rate);
+      var pct = evaluated && Number.isFinite(rate) ? Math.round(pctOf(rate) * 10) / 10 : null;
+      var b = pct == null ? null : band(pct);
+      var scoreTxt = pct == null
+        ? '<span class="pl-score" style="--c:var(--muted)">미평가</span>'
+        : '<span class="pl-score" style="--c:' + b.c + '">' + fmtScore(rate) + "점 · " + pct.toFixed(1) + "%</span>";
+      var catLabel = (p._hubs && p._hubs.length) ? hubLabels(p._hubs).join(" · ") : (p.category || "미분류");
+      var cached = scView.leaves[key];
+      var distInner = cached && cached.length
+        ? leafSegsHtml(cached)
+        : (pct == null ? '<i style="width:100%;background:#E4E7EC"></i>' : '<i style="width:' + pct.toFixed(1) + "%;background:" + b.c + '"></i>');
+      var isOpen = String(scView.expanded) === pid;
+      return '<details class="pledge" data-v32-pledge="' + esc(pid) + '"' + (isOpen ? " open" : "") + ">" +
+        '<summary class="pl-sum">' +
+          '<span class="pl-no num">' + pad2(i + 1) + "</span>" +
+          '<span class="pl-main">' +
+            '<span class="pl-title">' + esc(p.promise_title || "공약") + "</span>" +
+            '<span class="pl-meta"><span class="cat">' + esc(catLabel) + "</span>" +
+              "<span>세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가</span>" + scoreTxt + "</span>" +
+            '<span class="pl-dist">' + distInner + "</span>" +
+          "</span>" +
+          '<span class="pl-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>' +
+        "</summary>" +
+        '<div class="pl-body">' + pledgeBodyHtml(term, p, pledgeQuoteText(term, p)) + "</div>" +
+        "</details>";
+    }).join("");
+    bindEvidence(listEl);
+    var openEl = listEl.querySelector("details[data-v32-pledge][open]");
+    if (openEl) {
+      var openId = openEl.getAttribute("data-v32-pledge");
+      if (openId && !scView.leaves[scKey(term.ce, openId)]) loadPledgeLeaves(term, openId);
     }
   }
 
   function renderScorecard(term) {
     if (!term) return;
     activeScorecardCe = term.ce;
+    if (scView.ce !== term.ce) {
+      scView.ce = term.ce;
+      scView.hub = "all";
+      scView.leafAll = {};
+      scView.leaves = {};
+      scView.leafState = {};
+      scView.expanded = "";
+    }
+    var requestedPledge = String(new URLSearchParams(window.location.search || "").get("pledge") || "").trim();
+    if (requestedPledge || !scView.expanded) {
+      scView.expanded = requestedPledge || (term.pledges[0] ? String(term.pledges[0].pledge_id || "") : "");
+    }
     loadSelectedEvaluationDates([term], function () { updateScorecardDate(term); });
-    updateScorecardDate(term);
     renderPersonStrip(term);
     var person = model.personByTermCe[term.ce] || null;
     // 상세 성적표 맨 위 [제N대] 임기 전환 칩 — 임기가 2개 이상인 인물만 노출 (단임 인물은 미노출)
@@ -375,7 +693,10 @@
       }
     }
     var badge = $("scBadge");
-    if (badge) badge.textContent = term.isCurrent ? "현 대통령 · 임기 중" : term.statusLabel;
+    if (badge) {
+      badge.hidden = !term.isCurrent;
+      badge.textContent = "현 대통령";
+    }
     var nameEl = $("scName");
     if (nameEl) nameEl.textContent = term.name;
     var gradeEl = $("scGrade");
@@ -386,15 +707,19 @@
       gradeEl.style.setProperty("--cbg", term.band.bg);
     }
     var metaEl = $("scMeta");
-    if (metaEl) metaEl.textContent = [term.electionTitle, term.party].filter(Boolean).join(" · ");
+    if (metaEl) {
+      var no = termNo(term.electionTitle);
+      metaEl.textContent = [(no ? "제" + no + "대 대통령" : term.electionTitle), term.party].filter(Boolean).join(" · ");
+    }
     var chipsEl = $("scChips");
     if (chipsEl) {
       chipsEl.innerHTML =
-        '<span class="src-chip num">공약 ' + fmtInt(term.pledgeCount) + "건</span>" +
+        '<span class="src-chip ok">선관위 공약집 1차 출처</span>' +
+        '<span class="src-chip num" title="' + esc(term.electionDate ? "선거일 " + fmtDot(term.electionDate) : "") + '">공약 ' + fmtInt(term.pledgeCount) + "건</span>" +
         '<span class="src-chip num">세부 항목 ' + fmtInt(term.evaluated) + "/" + fmtInt(term.target) + "개 평가</span>" +
         '<span class="src-chip ' + (term.termState === "ended" ? "ok" : "num") + '">' + esc(term.statusLabel) + "</span>" +
-        (term.scoreStatus ? '<span class="src-chip num">이행 상태 · ' + esc(term.scoreStatus) + "</span>" : "") +
-        '<span class="src-chip num">등급 ' + esc(term.band.g) + " · " + esc(term.band.label) + "</span>";
+        '<span class="src-chip num" title="' + esc(GRADE_NOTE) + '">등급 ' + esc(term.band.g) + " · " + esc(term.band.label) + "</span>" +
+        '<span class="src-chip num" id="scEvalDateChip">평가일 ' + esc(evalDateLabel(term)) + "</span>";
     }
     var gauge = $("scGauge");
     if (gauge) gauge.innerHTML = gaugeSvg(term.pct, term.band.c, term.score);
@@ -410,101 +735,44 @@
         (term.termState === "unknown" ? "임기 종료일이 확인되지 않아 " : term.isCurrent ? "임기 중 대통령은 종료 임기와 평가 시점이 달라 " : "종료 임기 대통령은 임기 중 대통령과 평가 시점이 달라 ") +
         "단순 비교에 주의하세요. 표본: 공약 <b>" + fmtInt(term.pledgeCount) + "건</b> · 세부 항목 <b>" + fmtInt(term.target) + "개</b> 중 <b>" + fmtInt(term.evaluated) + "개</b> 평가.";
     }
-    var cmpLink = $("scCompareLink");
-    if (cmpLink) {
-      var other = model.terms.filter(function (t) { return t.ce !== term.ce; })[0];
-      cmpLink.href = "/compare?a=" + encodeURIComponent(term.ce) + (other ? "&b=" + encodeURIComponent(other.ce) : "");
+    var other = model.terms.filter(function (t) { return t.ce !== term.ce; })[0];
+    var cta = $("scCta");
+    if (cta) {
+      var cmpHref = "/compare?a=" + encodeURIComponent(term.ce) + (other ? "&b=" + encodeURIComponent(other.ce) : "");
+      cta.innerHTML = '<a class="v3-btn navy" id="scCompareLink" href="' + esc(cmpHref) + '">' + esc(term.name) + ' 비교하기</a>' +
+        '<a class="v3-btn ghost" href="/methodology">평가 기준 보기</a>';
     }
     var detailLink = $("scDetailLink");
     if (detailLink) detailLink.href = "/politicians/" + encodeURIComponent(term.candidateId);
-    var sub = $("plSub");
-    if (sub) sub.textContent = term.name + " · " + term.electionTitle + " · 공약 " + fmtInt(term.pledgeCount) + "건 · 세부 항목 " + fmtInt(term.evaluated) + "/" + fmtInt(term.target) + "개 평가 · 평균 " + fmtScore(term.score) + "/5점";
-
-    var listEl = $("pledgeList");
-    if (listEl) {
-      if (!term.pledges.length) {
-        listEl.innerHTML = '<p class="empty-note">등록된 공약 정보를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p>';
-      } else {
-        listEl.innerHTML = term.pledges.map(function (p, i) {
-          var evaluated = Number(p?.evaluated_count || 0) > 0;
-          var rate = Number(p?.progress_rate);
-          var pct = evaluated && Number.isFinite(rate) ? Math.round(pctOf(rate) * 10) / 10 : null;
-          var b = pct == null ? null : band(pct);
-          var scoreTxt = pct == null
-            ? '<span class="pl-score" style="--c:var(--muted)">미평가</span>'
-            : '<span class="pl-score" style="--c:' + b.c + '">' + fmtScore(rate) + "점 · " + pct.toFixed(1) + "%</span>";
-          var endedLabel = window.CandoraTermStatus ? window.CandoraTermStatus.endedScoreLabel(pct == null ? null : rate, pct != null, term.termEnd, today()) : "";
-          var quote = "출처: Candora(candora.kr), 조회일 " + today() + ", " + term.name + " '" + (p.promise_title || "") + "' 공약 · " +
-            (pct == null ? "미평가" : "평균 " + fmtScore(rate) + "/5점 (" + pct.toFixed(1) + "%)") +
-            " · 세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가 · " +
-            window.location.origin + "/promises/" + encodeURIComponent(String(p.pledge_id || ""));
-          return '<details class="pledge" data-v32-pledge="' + esc(String(p.pledge_id || "")) + '">' +
-            '<summary class="pl-sum">' +
-              '<span class="pl-no num">' + (i + 1 < 10 ? "0" : "") + (i + 1) + "</span>" +
-              '<span class="pl-main">' +
-                '<span class="pl-title">' + esc(p.promise_title || "공약") + "</span>" +
-                '<span class="pl-meta"><span class="cat">' + esc(p.category || "미분류") + "</span>" +
-                  "<span>세부 항목 " + fmtInt(p.evaluated_count) + "/" + fmtInt(p.target_count) + "개 평가</span>" + scoreTxt + (endedLabel && endedLabel !== "미평가" ? '<span class="src-chip num">' + esc(endedLabel) + "</span>" : "") + "</span>" +
-                (pct == null ? '<span class="pl-dist"><i style="width:100%;background:#E4E7EC"></i></span>'
-                  : '<span class="pl-dist"><i style="width:' + pct.toFixed(1) + "%;background:" + b.c + '"></i></span>') +
-              "</span>" +
-              '<span class="pl-caret" aria-hidden="true">⌄</span>' +
-            '</summary><div class="v32-pledge-evidence"><div data-v32-evidence role="status" aria-live="polite">공약 자료를 불러오는 중입니다.</div>' +
-            '<button type="button" class="quote-btn sm" data-v3-quote="attr" data-quote-text="' + esc(quote) + '">인용</button></div></details>';
-        }).join("");
-        listEl._term = term;
-        bindEvidence(listEl);
-        var requestedPledge = new URLSearchParams(window.location.search || "").get("pledge");
-        if (requestedPledge) Array.prototype.forEach.call(listEl.querySelectorAll("details[data-v32-pledge]"), function(d) { if (d.getAttribute("data-v32-pledge") === requestedPledge) { d.open = true; d.scrollIntoView({block: "start"}); } });
-      }
+    renderHub(term);
+    renderPledgeList(term);
+    updateScorecardDate(term);
+    if (requestedPledge) {
+      var target = Array.prototype.filter.call(document.querySelectorAll("#pledgeList details[data-v32-pledge]"), function (d) {
+        return d.getAttribute("data-v32-pledge") === requestedPledge;
+      })[0];
+      if (target) target.scrollIntoView({ block: "start" });
     }
   }
 
-  function evidenceSourceList(items) {
-    return (Array.isArray(items) ? items : []).map(function (row) {
-      if (!row || typeof row !== "object") return "";
-      var src = row.source && typeof row.source === "object" ? row.source : row;
-      var rawUrl = String(src.url || src.source_url || src.link || row.url || "");
-      var url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
-      var label = String(src.title || src.name || src.source_title || row.title || url || "출처");
-      return '<li>' + (url ? '<a class="v3-link" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + esc(label) + '</a>' : esc(label)) + '</li>';
-    }).join("");
-  }
-  function evidenceLeaves(nodes, path, out) {
-    (Array.isArray(nodes) ? nodes : []).forEach(function (node) {
-      if (!node || typeof node !== "object") return;
-      var label = String(node.text || node.name || "").trim();
-      var children = Array.isArray(node.children) ? node.children : [];
-      if (children.length) evidenceLeaves(children, label ? path.concat(label) : path, out);
-      else if (label) out.push({node: node, path: path, label: label});
-    });
-    return out;
-  }
   function bindEvidence(list) {
     Array.prototype.forEach.call(list.querySelectorAll('details[data-v32-pledge]'), function (d) {
+      if (d.dataset.bound === "1") return;
+      d.dataset.bound = "1";
       d.addEventListener("toggle", function () {
-        if (!d.open) return;
-        Array.prototype.forEach.call(list.querySelectorAll("details[data-v32-pledge][open]"), function(other) { if (other !== d) other.open = false; });
-        if (d.dataset.loaded) return;
-        var id = d.getAttribute("data-v32-pledge");
-        var panel = d.querySelector("[data-v32-evidence]");
-        if (!id || !panel) return;
-        d.dataset.loaded = "1";
-        apiGet("/api/promises/" + encodeURIComponent(id) + "?history=latest").then(function (p) {
-          var pledge = p && p.pledge;
-          if (!pledge || String(pledge.id || pledge.pledge_id) !== id) throw new Error("pledge missing");
-          var leaves = evidenceLeaves(pledge.goals, [], []);
-          var sources = evidenceSourceList(pledge.sources);
-          panel.innerHTML = '<p class="section-note">평가 대상 ' + fmtInt(pledge.target_count) + '개 중 ' + fmtInt(pledge.evaluated_count) + '개 평가</p>' +
-            (leaves.length ? leaves.map(function (entry) {
-              var n = entry.node, raw = n.progress_rate, valid = raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw));
-              var score = valid ? fmtScore(Number(raw) > 5 ? Number(raw) / 20 : Number(raw)) + "/5점" : "점수 없음";
-              var src = evidenceSourceList(n.progress_sources || n.sources);
-              return '<div class="leaf"><p class="section-note">' + esc(entry.path.join(" › ")) + '</p><div class="v32-leaf-head"><b>' + esc(entry.label) + '</b><span>' + esc(score) + '</span></div>' + (n.progress_reason ? '<p>' + esc(n.progress_reason) + '</p>' : '') + (src ? '<ul>' + src + '</ul>' : valid ? '<p class="section-note">연결된 평가 근거 없음</p>' : '') + '</div>';
-            }).join("") : '<p class="empty-note">등록된 세부 자료가 없습니다.</p>') +
-            (sources ? '<p class="section-note">공약 원문 출처</p><ul>' + sources + '</ul>' : '') +
-            (pledge.raw_text ? '<details class="v32-raw"><summary>공약 원문 보기</summary><div>' + esc(pledge.raw_text) + '</div></details>' : '');
-        }).catch(function () { delete d.dataset.loaded; panel.textContent = "자료를 불러오지 못했습니다. 접었다가 다시 펼쳐 주세요."; });
+        var term = model.byCe[activeScorecardCe];
+        var pid = d.getAttribute("data-v32-pledge");
+        if (!term || !pid) return;
+        if (d.open) {
+          scView.expanded = pid;
+          Array.prototype.forEach.call(list.querySelectorAll("details[data-v32-pledge][open]"), function (other) {
+            if (other !== d) other.open = false;
+          });
+          var key = scKey(term.ce, pid);
+          if (!scView.leaves[key] && scView.leafState[key] !== "loading") loadPledgeLeaves(term, pid);
+        } else if (scView.expanded === pid) {
+          scView.expanded = "";
+        }
       });
     });
   }
@@ -888,6 +1156,46 @@
         var chip = ev.target && ev.target.closest ? ev.target.closest("[data-term-switch]") : null;
         if (!chip) return;
         switchTerm(chip.getAttribute("data-term-switch"));
+      });
+    }
+    // v3 분야 필터(hub-row) — 분야를 고르면 공약 목록을 다시 그린다.
+    var hubRow = $("hubRow");
+    if (hubRow) {
+      hubRow.addEventListener("click", function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest("[data-hub]") : null;
+        if (!btn) return;
+        var term = model.byCe[activeScorecardCe];
+        if (!term) return;
+        scView.hub = btn.getAttribute("data-hub") || "all";
+        renderHub(term);
+        renderPledgeList(term);
+      });
+    }
+    // 공약 아코디언: 세부 항목 더보기·이유 펼침·빈 분야의 전체 보기 버튼
+    var listEl = $("pledgeList");
+    if (listEl) {
+      listEl.addEventListener("click", function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        var term = model.byCe[activeScorecardCe];
+        if (!term) return;
+        var hubBtn = t.closest("[data-hub]");
+        if (hubBtn) {
+          scView.hub = hubBtn.getAttribute("data-hub") || "all";
+          renderHub(term);
+          renderPledgeList(term);
+          return;
+        }
+        var more = t.closest("[data-leaf-more]");
+        if (more) {
+          var key = more.getAttribute("data-leaf-more") || "";
+          scView.leafAll[key] = !scView.leafAll[key];
+          var pid = key.slice(String(term.ce).length + 1);
+          refreshPledgeBody(term, pid);
+          return;
+        }
+        var why = t.closest("[data-toggle-why]");
+        if (why) why.classList.toggle("open");
       });
     }
   }
