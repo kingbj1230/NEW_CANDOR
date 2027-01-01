@@ -844,10 +844,15 @@
     if (!A || !B) return;
     fillSelects();
 
+    // 두 히어로의 점수 블록이 항상 같은 높이에서 시작하도록
+    // 메타 줄은 시안처럼 한 줄(제N대 대통령 · 정당 · 상태)로 두고, 이행 상태 라벨은 점수줄에 붙인다.
+    // 임기 전환 칩은 다임기 인물이 한쪽에만 있어도 양쪽 모두 같은 자리를 비워 둔다.
+    var personA = model.personByTermCe[A.ce], personB = model.personByTermCe[B.ce];
+    var reserveTerms = Boolean((personA && personA.multi) || (personB && personB.multi));
     var hero = function (t, side) {
       var color = side === "a" ? "var(--series-a)" : "var(--series-b)";
       var img = safeImageUrl(t.image);
-      // 다임기 인물만 맞비교 카드에 [제N대] 임기 전환 칩 노출 (단임 인물은 미노출)
+      // 다임기 인물만 맞비교 카드에 [제N대] 임기 전환 칩 노출 (단임 인물은 빈 자리만 예약)
       var p = model.personByTermCe[t.ce];
       var termChips = (p && p.multi)
         ? '<div class="ch-terms" role="tablist" aria-label="' + esc(p.name) + ' 임기 선택">' +
@@ -856,17 +861,17 @@
             var no = termNo(x.electionTitle);
             return '<button type="button" class="ch-term ' + (on ? "active" : "") + '" role="tab" aria-selected="' + (on ? "true" : "false") + '" data-cmp-term="' + side + ":" + esc(x.ce) + '" aria-label="' + esc(p.name) + " 제" + esc(no) + '대 비교">제' + esc(no) + "대</button>";
           }).join("") + "</div>"
-        : "";
+        : (reserveTerms ? '<div class="ch-terms ch-terms-empty" aria-hidden="true"></div>' : "");
+      var no = termNo(t.electionTitle);
       return '<div class="cmp-hero ' + side + '" style="--sc:' + color + '">' +
         '<div class="ch-photo-wrap">' + (img
           ? '<img src="' + esc(img) + '" alt="' + esc(t.name) + '" width="70" height="86" loading="lazy" decoding="async">'
           : '<span class="ch-photo-fallback" aria-hidden="true">' + esc(t.name.charAt(0)) + "</span>") +
           '<span class="ch-tag">' + side.toUpperCase() + "</span></div>" +
         "<h3>" + esc(t.name) + "</h3>" +
-        '<p class="ch-meta">' + esc(t.electionTitle) + (t.party ? " · " + esc(t.party) : "") + " · " + esc(t.statusLabel) + "</p>" +
+        '<p class="ch-meta">' + esc(no ? "제" + no + "대 대통령" : t.electionTitle) + (t.party ? " · " + esc(t.party) : "") + " · " + esc(t.statusLabel) + "</p>" +
         termChips +
-        (t.scoreStatus ? '<p class="ch-meta">이행 상태 · ' + esc(t.scoreStatus) + "</p>" : "") +
-        '<div class="ch-big"><b>' + t.pct.toFixed(1) + '%</b><small>' + fmtScore(t.score) + "점 / 5 · 등급 " + esc(t.band.g) + "</small></div>" +
+        '<div class="ch-big"><b>' + t.pct.toFixed(1) + '%</b><small>' + fmtScore(t.score) + "점 / 5 · 등급 " + esc(t.band.g) + (t.scoreStatus ? " · " + esc(t.scoreStatus) : "") + "</small></div>" +
         '<span class="bar"><i style="width:' + t.pct.toFixed(1) + "%;background:" + color + '"></i></span>' +
         '<a class="ch-link" href="/scorecard?ce=' + encodeURIComponent(t.ce) + '">성적표 자세히 →</a>' +
         "</div>";
@@ -878,16 +883,17 @@
 
     var evalRateA = A.target > 0 ? Math.round(A.evaluated / A.target * 100) : 0;
     var evalRateB = B.target > 0 ? Math.round(B.evaluated / B.target * 100) : 0;
+    // 시안의 6행 구성(종합 이행률·평균 점수·평가 항목·완료·공약 수·마지막 행).
+    // 요약 API에 세부 항목(leaf) 완료 수·근거 출처 수가 없어, 완료는 '완료 공약(평균 5.0)',
+    // 마지막 행은 '평가 완료율'로 채운다. 임기·이행 상태는 히어로 메타와 등급 줄에 표시한다.
     var rows = [
       { label: "종합 이행률", a: A.pct, b: B.pct, fa: A.pct.toFixed(1) + "%", fb: B.pct.toFixed(1) + "%", win: true },
       { label: "평균 점수", a: A.score, b: B.score, fa: fmtScore(A.score) + "점", fb: fmtScore(B.score) + "점", win: true },
       { label: "평가 항목", a: A.evaluated, b: B.evaluated, fa: fmtInt(A.evaluated) + " / " + fmtInt(A.target), fb: fmtInt(B.evaluated) + " / " + fmtInt(B.target), win: false },
-      { label: "평가 완료율", a: evalRateA, b: evalRateB, fa: evalRateA + "%", fb: evalRateB + "%", win: false },
-      { label: "공약 수", a: A.pledgeCount, b: B.pledgeCount, fa: fmtInt(A.pledgeCount) + "건", fb: fmtInt(B.pledgeCount) + "건", win: false },
       { label: "완료 공약 (평균 5.0)", a: A.buckets.done, b: B.buckets.done, fa: A.buckets.done + "건", fb: B.buckets.done + "건", win: true },
-      { label: "임기 상태", a: null, b: null, fa: A.statusLabel, fb: B.statusLabel, win: false },
+      { label: "공약 수", a: A.pledgeCount, b: B.pledgeCount, fa: fmtInt(A.pledgeCount) + "건", fb: fmtInt(B.pledgeCount) + "건", win: false },
+      { label: "평가 완료율", a: evalRateA, b: evalRateB, fa: evalRateA + "%", fb: evalRateB + "%", win: false },
     ];
-    if (A.scoreStatus || B.scoreStatus) rows.push({ label: "이행 상태", fa: A.scoreStatus || "—", fb: B.scoreStatus || "—", win: false });
     var table = $("cmpTable");
     if (table) {
       table.innerHTML = rows.map(function (r) {
@@ -957,10 +963,13 @@
     if (!A || !B) return;
     var pending = datesPending([A, B]);
     var quoteBtn = $("cmpQuoteBtn");
+    var summary = compareSummaryText(A, B);
     if (quoteBtn) {
-      quoteBtn.setAttribute("data-quote-text", compareSummaryText(A, B));
+      quoteBtn.setAttribute("data-quote-text", summary);
       quoteBtn.disabled = pending;
     }
+    var cmpPlain = $("cmpQuoteText");
+    if (cmpPlain) cmpPlain.textContent = summary;
     ["shareSave", "shareCopy"].forEach(function (id) {
       var btn = $(id);
       if (btn) btn.disabled = pending;
@@ -972,22 +981,27 @@
     var stage = $("shareStage");
     if (!stage) return;
     var imgA = safeImageUrl(A.image), imgB = safeImageUrl(B.image);
+    var shareTerm = function (t) {
+      var no = termNo(t.electionTitle);
+      return (no ? "제" + no + "대" : t.electionTitle) + (t.party ? " · " + t.party : "");
+    };
     stage.innerHTML = '<div class="share-card ' + compareState.shape + '">' +
-      '<div class="sh-top"><span class="sh-brand">Candora</span><span class="sh-date">' + esc(today().replace(/-/g, ".")) + " 조회 · 공약 이행 리포트</span></div>" +
+      '<div class="sh-top"><span class="sh-brand">Candora</span><span class="sh-date">' + esc(today().slice(0, 7).replace("-", ".")) + " · 공약 이행 리포트</span></div>" +
       '<div class="sh-title">' + esc(A.name) + " <em>vs</em> " + esc(B.name) + "</div>" +
       '<div class="sh-body">' +
         '<div class="sh-side" style="--sc:#7FB2FF">' + (imgA ? '<img src="' + esc(imgA) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(A.name.charAt(0)) + "</span>") +
-          "<b>" + esc(A.name) + "</b><span>" + esc(A.electionTitle) + (A.party ? " · " + esc(A.party) : "") + "</span><span>" + esc(A.statusLabel) + " · 평가 " + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + "개</span><span>" + esc(shareEvaluationDate(A)) + "</span>" + (A.scoreStatus ? "<span>이행 상태 · " + esc(A.scoreStatus) + "</span>" : "") + "<strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
+          "<b>" + esc(A.name) + "</b><span>" + esc(shareTerm(A)) + "</span><strong>" + A.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + A.pct.toFixed(1) + '%;background:#7FB2FF"></i></span></div>' +
         '<div class="sh-vs">VS</div>' +
         '<div class="sh-side" style="--sc:#FFB07A">' + (imgB ? '<img src="' + esc(imgB) + '" alt="">' : '<span class="sh-initial" aria-hidden="true">' + esc(B.name.charAt(0)) + "</span>") +
-          "<b>" + esc(B.name) + "</b><span>" + esc(B.electionTitle) + (B.party ? " · " + esc(B.party) : "") + "</span><span>" + esc(B.statusLabel) + " · 평가 " + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</span><span>" + esc(shareEvaluationDate(B)) + "</span>" + (B.scoreStatus ? "<span>이행 상태 · " + esc(B.scoreStatus) + "</span>" : "") + "<strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
+          "<b>" + esc(B.name) + "</b><span>" + esc(shareTerm(B)) + "</span><strong>" + B.pct.toFixed(1) + '%</strong><span class="bar"><i style="width:' + B.pct.toFixed(1) + '%;background:#FFB07A"></i></span></div>' +
       "</div>" +
       '<div class="sh-rows">' +
         '<div class="sh-row"><b class="a">' + fmtScore(A.score) + '점</b><span>평균 점수</span><b class="b">' + fmtScore(B.score) + "점</b></div>" +
-        '<div class="sh-row"><b class="a">' + fmtInt(A.evaluated) + "/" + fmtInt(A.target) + '개</b><span>평가 항목</span><b class="b">' + fmtInt(B.evaluated) + "/" + fmtInt(B.target) + "개</b></div>" +
+        '<div class="sh-row"><b class="a">' + A.buckets.done + '건</b><span>완료 공약</span><b class="b">' + B.buckets.done + "건</b></div>" +
+        '<div class="sh-row"><b class="a">' + fmtInt(A.evaluated) + '개</b><span>평가 항목</span><b class="b">' + fmtInt(B.evaluated) + "개</b></div>" +
         '<div class="sh-row"><b class="a">' + fmtInt(A.pledgeCount) + '건</b><span>공약 수</span><b class="b">' + fmtInt(B.pledgeCount) + "건</b></div>" +
       "</div>" +
-      '<div class="sh-foot"><b>candora.kr</b><span>조회일 ' + esc(today()) + "</span></div>" +
+      '<div class="sh-foot"><b>candora.kr</b><span>법률소비자연맹 0~5점 기준 · 1차 출처 검증</span></div>' +
       "</div>";
     Array.prototype.forEach.call(document.querySelectorAll("#shapeSeg button"), function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-shape") === compareState.shape);
@@ -1008,7 +1022,7 @@
     ctx.fillStyle = "#FFFFFF"; ctx.font = "900 54px 'Noto Serif KR', serif"; ctx.textBaseline = "top";
     ctx.fillText("Candora", 72, 66);
     ctx.fillStyle = "#9DB0C9"; ctx.font = "600 24px sans-serif"; ctx.textAlign = "right";
-    ctx.fillText(today().replace(/-/g, ".") + " 조회 · 공약 이행 리포트", W - 72, 78);
+    ctx.fillText(today().slice(0, 7).replace("-", ".") + " · 공약 이행 리포트", W - 72, 78);
     ctx.textAlign = "left"; ctx.fillStyle = "#FFFFFF"; ctx.font = "800 52px sans-serif";
     ctx.fillText(A.name + "  vs  " + B.name, 72, 170);
     ctx.font = "600 24px sans-serif"; ctx.fillStyle = "#9DB0C9";
@@ -1036,9 +1050,9 @@
 
     var rows = [
       ["평균 점수", fmtScore(A.score) + "점", fmtScore(B.score) + "점"],
+      ["완료 공약", A.buckets.done + "건", B.buckets.done + "건"],
       ["평가 항목", fmtInt(A.evaluated) + " / " + fmtInt(A.target), fmtInt(B.evaluated) + " / " + fmtInt(B.target)],
       ["공약 수", fmtInt(A.pledgeCount) + "건", fmtInt(B.pledgeCount) + "건"],
-      ["임기 상태", A.statusLabel, B.statusLabel],
     ];
     var y = 754;
     var rowStep = compareState.shape === "story" ? 95 : 45;
@@ -1052,7 +1066,7 @@
     ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.beginPath(); ctx.moveTo(72, H - 110); ctx.lineTo(W - 72, H - 110); ctx.stroke();
     ctx.fillStyle = "#DCE5F0"; ctx.font = "700 28px sans-serif"; ctx.fillText("candora.kr", 72, H - 82);
     ctx.fillStyle = "#8CA0B9"; ctx.font = "500 24px sans-serif"; ctx.textAlign = "right";
-    ctx.fillText("조회일 " + today() + "", W - 72, H - 82);
+    ctx.fillText("법률소비자연맹 0~5점 기준 · 1차 출처 검증", W - 72, H - 82);
 
     try {
       var link = document.createElement("a");

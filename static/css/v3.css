@@ -1430,6 +1430,8 @@ a.pl-title{text-decoration:none}
 .cmp-hero .ch-terms{display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-top:5px}
 .cmp-hero .ch-term{height:24px; padding:0 8px; border-radius:99px; border:1px solid var(--line); background:#FBFAF7; font-size:10.5px; font-weight:700; color:var(--ink-2); white-space:nowrap; cursor:pointer}
 .cmp-hero .ch-term.active{background:var(--sc,var(--series-a)); border-color:var(--sc,var(--series-a)); color:#fff}
+.cmp-hero .ch-terms-empty{height:24px}
+#compareMessage:empty{display:none}
 
 @media (min-width:900px){
   /* 다임기 인물에만 임기 전환 칩 줄이 맨 위(양열 전체)에 추가된다 (v3-scorecard.js가 .has-terms 토글) */
